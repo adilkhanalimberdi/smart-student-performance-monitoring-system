@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-ssr
+.git
+.idea
+*.local
+npm-debug.log*
+.env

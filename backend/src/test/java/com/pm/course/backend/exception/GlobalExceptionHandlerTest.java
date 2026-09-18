@@ -1,0 +1,109 @@
+package com.pm.course.backend.exception;
+
+import com.pm.course.backend.dto.response.ErrorResponse;
+import io.jsonwebtoken.JwtException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+
+import java.lang.reflect.Method;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class GlobalExceptionHandlerTest {
+
+	private GlobalExceptionHandler exceptionHandler;
+
+	@BeforeEach
+	void setUp() {
+		exceptionHandler = new GlobalExceptionHandler();
+	}
+
+	@Test
+	void handleValidationException_returns400WithFieldErrors() throws NoSuchMethodException {
+		Method method = this.getClass().getDeclaredMethod("handleValidationException_returns400WithFieldErrors");
+		MethodParameter parameter = new MethodParameter(method, -1);
+		BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "target");
+		bindingResult.addError(new FieldError("target", "username", "Username cannot be empty"));
+
+		MethodArgumentNotValidException ex = new MethodArgumentNotValidException(parameter, bindingResult);
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleValidationException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().statusCode()).isEqualTo(400);
+		assertThat(response.getBody().message()).isEqualTo("Validation Exception");
+		assertThat(response.getBody().errors()).isInstanceOf(Map.class);
+		assertThat(((Map<?, ?>) response.getBody().errors()).get("username")).isEqualTo("Username cannot be empty");
+	}
+
+	@Test
+	void handleNotFoundException_returns404() {
+		ResourceNotFoundException ex = new ResourceNotFoundException("Course not found");
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleNotFoundException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().statusCode()).isEqualTo(404);
+		assertThat(response.getBody().message()).isEqualTo("Course not found");
+	}
+
+	@Test
+	void handleAuthorizationDeniedException_returns403() {
+		AuthorizationDeniedException ex = new AuthorizationDeniedException("Access denied");
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleAuthorizationDeniedException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().statusCode()).isEqualTo(403);
+		assertThat(response.getBody().message()).isEqualTo("Access denied");
+	}
+
+	@Test
+	void handleInvalidCredentialsException_returns401() {
+		BadCredentialsException ex = new BadCredentialsException("Invalid password");
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleInvalidCredentialsException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().statusCode()).isEqualTo(401);
+		assertThat(response.getBody().message()).isEqualTo("Invalid password");
+	}
+
+	@Test
+	void handleJwtException_returns401() {
+		JwtException ex = new JwtException("Token expired");
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleJwtException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().statusCode()).isEqualTo(401);
+		assertThat(response.getBody().message()).isEqualTo("Token expired");
+	}
+
+	@Test
+	void handleGenericException_returns500() {
+		Exception ex = new RuntimeException("Database down");
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleGenericException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().statusCode()).isEqualTo(500);
+		assertThat(response.getBody().message()).isEqualTo("Internal Server Error");
+	}
+
+}
