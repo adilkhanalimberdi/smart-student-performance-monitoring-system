@@ -4,10 +4,29 @@ import {
   PageHeader, RiskIndicator, Tabs, Table, TR, TD, Divider,
   EmptyState, AttBadge, ScorePill
 } from '../components/ui';
-import { courses, offerings, enrollments, assignments, grades, attendanceRecords, transcriptData, gpaHistory, alerts } from '../data';
-import type { Page } from '../types';
+import type {
+  Page,
+  Course,
+  Offering,
+  Enrollment,
+  Assignment,
+  Grade,
+  AttendanceRecord,
+  TranscriptEntry,
+  Alert,
+} from '../types';
 import { ChevronRight, TrendingUp } from 'lucide-react';
 import { cn } from '../utils/cn';
+
+const courses: Course[] = [];
+const offerings: Offering[] = [];
+const enrollments: Enrollment[] = [];
+const assignments: Assignment[] = [];
+const grades: Grade[] = [];
+const attendanceRecords: AttendanceRecord[] = [];
+const transcriptData: TranscriptEntry[] = [];
+const gpaHistory: { term: string; gpa: number }[] = [];
+const alerts: Alert[] = [];
 
 // ---- Student Dashboard ----
 export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void }) {
@@ -45,55 +64,68 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
         <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3 flex items-center gap-1.5">
           <TrendingUp size={12} /> GPA Trend
         </div>
-        <div className="h-[140px] border border-border rounded-[3px] bg-surface pt-3 px-2 pb-1">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={gpaHistory} margin={{ top: 4, right: 16, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="term" tick={{ fontSize: 11, fill: 'var(--fg-muted)' }} axisLine={false} tickLine={false} />
-              <YAxis domain={[2, 4]} tick={{ fontSize: 11, fill: 'var(--fg-muted)' }} axisLine={false} tickLine={false} tickCount={3} />
-              <Tooltip content={({ active, payload, label }) => {
-                if (active && payload && payload.length) {
-                  return (
-                    <div className="bg-surface border border-border rounded-[2px] p-2 text-xs shadow-sm">
-                      {label && <div className="font-medium text-fg mb-0.5">{label}</div>}
-                      <div className="text-accent font-medium">{payload[0].value}</div>
-                    </div>
-                  );
-                }
-                return null;
-              }} />
-              <Line type="monotone" dataKey="gpa" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3, fill: 'var(--accent)' }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+        {gpaHistory.length === 0 ? (
+          <div className="h-[100px] border border-border rounded-[3px] bg-surface flex items-center justify-center text-xs text-fg-muted">
+            You don't have any GPA history recorded yet.
+          </div>
+        ) : (
+          <div className="h-[140px] border border-border rounded-[3px] bg-surface pt-3 px-2 pb-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={gpaHistory} margin={{ top: 4, right: 16, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="term" tick={{ fontSize: 11, fill: 'var(--fg-muted)' }} axisLine={false} tickLine={false} />
+                <YAxis domain={[2, 4]} tick={{ fontSize: 11, fill: 'var(--fg-muted)' }} axisLine={false} tickLine={false} tickCount={3} />
+                <Tooltip content={({ active, payload, label }) => {
+                  if (active && payload && payload.length) {
+                    return (
+                      <div className="bg-surface border border-border rounded-[2px] p-2 text-xs shadow-sm">
+                        {label && <div className="font-medium text-fg mb-0.5">{label}</div>}
+                        <div className="text-accent font-medium">{payload[0].value}</div>
+                      </div>
+                    );
+                  }
+                  return null;
+                }} />
+                <Line type="monotone" dataKey="gpa" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3, fill: 'var(--accent)' }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
 
       {/* Current courses */}
       <div>
         <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3">Current Courses</div>
-        <Table headers={['Course', 'Section', 'Current Score', 'Attendance', 'Risk']}>
-          {myEnrollments.map(enr => {
-            const offering = offerings.find(o => o.id === enr.offeringId);
-            const course = courses.find(c => c.id === offering?.courseId);
-            if (!course || !offering) return null;
-            return (
-              <TR key={enr.offeringId} onClick={() => onNavigate('student-course-detail')}>
-                <TD>
-                  <div className="font-medium text-fg">{course.code}</div>
-                  <div className="text-xs text-fg-muted">{course.name}</div>
-                </TD>
-                <TD muted>{offering.section}</TD>
-                <TD>
-                  {enr.currentScore !== null ? (
-                    <span className="font-medium text-fg">{enr.currentScore}%</span>
-                  ) : '—'}
-                </TD>
-                <TD>{enr.attendanceRate}%</TD>
-                <TD><RiskIndicator level={enr.riskLevel} /></TD>
-              </TR>
-            );
-          })}
-        </Table>
+        {myEnrollments.length === 0 ? (
+          <EmptyState
+            title="You don't have any courses"
+            description="You are not enrolled in any courses for the current term."
+          />
+        ) : (
+          <Table headers={['Course', 'Section', 'Current Score', 'Attendance', 'Risk']}>
+            {myEnrollments.map(enr => {
+              const offering = offerings.find(o => o.id === enr.offeringId);
+              const course = courses.find(c => c.id === offering?.courseId);
+              if (!course || !offering) return null;
+              return (
+                <TR key={enr.offeringId} onClick={() => onNavigate('student-course-detail')}>
+                  <TD>
+                    <div className="font-medium text-fg">{course.code}</div>
+                    <div className="text-xs text-fg-muted">{course.name}</div>
+                  </TD>
+                  <TD muted>{offering.section}</TD>
+                  <TD>
+                    {enr.currentScore !== null ? (
+                      <span className="font-medium text-fg">{enr.currentScore}%</span>
+                    ) : '—'}
+                  </TD>
+                  <TD>{enr.attendanceRate}%</TD>
+                  <TD><RiskIndicator level={enr.riskLevel} /></TD>
+                </TR>
+              );
+            })}
+          </Table>
+        )}
       </div>
     </div>
   );
@@ -107,27 +139,34 @@ export function StudentCourses({ onNavigate }: { onNavigate: (p: Page) => void }
     <div>
       <PageHeader title="My Courses" description="Fall 2025" />
 
-      <Table headers={['Course', 'Credits', 'Instructor', 'Score', 'Attendance', 'Risk', '']}>
-        {myEnrollments.map(enr => {
-          const offering = offerings.find(o => o.id === enr.offeringId);
-          const course = courses.find(c => c.id === offering?.courseId);
-          if (!course || !offering) return null;
-          return (
-            <TR key={enr.offeringId} onClick={() => onNavigate('student-course-detail')}>
-              <TD>
-                <div className="font-medium text-fg">{course.code} — {course.name}</div>
-                <div className="text-xs text-fg-muted">{course.department} · Section {offering.section}</div>
-              </TD>
-              <TD muted right>{course.credits}</TD>
-              <TD muted>Dr. Sandra Reyes</TD>
-              <TD>{enr.currentScore !== null ? `${enr.currentScore}%` : '—'}</TD>
-              <TD>{enr.attendanceRate}%</TD>
-              <TD><RiskIndicator level={enr.riskLevel} /></TD>
-              <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
-            </TR>
-          );
-        })}
-      </Table>
+      {myEnrollments.length === 0 ? (
+        <EmptyState
+          title="You don't have any courses"
+          description="You are not currently enrolled in any courses."
+        />
+      ) : (
+        <Table headers={['Course', 'Credits', 'Instructor', 'Score', 'Attendance', 'Risk', '']}>
+          {myEnrollments.map(enr => {
+            const offering = offerings.find(o => o.id === enr.offeringId);
+            const course = courses.find(c => c.id === offering?.courseId);
+            if (!course || !offering) return null;
+            return (
+              <TR key={enr.offeringId} onClick={() => onNavigate('student-course-detail')}>
+                <TD>
+                  <div className="font-medium text-fg">{course.code} — {course.name}</div>
+                  <div className="text-xs text-fg-muted">{course.department} · Section {offering.section}</div>
+                </TD>
+                <TD muted right>{course.credits}</TD>
+                <TD muted>Dr. Sandra Reyes</TD>
+                <TD>{enr.currentScore !== null ? `${enr.currentScore}%` : '—'}</TD>
+                <TD>{enr.attendanceRate}%</TD>
+                <TD><RiskIndicator level={enr.riskLevel} /></TD>
+                <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
+              </TR>
+            );
+          })}
+        </Table>
+      )}
     </div>
   );
 }
@@ -137,8 +176,18 @@ export function StudentCourseDetail() {
   const [tab, setTab] = useState('Assignments');
   const offering = offerings[0]; // MATH 201
   const course = courses[0];
-  const myGrades = grades.filter(g => g.studentId === 'u1' && assignments.find(a => a.id === g.assignmentId && a.offeringId === offering.id));
-  const courseAssignments = assignments.filter(a => a.offeringId === offering.id);
+  const myGrades = grades.filter(g => g.studentId === 'u1' && assignments.find(a => a.id === g.assignmentId && a.offeringId === offering?.id));
+  const courseAssignments = offering ? assignments.filter(a => a.offeringId === offering.id) : [];
+  const courseAttendance = offering ? attendanceRecords.filter(r => r.studentId === 'u1' && r.offeringId === offering.id) : [];
+
+  if (!offering || !course) {
+    return (
+      <EmptyState
+        title="You don't have any courses"
+        description="Select an active course from your enrolled courses to view details."
+      />
+    );
+  }
 
   return (
     <div>
@@ -166,36 +215,50 @@ export function StudentCourseDetail() {
       <Tabs tabs={['Assignments', 'Attendance']} active={tab} onChange={setTab} />
 
       {tab === 'Assignments' && (
-        <Table headers={['Assignment', 'Weight', 'Due Date', 'Score']}>
-          {courseAssignments.map(a => {
-            const g = myGrades.find(gr => gr.assignmentId === a.id);
-            return (
-              <TR key={a.id}>
-                <TD>{a.name}</TD>
-                <TD muted>{a.weight}%</TD>
-                <TD muted>{a.dueDate}</TD>
-                <TD>
-                  {g?.score !== undefined && g?.score !== null ? (
-                    <ScorePill score={g.score} max={a.maxScore} />
-                  ) : (
-                    <span className="text-xs text-fg-subtle">Not yet graded</span>
-                  )}
-                </TD>
-              </TR>
-            );
-          })}
-        </Table>
+        courseAssignments.length === 0 ? (
+          <EmptyState
+            title="You don't have any assignments"
+            description="No assignments have been posted for this course yet."
+          />
+        ) : (
+          <Table headers={['Assignment', 'Weight', 'Due Date', 'Score']}>
+            {courseAssignments.map(a => {
+              const g = myGrades.find(gr => gr.assignmentId === a.id);
+              return (
+                <TR key={a.id}>
+                  <TD>{a.name}</TD>
+                  <TD muted>{a.weight}%</TD>
+                  <TD muted>{a.dueDate}</TD>
+                  <TD>
+                    {g?.score !== undefined && g?.score !== null ? (
+                      <ScorePill score={g.score} max={a.maxScore} />
+                    ) : (
+                      <span className="text-xs text-fg-subtle">Not yet graded</span>
+                    )}
+                  </TD>
+                </TR>
+              );
+            })}
+          </Table>
+        )
       )}
 
       {tab === 'Attendance' && (
-        <Table headers={['Date', 'Status']}>
-          {attendanceRecords.filter(r => r.studentId === 'u1' && r.offeringId === offering.id).map(r => (
-            <TR key={r.id}>
-              <TD>{r.date}</TD>
-              <TD><AttBadge status={r.status} /></TD>
-            </TR>
-          ))}
-        </Table>
+        courseAttendance.length === 0 ? (
+          <EmptyState
+            title="You don't have any attendance records"
+            description="No attendance sessions have been logged for this course."
+          />
+        ) : (
+          <Table headers={['Date', 'Status']}>
+            {courseAttendance.map(r => (
+              <TR key={r.id}>
+                <TD>{r.date}</TD>
+                <TD><AttBadge status={r.status} /></TD>
+              </TR>
+            ))}
+          </Table>
+        )
       )}
     </div>
   );
@@ -212,40 +275,56 @@ export function StudentAttendance() {
       {/* Overall */}
       <div className="px-4 py-3.5 bg-surface border border-border rounded-[3px] mb-6">
         <div className="text-[11px] text-fg-muted font-semibold uppercase tracking-wider mb-1.5">Overall Attendance Rate</div>
-        <div className="text-[28px] font-semibold text-fg">97%</div>
+        <div className="text-[28px] font-semibold text-fg">{myEnrollments.length > 0 ? '97%' : '—'}</div>
       </div>
 
       <Divider label="By Course" />
 
-      <Table headers={['Course', 'Sessions Recorded', 'Present', 'Late', 'Absent', 'Rate']}>
-        {myEnrollments.map(enr => {
-          const offering = offerings.find(o => o.id === enr.offeringId);
-          const course = courses.find(c => c.id === offering?.courseId);
-          const recs = attendanceRecords.filter(r => r.studentId === 'u1' && r.offeringId === enr.offeringId);
-          if (!course) return null;
-          return (
-            <TR key={enr.offeringId}>
-              <TD><span className="font-medium text-fg">{course.code}</span> <span className="text-fg-muted">— {course.name}</span></TD>
-              <TD muted right>{recs.length || 8}</TD>
-              <TD muted right className="text-risk-low">{recs.filter(r => r.status === 'present').length || 6}</TD>
-              <TD muted right className="text-risk-medium">{recs.filter(r => r.status === 'late').length || 1}</TD>
-              <TD muted right className="text-risk-high">{recs.filter(r => r.status === 'absent').length || 1}</TD>
-              <TD><span className="font-medium text-fg">{enr.attendanceRate}%</span></TD>
-            </TR>
-          );
-        })}
-      </Table>
+      {myEnrollments.length === 0 ? (
+        <EmptyState
+          title="You don't have any attendance records"
+          description="You are not enrolled in any courses to track attendance."
+        />
+      ) : (
+        <>
+          <Table headers={['Course', 'Sessions Recorded', 'Present', 'Late', 'Absent', 'Rate']}>
+            {myEnrollments.map(enr => {
+              const offering = offerings.find(o => o.id === enr.offeringId);
+              const course = courses.find(c => c.id === offering?.courseId);
+              const recs = attendanceRecords.filter(r => r.studentId === 'u1' && r.offeringId === enr.offeringId);
+              if (!course) return null;
+              return (
+                <TR key={enr.offeringId}>
+                  <TD><span className="font-medium text-fg">{course.code}</span> <span className="text-fg-muted">— {course.name}</span></TD>
+                  <TD muted right>{recs.length || 8}</TD>
+                  <TD muted right className="text-risk-low">{recs.filter(r => r.status === 'present').length || 6}</TD>
+                  <TD muted right className="text-risk-medium">{recs.filter(r => r.status === 'late').length || 1}</TD>
+                  <TD muted right className="text-risk-high">{recs.filter(r => r.status === 'absent').length || 1}</TD>
+                  <TD><span className="font-medium text-fg">{enr.attendanceRate}%</span></TD>
+                </TR>
+              );
+            })}
+          </Table>
 
-      <Divider label="Recent Session Log — MATH 201" />
+          <Divider label="Recent Session Log — MATH 201" />
 
-      <Table headers={['Date', 'Status']}>
-        {attendanceRecords.filter(r => r.studentId === 'u1' && r.offeringId === 'o1').map(r => (
-          <TR key={r.id}>
-            <TD>{r.date}</TD>
-            <TD><AttBadge status={r.status} /></TD>
-          </TR>
-        ))}
-      </Table>
+          {attendanceRecords.length === 0 ? (
+            <EmptyState
+              title="You don't have any session logs"
+              description="No recent class attendance records found."
+            />
+          ) : (
+            <Table headers={['Date', 'Status']}>
+              {attendanceRecords.filter(r => r.studentId === 'u1' && r.offeringId === 'o1').map(r => (
+                <TR key={r.id}>
+                  <TD>{r.date}</TD>
+                  <TD><AttBadge status={r.status} /></TD>
+                </TR>
+              ))}
+            </Table>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -266,38 +345,45 @@ export function StudentTranscript() {
       <div className="grid grid-cols-2 gap-0 border border-border rounded-[3px] bg-surface mb-7">
         <div className="px-5 py-4 border-r border-border">
           <div className="text-[11px] text-fg-muted font-semibold uppercase tracking-wider mb-1.5">Cumulative GPA</div>
-          <div className="text-[26px] font-semibold text-fg">3.70</div>
+          <div className="text-[26px] font-semibold text-fg">{transcriptData.length > 0 ? '3.70' : '—'}</div>
         </div>
         <div className="px-5 py-4">
           <div className="text-[11px] text-fg-muted font-semibold uppercase tracking-wider mb-1.5">Total Credits</div>
-          <div className="text-[26px] font-semibold text-fg">27</div>
+          <div className="text-[26px] font-semibold text-fg">{transcriptData.reduce((s, e) => s + e.credits, 0)}</div>
         </div>
       </div>
 
-      {terms.map(term => {
-        const entries = transcriptData.filter(t => t.term === term);
-        const termCredits = entries.reduce((s, e) => s + e.credits, 0);
-        return (
-          <div key={term} className="mb-7">
-            <div className="flex items-center justify-between mb-2.5">
-              <div className="text-[13px] font-semibold text-fg">{term}</div>
-              <div className="text-xs text-fg-muted">
-                {termCredits} credits · Term GPA: <strong className="text-fg font-semibold">{termGPAs[term]?.toFixed(2) || '—'}</strong>
+      {terms.length === 0 ? (
+        <EmptyState
+          title="You don't have any transcript records"
+          description="Completed course grades will appear here once finalized."
+        />
+      ) : (
+        terms.map(term => {
+          const entries = transcriptData.filter(t => t.term === term);
+          const termCredits = entries.reduce((s, e) => s + e.credits, 0);
+          return (
+            <div key={term} className="mb-7">
+              <div className="flex items-center justify-between mb-2.5">
+                <div className="text-[13px] font-semibold text-fg">{term}</div>
+                <div className="text-xs text-fg-muted">
+                  {termCredits} credits · Term GPA: <strong className="text-fg font-semibold">{termGPAs[term]?.toFixed(2) || '—'}</strong>
+                </div>
               </div>
+              <Table headers={['Course Code', 'Course Name', 'Credits', 'Grade']}>
+                {entries.map((e, i) => (
+                  <TR key={i}>
+                    <TD mono>{e.courseCode}</TD>
+                    <TD>{e.courseName}</TD>
+                    <TD muted right>{e.credits}</TD>
+                    <TD><span className="font-medium text-fg">{e.grade}</span></TD>
+                  </TR>
+                ))}
+              </Table>
             </div>
-            <Table headers={['Course Code', 'Course Name', 'Credits', 'Grade']}>
-              {entries.map((e, i) => (
-                <TR key={i}>
-                  <TD mono>{e.courseCode}</TD>
-                  <TD>{e.courseName}</TD>
-                  <TD muted right>{e.credits}</TD>
-                  <TD><span className="font-medium text-fg">{e.grade}</span></TD>
-                </TR>
-              ))}
-            </Table>
-          </div>
-        );
-      })}
+          );
+        })
+      )}
     </div>
   );
 }
@@ -331,7 +417,7 @@ export function StudentAlerts() {
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState title="No alerts" description="You have no notifications matching this filter." />
+        <EmptyState title="You don't have any alerts" description="You have no notifications matching this filter." />
       ) : (
         <div className="flex flex-col border border-border rounded-[3px] overflow-hidden bg-surface">
           {filtered.map((a, i) => {

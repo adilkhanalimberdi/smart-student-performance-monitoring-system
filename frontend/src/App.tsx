@@ -36,20 +36,20 @@ function AppContent() {
   const { theme, toggleTheme } = useTheme();
   const dark = theme === 'dark';
 
-  const [demoRole, setDemoRole] = useState<Role | null>(null);
-  const role: Role | null = user?.role ? toDesignRole(user.role) : demoRole;
+  const role: Role | null = user?.role ? toDesignRole(user.role) : null;
 
   const [page, setPage] = useState<Page>('login');
   const activePage: Page = role && page === 'login' ? defaultPages[role] : page;
 
+  const [teacherOfferingId, setTeacherOfferingId] = useState<string | null>(null);
+
   function handleLogin(r: Role) {
-    setDemoRole(r);
     setPage(defaultPages[r]);
   }
 
   function handleLogout() {
     logout();
-    setDemoRole(null);
+    setTeacherOfferingId(null);
     setPage('login');
   }
 
@@ -78,12 +78,30 @@ function AppContent() {
       dark={dark}
       onToggleDark={toggleTheme}
     >
-      <PageContent role={role} page={activePage} onNavigate={navigate} />
+      <PageContent
+        role={role}
+        page={activePage}
+        onNavigate={navigate}
+        teacherOfferingId={teacherOfferingId}
+        onSelectTeacherOffering={setTeacherOfferingId}
+      />
     </Shell>
   );
 }
 
-function PageContent({ role, page, onNavigate }: { role: Role; page: Page; onNavigate: (p: Page) => void }) {
+function PageContent({
+  role,
+  page,
+  onNavigate,
+  teacherOfferingId,
+  onSelectTeacherOffering,
+}: {
+  role: Role;
+  page: Page;
+  onNavigate: (p: Page) => void;
+  teacherOfferingId: string | null;
+  onSelectTeacherOffering: (id: string) => void;
+}) {
   // Suppress unused parameter warning for role if needed
   void role;
 
@@ -97,11 +115,16 @@ function PageContent({ role, page, onNavigate }: { role: Role; page: Page; onNav
     case 'student-alerts': return <StudentAlerts />;
 
     // Teacher
-    case 'teacher-dashboard': return <TeacherDashboard onNavigate={onNavigate} />;
-    case 'teacher-offering-detail': return <OfferingDetail onNavigate={onNavigate} />;
-    case 'teacher-gradebook': return <Gradebook />;
-    case 'teacher-attendance': return <AttendanceMarking />;
-    case 'teacher-risk-view': return <TeacherRiskView />;
+    case 'teacher-dashboard':
+      return <TeacherDashboard onNavigate={onNavigate} onSelectOffering={onSelectTeacherOffering} />;
+    case 'teacher-offering-detail':
+      return <OfferingDetail offeringId={teacherOfferingId} onNavigate={onNavigate} onSelectOffering={onSelectTeacherOffering} />;
+    case 'teacher-gradebook':
+      return <Gradebook offeringId={teacherOfferingId} onSelectOffering={onSelectTeacherOffering} />;
+    case 'teacher-attendance':
+      return <AttendanceMarking offeringId={teacherOfferingId} onSelectOffering={onSelectTeacherOffering} />;
+    case 'teacher-risk-view':
+      return <TeacherRiskView offeringId={teacherOfferingId} onSelectOffering={onSelectTeacherOffering} />;
 
     // Advisor
     case 'advisor-dashboard': return <AdvisorDashboard onNavigate={onNavigate} />;
