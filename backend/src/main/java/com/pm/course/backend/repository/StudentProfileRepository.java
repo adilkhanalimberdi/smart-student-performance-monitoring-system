@@ -14,4 +14,6 @@ public interface StudentProfileRepository extends JpaRepository<StudentProfile, 
 	@EntityGraph(attributePaths = {"user", "advisor"})
 	Optional<StudentProfile> findByUserId(UUID userId);
 
+	long countByRiskLevel(com.pm.course.backend.model.enums.RiskLevel riskLevel);
+
 }
