@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { Role } from '../types';
-import { Btn, Input, Select } from '../components/ui';
+import { Btn, Input } from '../components/ui';
 import { Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { toDesignRole } from '../utils';
@@ -13,29 +13,12 @@ interface LoginProps {
   onToggleDark: () => void;
 }
 
-const seedCredentials: Record<Role, { u: string; p: string }> = {
-  student: { u: 'alimberdi', p: 'student123' },
-  teacher: { u: 'weeebdev', p: 'teacher123' },
-  advisor: { u: 'advisor', p: 'advisor123' },
-  admin: { u: 'admin', p: 'admin123' },
-};
-
 export function Login({ onLogin, dark, onToggleDark }: LoginProps) {
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
-  const [role, setRole] = useState<Role>('admin');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { login } = useAuth();
-
-  const handleRoleChange = (newRole: Role) => {
-    setRole(newRole);
-    const creds = seedCredentials[newRole];
-    if (creds) {
-      setUsername(creds.u);
-      setPassword(creds.p);
-    }
-  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,21 +41,11 @@ export function Login({ onLogin, dark, onToggleDark }: LoginProps) {
       } else if (err instanceof Error) {
         serverMsg = err.message;
       }
-      console.warn('Backend login attempt:', serverMsg);
-      setError(
-        serverMsg
-          ? `${serverMsg}. You can also use direct Demo Sign-in below.`
-          : 'Could not connect to authentication server. You can sign in using Demo mode.'
-      );
+      setError(serverMsg || 'Invalid credentials or could not connect to server.');
     } finally {
       setIsSubmitting(false);
     }
   }
-
-  const handleDemoSignIn = () => {
-    toast.success(`Signed in as demo ${role}`);
-    onLogin(role);
-  };
 
   return (
     <div className="min-h-screen bg-bg text-fg flex flex-col">
@@ -84,7 +57,7 @@ export function Login({ onLogin, dark, onToggleDark }: LoginProps) {
             alt="SPMS Logo"
             className="w-4 h-4 block shrink-0"
           />
-          <span className="font-semibold text-sm text-fg">SPMS</span>
+          <span className="font-semibold text-sm text-fg">Smart Student Performance Monitoring System</span>
         </div>
         <button
           onClick={onToggleDark}
@@ -110,7 +83,7 @@ export function Login({ onLogin, dark, onToggleDark }: LoginProps) {
               label="Username"
               value={username}
               onChange={setUsername}
-              placeholder="your.username"
+              placeholder="e.g. johndoe"
               required
             />
             <Input
@@ -122,24 +95,6 @@ export function Login({ onLogin, dark, onToggleDark }: LoginProps) {
               required
             />
 
-            {/* Role selector — shown for demo navigation */}
-            <div>
-              <Select
-                label="Sign in as (demo)"
-                value={role}
-                onChange={v => handleRoleChange(v as Role)}
-                options={[
-                  { value: 'student', label: 'Student — Mara Osei' },
-                  { value: 'teacher', label: 'Teacher — Dr. Sandra Reyes' },
-                  { value: 'advisor', label: 'Advisor — Carlos Vega' },
-                  { value: 'admin', label: 'Admin — Rita Mensah' },
-                ]}
-              />
-              <p className="text-[11px] text-fg-subtle mt-1">
-                Demo only — role selector not present in production.
-              </p>
-            </div>
-
             {error && (
               <div className="text-xs text-risk-high px-2 py-1.5 border border-risk-high rounded-[2px] bg-risk-high/5">
                 {error}
@@ -150,18 +105,9 @@ export function Login({ onLogin, dark, onToggleDark }: LoginProps) {
               type="submit"
               variant="primary"
               disabled={isSubmitting}
-              className="w-full mt-1"
+              className="w-full mt-2"
             >
               {isSubmitting ? 'Signing in...' : 'Sign in'}
-            </Btn>
-
-            <Btn
-              type="button"
-              variant="secondary"
-              onClick={handleDemoSignIn}
-              className="w-full"
-            >
-              Sign in as Demo ({role})
             </Btn>
           </form>
 

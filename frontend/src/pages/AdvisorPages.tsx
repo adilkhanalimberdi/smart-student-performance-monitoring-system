@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { PageHeader, RiskIndicator, Tabs, Table, TR, TD, Btn } from '../components';
-import { students, enrollments, courses, offerings, interventions, alerts, riskHistory } from '../data';
-import type { Page } from '../types';
+import { PageHeader, RiskIndicator, Tabs, Table, TR, TD, Btn, EmptyState } from '../components';
+import type { Page, Student, Enrollment, Course, Offering, Intervention, Alert } from '../types';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '../utils/cn';
+
+const students: Student[] = [];
+const enrollments: Enrollment[] = [];
+const courses: Course[] = [];
+const offerings: Offering[] = [];
+const interventions: Intervention[] = [];
+const alerts: Alert[] = [];
+const riskHistory: { week: string; score: number }[] = [];
 
 // ---- Advisor Dashboard / Caseload ----
 export function AdvisorDashboard({ onNavigate }: { onNavigate: (p: Page) => void }) {
@@ -41,30 +48,37 @@ export function AdvisorDashboard({ onNavigate }: { onNavigate: (p: Page) => void
         ))}
       </div>
 
-      <Table headers={['Student', 'GPA', 'Risk Score', 'Risk Level', 'Open Interventions', '']}>
-        {sorted.map(student => {
-          const openInterventions = interventions.filter(i => i.studentId === student.id && i.status === 'open').length;
-          return (
-            <TR key={student.id} riskLevel={student.riskLevel} onClick={() => onNavigate('advisor-student-detail')}>
-              <TD>
-                <div className="font-medium text-fg">{student.name}</div>
-                <div className="text-xs text-fg-muted">{student.email}</div>
-              </TD>
-              <TD mono>{student.gpa.toFixed(2)}</TD>
-              <TD mono>{student.riskScore}</TD>
-              <TD><RiskIndicator level={student.riskLevel} /></TD>
-              <TD>
-                {openInterventions > 0 ? (
-                  <span className="text-risk-medium font-medium text-xs">{openInterventions} open</span>
-                ) : (
-                  <span className="text-fg-subtle text-xs">None</span>
-                )}
-              </TD>
-              <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
-            </TR>
-          );
-        })}
-      </Table>
+      {sorted.length === 0 ? (
+        <EmptyState
+          title="You don't have any assigned students"
+          description="No students have been assigned to your advisory caseload yet."
+        />
+      ) : (
+        <Table headers={['Student', 'GPA', 'Risk Score', 'Risk Level', 'Open Interventions', '']}>
+          {sorted.map(student => {
+            const openInterventions = interventions.filter(i => i.studentId === student.id && i.status === 'open').length;
+            return (
+              <TR key={student.id} riskLevel={student.riskLevel} onClick={() => onNavigate('advisor-student-detail')}>
+                <TD>
+                  <div className="font-medium text-fg">{student.name}</div>
+                  <div className="text-xs text-fg-muted">{student.email}</div>
+                </TD>
+                <TD mono>{student.gpa.toFixed(2)}</TD>
+                <TD mono>{student.riskScore}</TD>
+                <TD><RiskIndicator level={student.riskLevel} /></TD>
+                <TD>
+                  {openInterventions > 0 ? (
+                    <span className="text-risk-medium font-medium text-xs">{openInterventions} open</span>
+                  ) : (
+                    <span className="text-fg-subtle text-xs">None</span>
+                  )}
+                </TD>
+                <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
+              </TR>
+            );
+          })}
+        </Table>
+      )}
     </div>
   );
 }
@@ -73,8 +87,17 @@ export function AdvisorDashboard({ onNavigate }: { onNavigate: (p: Page) => void
 export function AdvisorStudentDetail({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const [tab, setTab] = useState('Overview');
   // Devon Callahan — high risk student
-  const student = students.find(s => s.id === 'u2')!;
+  const student = students.find(s => s.id === 'u2');
   const studentEnrollments = enrollments.filter(e => e.studentId === 'u2');
+
+  if (!student) {
+    return (
+      <EmptyState
+        title="You don't have any student selected"
+        description="Select a student from your caseload to view academic details."
+      />
+    );
+  }
 
   return (
     <div>
@@ -109,54 +132,68 @@ export function AdvisorStudentDetail({ onNavigate }: { onNavigate: (p: Page) => 
       <Tabs tabs={['Overview', 'AI Insights', 'Alerts', 'Risk Trend']} active={tab} onChange={setTab} />
 
       {tab === 'Overview' && (
-        <div>
-          <Table headers={['Course', 'Score', 'Attendance', 'Risk']}>
-            {studentEnrollments.map(enr => {
-              const offering = offerings.find(o => o.id === enr.offeringId);
-              const course = courses.find(c => c.id === offering?.courseId);
-              if (!course) return null;
-              return (
-                <TR key={enr.offeringId} riskLevel={enr.riskLevel}>
-                  <TD>
-                    <div className="font-medium text-fg">{course.code}</div>
-                    <div className="text-xs text-fg-muted">{course.name}</div>
-                  </TD>
-                  <TD>{enr.currentScore !== null ? `${enr.currentScore}%` : '—'}</TD>
-                  <TD>{enr.attendanceRate}%</TD>
-                  <TD><RiskIndicator level={enr.riskLevel} /></TD>
-                </TR>
-              );
-            })}
-          </Table>
-        </div>
+        studentEnrollments.length === 0 ? (
+          <EmptyState
+            title="You don't have any enrolled courses"
+            description="This student is not currently enrolled in any courses."
+          />
+        ) : (
+          <div>
+            <Table headers={['Course', 'Score', 'Attendance', 'Risk']}>
+              {studentEnrollments.map(enr => {
+                const offering = offerings.find(o => o.id === enr.offeringId);
+                const course = courses.find(c => c.id === offering?.courseId);
+                if (!course) return null;
+                return (
+                  <TR key={enr.offeringId} riskLevel={enr.riskLevel}>
+                    <TD>
+                      <div className="font-medium text-fg">{course.code}</div>
+                      <div className="text-xs text-fg-muted">{course.name}</div>
+                    </TD>
+                    <TD>{enr.currentScore !== null ? `${enr.currentScore}%` : '—'}</TD>
+                    <TD>{enr.attendanceRate}%</TD>
+                    <TD><RiskIndicator level={enr.riskLevel} /></TD>
+                  </TR>
+                );
+              })}
+            </Table>
+          </div>
+        )
       )}
 
       {tab === 'AI Insights' && <AIInsightsPanel studentName={student.name} riskLevel={student.riskLevel} />}
 
       {tab === 'Alerts' && (
-        <div className="flex flex-col border border-border rounded-[3px] overflow-hidden bg-surface">
-          {alerts.filter(a => a.userId === 'u2').map((a, i, arr) => (
-            <div
-              key={a.id}
-              className={cn(
-                'px-4 py-3 flex gap-3 items-start',
-                i < arr.length - 1 && 'border-b border-border',
-                a.read ? 'bg-transparent' : 'bg-surface-muted'
-              )}
-            >
+        alerts.filter(a => a.userId === student.id).length === 0 ? (
+          <EmptyState
+            title="You don't have any alerts"
+            description="No academic alerts have been triggered for this student."
+          />
+        ) : (
+          <div className="flex flex-col border border-border rounded-[3px] overflow-hidden bg-surface">
+            {alerts.filter(a => a.userId === student.id).map((a, i, arr) => (
               <div
+                key={a.id}
                 className={cn(
-                  'w-1.5 h-1.5 rounded-full mt-1 shrink-0',
-                  a.read ? 'bg-border' : 'bg-risk-high'
+                  'px-4 py-3 flex gap-3 items-start',
+                  i < arr.length - 1 && 'border-b border-border',
+                  a.read ? 'bg-transparent' : 'bg-surface-muted'
                 )}
-              />
-              <div>
-                <div className="text-[13px] mb-0.5 text-fg">{a.message}</div>
-                <div className="text-[11px] text-fg-muted">{a.date}</div>
+              >
+                <div
+                  className={cn(
+                    'w-1.5 h-1.5 rounded-full mt-1 shrink-0',
+                    a.read ? 'bg-border' : 'bg-risk-high'
+                  )}
+                />
+                <div>
+                  <div className="text-[13px] mb-0.5 text-fg">{a.message}</div>
+                  <div className="text-[11px] text-fg-muted">{a.date}</div>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )
       )}
 
       {tab === 'Risk Trend' && (
@@ -330,74 +367,83 @@ export function Interventions() {
         ))}
       </div>
 
-      <Table headers={['Date', 'Student', 'Type', 'Notes', 'Status']}>
-        {filtered.map(intv => {
-          const student = students.find(s => s.id === intv.studentId);
-          return (
-            <TR key={intv.id}>
-              <TD muted>{intv.date}</TD>
-              <TD><span className="font-medium text-fg">{student?.name}</span></TD>
-              <TD muted>{intv.type}</TD>
-              <TD><span className="text-xs text-fg-muted">{intv.notes.slice(0, 80)}…</span></TD>
-              <TD>
-                <span
-                  className={cn(
-                    'text-[11px] font-medium px-1.5 py-0.5 border rounded-[2px]',
-                    intv.status === 'open'
-                      ? 'border-risk-medium text-risk-medium bg-risk-medium/10'
-                      : 'border-risk-low text-risk-low bg-risk-low/10'
-                  )}
-                >
-                  {intv.status.charAt(0).toUpperCase() + intv.status.slice(1)}
-                </span>
-              </TD>
-            </TR>
-          );
-        })}
-      </Table>
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="You don't have any interventions"
+          description="No intervention records found matching this filter."
+        />
+      ) : (
+        <Table headers={['Date', 'Student', 'Type', 'Notes', 'Status']}>
+          {filtered.map(intv => {
+            const student = students.find(s => s.id === intv.studentId);
+            return (
+              <TR key={intv.id}>
+                <TD muted>{intv.date}</TD>
+                <TD><span className="font-medium text-fg">{student?.name}</span></TD>
+                <TD muted>{intv.type}</TD>
+                <TD><span className="text-xs text-fg-muted">{intv.notes.slice(0, 80)}…</span></TD>
+                <TD>
+                  <span
+                    className={cn(
+                      'text-[11px] font-medium px-1.5 py-0.5 border rounded-[2px]',
+                      intv.status === 'open'
+                        ? 'border-risk-medium text-risk-medium bg-risk-medium/10'
+                        : 'border-risk-low text-risk-low bg-risk-low/10'
+                    )}
+                  >
+                    {intv.status.charAt(0).toUpperCase() + intv.status.slice(1)}
+                  </span>
+                </TD>
+              </TR>
+            );
+          })}
+        </Table>
+      )}
     </div>
   );
 }
 
 // ---- Advisor Alerts ----
 export function AdvisorAlerts() {
-  const advisorAlerts = [
-    { id: 'aa1', date: '2025-10-09', message: 'Devon Callahan risk score increased to 78 (HIGH). New AI insight generated.', read: false, category: 'risk' },
-    { id: 'aa2', date: '2025-10-05', message: 'Priya Nambiar missed two consecutive sessions in CS 310. Attendance now 84%.', read: false, category: 'attendance' },
-    { id: 'aa3', date: '2025-09-28', message: 'Liam Oduya risk score increased to 88 (HIGH). Urgent — contact required.', read: true, category: 'risk' },
-    { id: 'aa4', date: '2025-09-20', message: 'Devon Callahan risk level changed from MEDIUM to HIGH.', read: true, category: 'risk' },
-  ];
+  const advisorAlerts = alerts;
 
   return (
     <div>
       <PageHeader title="Alerts" description="Caseload notifications" />
-      <div className="flex flex-col border border-border rounded-[3px] overflow-hidden bg-surface">
-        {advisorAlerts.map((a, i) => (
-          <div
-            key={a.id}
-            className={cn(
-              'flex gap-3 items-start px-4 py-3',
-              i < advisorAlerts.length - 1 && 'border-b border-border',
-              a.read ? 'bg-transparent' : 'bg-surface-muted'
-            )}
-          >
+      {advisorAlerts.length === 0 ? (
+        <EmptyState
+          title="You don't have any alerts"
+          description="No notifications for your caseload at this time."
+        />
+      ) : (
+        <div className="flex flex-col border border-border rounded-[3px] overflow-hidden bg-surface">
+          {advisorAlerts.map((a, i) => (
             <div
+              key={a.id}
               className={cn(
-                'w-1.5 h-1.5 rounded-full mt-1 shrink-0',
-                a.read
-                  ? 'bg-border'
-                  : a.category === 'risk'
-                  ? 'bg-risk-high'
-                  : 'bg-risk-medium'
+                'flex gap-3 items-start px-4 py-3',
+                i < advisorAlerts.length - 1 && 'border-b border-border',
+                a.read ? 'bg-transparent' : 'bg-surface-muted'
               )}
-            />
-            <div>
-              <div className="text-[13px] mb-0.5 text-fg">{a.message}</div>
-              <div className="text-[11px] text-fg-muted">{a.date}</div>
+            >
+              <div
+                className={cn(
+                  'w-1.5 h-1.5 rounded-full mt-1 shrink-0',
+                  a.read
+                    ? 'bg-border'
+                    : a.category === 'risk'
+                    ? 'bg-risk-high'
+                    : 'bg-risk-medium'
+                )}
+              />
+              <div>
+                <div className="text-[13px] mb-0.5 text-fg">{a.message}</div>
+                <div className="text-[11px] text-fg-muted">{a.date}</div>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

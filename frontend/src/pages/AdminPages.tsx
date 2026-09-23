@@ -1,8 +1,13 @@
 import { useState } from 'react';
-import { PageHeader, StatRow, Table, TR, TD, Divider, Btn, Input, Select } from '../components';
-import { users, courses, offerings, students, enrollments } from '../data';
-import type { Role } from '../types';
+import { PageHeader, StatRow, Table, TR, TD, Divider, Btn, Input, Select, EmptyState } from '../components';
+import type { Role, User, Course, Offering, Student, Enrollment } from '../types';
 import { cn } from '../utils/cn';
+
+const users: User[] = [];
+const courses: Course[] = [];
+const offerings: Offering[] = [];
+const students: Student[] = [];
+const enrollments: Enrollment[] = [];
 
 // ---- Admin Overview ----
 export function AdminOverview() {
@@ -75,37 +80,44 @@ export function UserManagement({ onCreateUser }: { onCreateUser: () => void }) {
         ))}
       </div>
 
-      <Table headers={['Name', 'Username', 'Email', 'Role', 'Status', 'Actions']}>
-        {filtered.map(user => (
-          <TR key={user.id}>
-            <TD><span className="font-medium text-fg">{user.name}</span></TD>
-            <TD mono>{user.username}</TD>
-            <TD muted>{user.email}</TD>
-            <TD>
-              <span className={cn('text-[11px] font-medium px-1.5 py-0.5 rounded-[2px] border', roleBadgeClass[user.role])}>
-                {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
-              </span>
-            </TD>
-            <TD>
-              <span className={cn('text-xs font-medium', user.active ? 'text-risk-low' : 'text-fg-subtle')}>
-                {user.active ? 'Active' : 'Inactive'}
-              </span>
-            </TD>
-            <TD>
-              <div className="flex gap-1.5">
-                <Btn variant="ghost" size="sm">Edit</Btn>
-                <Btn
-                  variant="ghost"
-                  size="sm"
-                  className={user.active ? 'text-risk-high hover:bg-risk-high/10' : 'text-risk-low hover:bg-risk-low/10'}
-                >
-                  {user.active ? 'Deactivate' : 'Activate'}
-                </Btn>
-              </div>
-            </TD>
-          </TR>
-        ))}
-      </Table>
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="You don't have any users registered"
+          description="Click '+ Create User' to add a new user account."
+        />
+      ) : (
+        <Table headers={['Name', 'Username', 'Email', 'Role', 'Status', 'Actions']}>
+          {filtered.map(user => (
+            <TR key={user.id}>
+              <TD><span className="font-medium text-fg">{user.name}</span></TD>
+              <TD mono>{user.username}</TD>
+              <TD muted>{user.email}</TD>
+              <TD>
+                <span className={cn('text-[11px] font-medium px-1.5 py-0.5 rounded-[2px] border', roleBadgeClass[user.role])}>
+                  {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+                </span>
+              </TD>
+              <TD>
+                <span className={cn('text-xs font-medium', user.active ? 'text-risk-low' : 'text-fg-subtle')}>
+                  {user.active ? 'Active' : 'Inactive'}
+                </span>
+              </TD>
+              <TD>
+                <div className="flex gap-1.5">
+                  <Btn variant="ghost" size="sm">Edit</Btn>
+                  <Btn
+                    variant="ghost"
+                    size="sm"
+                    className={user.active ? 'text-risk-high hover:bg-risk-high/10' : 'text-risk-low hover:bg-risk-low/10'}
+                  >
+                    {user.active ? 'Deactivate' : 'Activate'}
+                  </Btn>
+                </div>
+              </TD>
+            </TR>
+          ))}
+        </Table>
+      )}
     </div>
   );
 }
@@ -200,22 +212,29 @@ export function CourseCatalog() {
         </div>
       )}
 
-      <Table headers={['Code', 'Name', 'Department', 'Credits', 'Actions']}>
-        {courses.map(c => (
-          <TR key={c.id}>
-            <TD mono>{c.code}</TD>
-            <TD><span className="font-medium text-fg">{c.name}</span></TD>
-            <TD muted>{c.department}</TD>
-            <TD muted right>{c.credits}</TD>
-            <TD>
-              <div className="flex gap-1.5">
-                <Btn variant="ghost" size="sm">Edit</Btn>
-                <Btn variant="ghost" size="sm" className="text-risk-high hover:bg-risk-high/10">Remove</Btn>
-              </div>
-            </TD>
-          </TR>
-        ))}
-      </Table>
+      {courses.length === 0 ? (
+        <EmptyState
+          title="You don't have any courses in the catalog"
+          description="Click '+ Add Course' to create your first course."
+        />
+      ) : (
+        <Table headers={['Code', 'Name', 'Department', 'Credits', 'Actions']}>
+          {courses.map(c => (
+            <TR key={c.id}>
+              <TD mono>{c.code}</TD>
+              <TD><span className="font-medium text-fg">{c.name}</span></TD>
+              <TD muted>{c.department}</TD>
+              <TD muted right>{c.credits}</TD>
+              <TD>
+                <div className="flex gap-1.5">
+                  <Btn variant="ghost" size="sm">Edit</Btn>
+                  <Btn variant="ghost" size="sm" className="text-risk-high hover:bg-risk-high/10">Remove</Btn>
+                </div>
+              </TD>
+            </TR>
+          ))}
+        </Table>
+      )}
     </div>
   );
 }
@@ -257,31 +276,38 @@ export function CourseOfferings() {
         </div>
       )}
 
-      <Table headers={['Course', 'Instructor', 'Term', 'Section', 'Enrolled', 'Actions']}>
-        {offerings.map(off => {
-          const course = courses.find(c => c.id === off.courseId);
-          const teacherUser = users.find(u => u.id === off.teacherId);
-          if (!course) return null;
-          return (
-            <TR key={off.id}>
-              <TD>
-                <div className="font-medium text-fg">{course.code}</div>
-                <div className="text-xs text-fg-muted">{course.name}</div>
-              </TD>
-              <TD muted>{teacherUser?.name}</TD>
-              <TD muted>{off.term}</TD>
-              <TD muted>Section {off.section}</TD>
-              <TD muted right>{off.enrollmentCount}</TD>
-              <TD>
-                <div className="flex gap-1.5">
-                  <Btn variant="ghost" size="sm">Enroll Students</Btn>
-                  <Btn variant="ghost" size="sm">Edit</Btn>
-                </div>
-              </TD>
-            </TR>
-          );
-        })}
-      </Table>
+      {offerings.length === 0 ? (
+        <EmptyState
+          title="You don't have any course offerings"
+          description="Click '+ New Offering' to schedule a course for a term."
+        />
+      ) : (
+        <Table headers={['Course', 'Instructor', 'Term', 'Section', 'Enrolled', 'Actions']}>
+          {offerings.map(off => {
+            const course = courses.find(c => c.id === off.courseId);
+            const teacherUser = users.find(u => u.id === off.teacherId);
+            if (!course) return null;
+            return (
+              <TR key={off.id}>
+                <TD>
+                  <div className="font-medium text-fg">{course.code}</div>
+                  <div className="text-xs text-fg-muted">{course.name}</div>
+                </TD>
+                <TD muted>{teacherUser?.name}</TD>
+                <TD muted>{off.term}</TD>
+                <TD muted>Section {off.section}</TD>
+                <TD muted right>{off.enrollmentCount}</TD>
+                <TD>
+                  <div className="flex gap-1.5">
+                    <Btn variant="ghost" size="sm">Enroll Students</Btn>
+                    <Btn variant="ghost" size="sm">Edit</Btn>
+                  </div>
+                </TD>
+              </TR>
+            );
+          })}
+        </Table>
+      )}
     </div>
   );
 }
