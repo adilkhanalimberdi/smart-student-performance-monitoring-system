@@ -21,14 +21,9 @@ spring:
       base-url: https://openrouter.ai/api/v1
       api-key: ${AI_MODEL_API_KEY}
       chat:
-        options:
-          model: ${AI_MODEL_ID}
+        model: ${AI_MODEL_ID}
 
 app:
-  ai:
-    model:
-      id: ${AI_MODEL_ID}
-      api-key: ${AI_MODEL_API_KEY}
   jwt:
     secret-key: ${JWT_SECRET}
     expiration:
