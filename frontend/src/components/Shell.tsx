@@ -126,7 +126,7 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
           <div className="relative">
             <button
               onClick={() => setProfileOpen(o => !o)}
-              className="flex items-center gap-1.5 bg-transparent border border-border rounded-[3px] cursor-pointer px-2 py-1 text-fg hover:bg-surface-muted transition-colors"
+              className="flex items-center gap-1.5 bg-transparent rounded-[3px] cursor-pointer px-2 py-1 text-fg hover:bg-surface-muted transition-colors"
             >
               <span className="w-[22px] h-[22px] rounded-full bg-accent text-accent-fg flex items-center justify-center text-[10px] font-semibold shrink-0">
                 {initials}
