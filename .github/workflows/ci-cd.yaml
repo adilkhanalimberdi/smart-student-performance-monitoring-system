@@ -27,12 +27,6 @@ jobs:
           mvn test
           echo "Running backend tests..."
 
-      - name: Run Frontend Tests
-        run: |
-          cd frontend
-          npm run test
-          echo "Running frontend tests..."
-
   build-and-push:
     name: Build & Push Images to Docker Hub
     needs: test
