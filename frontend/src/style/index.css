@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+@import "./input.css";
+
+:root {
+  --bg: #f5f5f5;
+  --fg: #111111;
+  --surface: #ffffff;
+  --surface-muted: #f0f0f0;
+  --fg-muted: #666666;
+  --fg-subtle: #999999;
+  --border: #e2e2e2;
+  --border-strong: #ccc;
+  --accent: #1e40af;
+  --accent-hover: #1d3a9e;
+  --accent-fg: #ffffff;
+  --sidebar: #ffffff;
+  --header: #ffffff;
+  --risk-low: #15803d;
+  --risk-medium: #b45309;
+  --risk-high: #b91c1c;
+  --risk-low-border: #86efac;
+  --risk-medium-border: #fcd34d;
+  --risk-high-border: #fca5a5;
+  --row-hover: #f9f9f9;
+}
+
+.dark {
+  --bg: #0c0c0c;
+  --fg: #e8e8e8;
+  --surface: #141414;
+  --surface-muted: #1a1a1a;
+  --fg-muted: #888888;
+  --fg-subtle: #555555;
+  --border: #272727;
+  --border-strong: #383838;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-fg: #ffffff;
+  --sidebar: #0f0f0f;
+  --header: #0f0f0f;
+  --risk-low: #4ade80;
+  --risk-medium: #fbbf24;
+  --risk-high: #f87171;
+  --risk-low-border: #166534;
+  --risk-medium-border: #92400e;
+  --risk-high-border: #991b1b;
+  --row-hover: #1c1c1c;
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-sidebar: var(--sidebar);
+  --color-header: var(--header);
+  --color-risk-low: var(--risk-low);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-high: var(--risk-high);
+  --color-risk-low-border: var(--risk-low-border);
+  --color-risk-medium-border: var(--risk-medium-border);
+  --color-risk-high-border: var(--risk-high-border);
+  --color-row-hover: var(--row-hover);
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  color: var(--fg);
+}
