@@ -21,4 +21,11 @@ public interface CourseOfferingRepository extends JpaRepository<CourseOffering, 
 	@EntityGraph(attributePaths = {"course", "teacher"})
 	Optional<CourseOffering> findWithDetailsById(UUID id);
 
+	@EntityGraph(attributePaths = {"course", "teacher"})
+	List<CourseOffering> findAllByOrderByCreatedAtDesc();
+
+	boolean existsByCourseIdAndSectionAndTermName(UUID courseId, String section, String termName);
+
+	boolean existsByCourseId(UUID courseId);
+
 }
