@@ -1,27 +1,58 @@
 services:
   postgre:
     image: postgres:16-alpine
-    container_name: postgre_db
+    container_name: postgre_db_dev
     restart: always
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-dev_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-spms_dev}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 5
-    networks:
-      - app-network
 
-networks:
-  app-network:
-    driver: bridge
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: spms_backend_dev
+    restart: always
+    depends_on:
+      postgre:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgre:5432/${POSTGRES_DB:-spms_dev}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-dev_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dev_pass}
+      APPLICATION_PORT: ${APPLICATION_PORT:-8080}
+      JWT_SECRET: ${JWT_SECRET:-dev_secret}
+      JWT_EXPIRATION_ACCESS_MINUTES: ${JWT_EXPIRATION_ACCESS_MINUTES:-60}
+      JWT_EXPIRATION_REFRESH_MINUTES: ${JWT_EXPIRATION_REFRESH_MINUTES:-1440}
+      AI_MODEL_ID: ${AI_MODEL_ID}
+      AI_MODEL_API_KEY: ${AI_MODEL_API_KEY}
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    container_name: spms_frontend_dev
+    restart: always
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "3000:80"
 
 volumes:
   postgres_data:
