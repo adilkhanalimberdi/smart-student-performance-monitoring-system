@@ -57,7 +57,7 @@ export function Login({ onLogin, dark, onToggleDark }: LoginProps) {
             alt="SPMS Logo"
             className="w-4 h-4 block shrink-0"
           />
-          <span className="font-semibold text-sm text-fg">Smart Student Performance Monitoring System</span>
+          <span className="font-semibold text-sm text-fg">SPMS - Student Performance Monitoring System</span>
         </div>
         <button
           onClick={onToggleDark}
