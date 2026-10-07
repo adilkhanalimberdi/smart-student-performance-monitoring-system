@@ -51,7 +51,9 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
-          tags: ghcr.io/${{ github.repository }}/backend:latest
+          tags: |
+            ghcr.io/${{ github.repository }}/backend:latest
+            ghcr.io/${{ github.repository }}/backend:${{ github.sha }}
 
       - name: Build and push Frontend image
         uses: docker/build-push-action@v5
@@ -59,4 +61,48 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: true
-          tags: ghcr.io/${{ github.repository }}/frontend:latest
+          tags: |
+            ghcr.io/${{ github.repository }}/frontend:latest
+            ghcr.io/${{ github.repository }}/frontend:${{ github.sha }}
+
+  deploy:
+    name: Deploy to server
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          TAG: ${{ github.sha }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: TAG
+          script: |
+            set -e
+            cd ~/projects
+
+            echo "==> Deploying tag: $TAG"
+
+            echo "==> Updating SPMS_TAG in .env"
+            if grep -q '^SPMS_TAG=' .env; then
+              sed -i "s/^SPMS_TAG=.*/SPMS_TAG=$TAG/" .env
+            else
+              echo "SPMS_TAG=$TAG" >> .env
+            fi
+            grep '^SPMS_TAG=' .env
+
+            echo "==> Pulling images"
+            docker compose pull spms-backend spms-frontend
+
+            echo "==> Restarting containers"
+            docker compose up -d spms-backend spms-frontend
+
+            echo "==> Running images"
+            docker inspect --format '{{.Name}} {{.Config.Image}}' spms_backend spms_frontend
+
+            echo "==> Cleaning old images"
+            docker image prune -af
+
+            echo "==> Done"
