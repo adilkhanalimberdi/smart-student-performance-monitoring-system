@@ -1,12 +1,13 @@
 package com.pm.course.backend.exception;
 
 import com.pm.course.backend.dto.response.ErrorResponse;
+import com.pm.course.backend.integration.sdu.SduApiException;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -45,9 +46,9 @@ public class GlobalExceptionHandler {
 				));
 	}
 
-	@ExceptionHandler(AuthorizationDeniedException.class)
-	public ResponseEntity<ErrorResponse> handleAuthorizationDeniedException(AuthorizationDeniedException ex) {
-		log.warn("Authorization denied: {}", ex.getMessage());
+	@ExceptionHandler(AccessDeniedException.class)
+	public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
+		log.warn("Access denied: {}", ex.getMessage());
 		return ResponseEntity
 				.status(HttpStatus.FORBIDDEN)
 				.body(new ErrorResponse(
@@ -56,9 +57,9 @@ public class GlobalExceptionHandler {
 				));
 	}
 
-	@ExceptionHandler(BadCredentialsException.class)
-	public ResponseEntity<ErrorResponse> handleInvalidCredentialsException(BadCredentialsException ex) {
-		log.warn("Invalid credentials: {}", ex.getMessage());
+	@ExceptionHandler(AuthenticationException.class)
+	public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex) {
+		log.warn("Authentication failed: {}", ex.getMessage());
 		return ResponseEntity
 				.status(HttpStatus.UNAUTHORIZED)
 				.body(new ErrorResponse(
@@ -74,6 +75,52 @@ public class GlobalExceptionHandler {
 				.status(HttpStatus.UNAUTHORIZED)
 				.body(new ErrorResponse(
 						HttpStatus.UNAUTHORIZED.value(),
+						ex.getMessage()
+				));
+	}
+
+	@ExceptionHandler(SduConnectionException.class)
+	public ResponseEntity<ErrorResponse> handleSduConnectionException(SduConnectionException ex) {
+		log.info("SDU connection problem: {} ({})", ex.getMessage(), ex.getCode());
+		return ResponseEntity
+				.status(ex.getStatus())
+				.body(new ErrorResponse(
+						ex.getStatus().value(),
+						ex.getMessage(),
+						Map.of("code", ex.getCode())
+				));
+	}
+
+	@ExceptionHandler(SduApiException.class)
+	public ResponseEntity<ErrorResponse> handleSduApiException(SduApiException ex) {
+		log.warn("SDU Platform error: {} ({})", ex.getMessage(), ex.getCode());
+		return ResponseEntity
+				.status(HttpStatus.BAD_GATEWAY)
+				.body(new ErrorResponse(
+						HttpStatus.BAD_GATEWAY.value(),
+						"SDU Platform is unavailable right now",
+						Map.of("code", ex.getCode())
+				));
+	}
+
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<ErrorResponse> handleIllegalArgumentException(IllegalArgumentException ex) {
+		log.warn("Bad request: {}", ex.getMessage());
+		return ResponseEntity
+				.status(HttpStatus.BAD_REQUEST)
+				.body(new ErrorResponse(
+						HttpStatus.BAD_REQUEST.value(),
+						ex.getMessage()
+				));
+	}
+
+	@ExceptionHandler(IllegalStateException.class)
+	public ResponseEntity<ErrorResponse> handleIllegalStateException(IllegalStateException ex) {
+		log.warn("Conflict: {}", ex.getMessage());
+		return ResponseEntity
+				.status(HttpStatus.CONFLICT)
+				.body(new ErrorResponse(
+						HttpStatus.CONFLICT.value(),
 						ex.getMessage()
 				));
 	}

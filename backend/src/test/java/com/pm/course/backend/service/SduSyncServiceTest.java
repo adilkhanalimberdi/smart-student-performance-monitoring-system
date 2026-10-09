@@ -1,0 +1,222 @@
+package com.pm.course.backend.service;
+
+import com.pm.course.backend.exception.SduConnectionException;
+import com.pm.course.backend.integration.sdu.SduApiClient;
+import com.pm.course.backend.integration.sdu.SduApiException;
+import com.pm.course.backend.integration.sdu.SduTestFixtures;
+import com.pm.course.backend.integration.sdu.TokenCipher;
+import com.pm.course.backend.integration.sdu.dto.*;
+import com.pm.course.backend.model.entity.SduConnection;
+import com.pm.course.backend.model.entity.StudentGrade;
+import com.pm.course.backend.model.entity.StudentProfile;
+import com.pm.course.backend.model.entity.User;
+import com.pm.course.backend.model.enums.SduConnectionStatus;
+import com.pm.course.backend.model.enums.SyncMode;
+import com.pm.course.backend.model.enums.SyncStatus;
+import com.pm.course.backend.repository.*;
+import com.pm.course.backend.service.impl.AdvisorProvisioner;
+import com.pm.course.backend.service.impl.SduSyncServiceImpl;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class SduSyncServiceTest {
+
+	@Mock
+	private SduApiClient api;
+	@Mock
+	private PlatformTransactionManager transactionManager;
+	@Mock
+	private RiskService riskService;
+	@Mock
+	private AdvisorProvisioner advisorProvisioner;
+	@Mock
+	private SduConnectionRepository connectionRepository;
+	@Mock
+	private StudentProfileRepository studentProfileRepository;
+	@Mock
+	private StudentGradeRepository gradeRepository;
+	@Mock
+	private StudentAttendanceRepository attendanceRepository;
+	@Mock
+	private ScheduleEntryRepository scheduleRepository;
+	@Mock
+	private CurriculumCourseRepository curriculumRepository;
+	@Mock
+	private TranscriptRecordRepository transcriptRepository;
+
+	private final TokenCipher tokenCipher = new TokenCipher(SduTestFixtures.properties());
+	private final UUID studentId = UUID.randomUUID();
+	private SduConnection connection;
+	private SduSyncServiceImpl service;
+
+	@BeforeEach
+	void setUp() {
+		service = new SduSyncServiceImpl(api, tokenCipher, SduTestFixtures.properties(), new TransactionTemplate(transactionManager),
+				riskService, advisorProvisioner, connectionRepository, studentProfileRepository, gradeRepository, attendanceRepository,
+				scheduleRepository, curriculumRepository, transcriptRepository);
+
+		connection = SduConnection.builder()
+				.userId(studentId)
+				.accessTokenEnc(tokenCipher.encrypt("tok"))
+				.status(SduConnectionStatus.CONNECTED)
+				.expiresAt(Instant.now().plusSeconds(86400))
+				.connectedAt(Instant.now())
+				.build();
+		when(connectionRepository.findById(studentId)).thenReturn(Optional.of(connection));
+
+		when(api.getAcademicProfile("tok")).thenReturn(new SduAcademicProfile("CS", "Dr. Advisor", null, null, null));
+		when(api.getGradePeriods("tok")).thenReturn(new SduPeriodsResponse(
+				List.of(new SduPeriod(2025, 2), new SduPeriod(2026, 1)), null));
+		when(api.getGrades(eq("tok"), any(), any())).thenReturn(new SduGradesResponse(
+				List.of(new SduGrade("INF 202", 2026, 1, 80, "B", 5, 5, null, null)), "2026-10-01T08:00:00Z"));
+		when(api.getAttendance(eq("tok"), any(), any())).thenReturn(new SduAttendanceResponse(
+				List.of(new SduAttendance("INF 202", 2026, 1, 10)), "2026-10-01T08:00:00Z"));
+		when(api.getSchedule("tok")).thenReturn(new SduScheduleResponse(List.of(), null));
+		when(api.getTranscript("tok")).thenReturn(new SduCoursesResponse(List.of(), null));
+		when(api.getCurriculum("tok")).thenReturn(new SduCoursesResponse(List.of(), null));
+	}
+
+	@Test
+	void quickSync_refreshesOnlyLatestPeriod() {
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+		verify(api).getGrades("tok", 2026, 1);
+		verify(api).getAttendance("tok", 2026, 1);
+		verify(gradeRepository).deleteByStudentIdAndPeriod(studentId, 2026, 1);
+		verify(gradeRepository, never()).deleteByStudentId(any());
+		verify(api, never()).getTranscript(any());
+		verify(riskService).recalculate(studentId);
+		assertThat(connection.getLastSyncStatus()).isEqualTo(SyncStatus.SUCCESS);
+	}
+
+	@SuppressWarnings("unchecked")
+	@Test
+	void fullSync_replacesAllGradesWithMappedRows() {
+		service.sync(studentId, SyncMode.FULL);
+
+		verify(api).getGrades("tok", null, null);
+		verify(gradeRepository).deleteByStudentId(studentId);
+		ArgumentCaptor<List<StudentGrade>> saved = ArgumentCaptor.forClass(List.class);
+		verify(gradeRepository).saveAll(saved.capture());
+		assertThat(saved.getValue()).singleElement().satisfies(g -> {
+			assertThat(g.getStudentId()).isEqualTo(studentId);
+			assertThat(g.getLesson()).isEqualTo("INF 202");
+			assertThat(g.getGrade()).isEqualByComparingTo("80");
+		});
+		verify(api).getTranscript("tok");
+		verify(api).getCurriculum("tok");
+	}
+
+	@Test
+	void unauthorized_marksConnectionExpired_andStops() {
+		when(api.getAcademicProfile("tok")).thenThrow(
+				new SduApiException(SduApiException.Reason.UNAUTHORIZED, 401, "unauthorized", "401"));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.FAILED);
+		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.EXPIRED);
+		verify(api, never()).getSchedule(any());
+		verify(riskService, never()).recalculate(any());
+	}
+
+	@Test
+	void sduTwoFactorRequired_marksReconnectRequired() {
+		when(api.getGradePeriods("tok")).thenThrow(
+				new SduApiException(SduApiException.Reason.RECONNECT_REQUIRED, 409, "sdu_2fa_required", "409"));
+
+		service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.RECONNECT_REQUIRED);
+	}
+
+	@Test
+	void failedDataset_keepsOldData_andOthersStillSync() {
+		when(api.getSchedule("tok")).thenThrow(
+				new SduApiException(SduApiException.Reason.UPSTREAM, 504, "upstream_timeout", "504"));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.PARTIAL);
+		assertThat(result.warnings()).hasSize(1);
+		verify(scheduleRepository, never()).deleteByStudentId(any());
+		verify(gradeRepository).saveAll(anyList());
+		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.CONNECTED);
+		verify(riskService).recalculate(studentId);
+	}
+
+	@Test
+	void profileSync_assignsMatchingAdvisor_onlyWhenNoneIsSet() {
+		User advisor = User.builder().id(UUID.randomUUID()).fullName("Dr. Advisor").build();
+		StudentProfile unassigned = StudentProfile.builder().userId(studentId).build();
+		when(studentProfileRepository.findById(studentId)).thenReturn(Optional.of(unassigned));
+		when(advisorProvisioner.findOrCreate("Dr. Advisor")).thenReturn(Optional.of(advisor));
+
+		service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(unassigned.getProgram()).isEqualTo("CS");
+		assertThat(unassigned.getAdvisor()).isEqualTo(advisor);
+
+		User chosenByAdmin = User.builder().id(UUID.randomUUID()).fullName("Someone Else").build();
+		StudentProfile assigned = StudentProfile.builder().userId(studentId).advisor(chosenByAdmin).build();
+		when(studentProfileRepository.findById(studentId)).thenReturn(Optional.of(assigned));
+
+		service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(assigned.getAdvisor()).isEqualTo(chosenByAdmin);
+	}
+
+	@Test
+	void expiredToken_isNotUsed() {
+		connection.setExpiresAt(Instant.now().minusSeconds(1));
+
+		assertThatThrownBy(() -> service.sync(studentId, SyncMode.QUICK))
+				.isInstanceOf(SduConnectionException.class);
+		verifyNoInteractions(api);
+	}
+
+	@Test
+	void manualSync_rightAfterAnotherSync_quietlyReturnsCurrentState() {
+		Instant lastSync = Instant.now().minusSeconds(30);
+		connection.setLastSyncAt(lastSync);
+		connection.setLastSyncStatus(SyncStatus.PARTIAL);
+
+		SduSyncService.SyncResult result = service.syncOnDemand(studentId);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.PARTIAL);
+		assertThat(result.finishedAt()).isEqualTo(lastSync);
+		verifyNoInteractions(api);
+	}
+
+	@Test
+	void manualSync_whenStale_refreshesFromSdu() {
+		connection.setLastSyncAt(Instant.now().minusSeconds(3600));
+
+		SduSyncService.SyncResult result = service.syncOnDemand(studentId);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+		verify(api).getGradePeriods("tok");
+	}
+
+}

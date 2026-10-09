@@ -2,7 +2,6 @@ package com.pm.course.backend.service;
 
 import com.pm.course.backend.dto.request.LoginRequest;
 import com.pm.course.backend.dto.request.RefreshRequest;
-import com.pm.course.backend.dto.request.RegisterRequest;
 import com.pm.course.backend.dto.response.AuthResponse;
 import com.pm.course.backend.model.entity.RefreshToken;
 import com.pm.course.backend.model.entity.User;
@@ -95,25 +94,6 @@ class AuthServiceTest {
 				.hasMessage("Bad credentials");
 
 		verify(jwtService, never()).generateToken(any());
-	}
-
-	@Test
-	void register_success_returnsAuthResponse() {
-		RegisterRequest request = new RegisterRequest("newuser", "new@example.com", "secretpass", "New User");
-		RefreshToken refreshToken = RefreshToken.builder()
-				.token("mock-refresh-token")
-				.user(user)
-				.build();
-
-		when(userService.create(request)).thenReturn(user);
-		when(jwtService.generateToken(user)).thenReturn("mock-access-token");
-		when(refreshTokenService.generate(user)).thenReturn(refreshToken);
-
-		AuthResponse response = authService.register(request);
-
-		assertThat(response.accessToken()).isEqualTo("mock-access-token");
-		assertThat(response.refreshToken()).isEqualTo("mock-refresh-token");
-		verify(userService).create(request);
 	}
 
 	@Test

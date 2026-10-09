@@ -1,0 +1,78 @@
+package com.pm.course.backend.controller;
+
+import com.pm.course.backend.dto.response.*;
+import com.pm.course.backend.model.entity.CustomUserDetails;
+import com.pm.course.backend.service.AdvisorService;
+import com.pm.course.backend.service.StudentDataService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * An advisor sees only the students assigned to them.
+ */
+@RestController
+@RequestMapping("/advisor")
+@RequiredArgsConstructor
+@PreAuthorize("hasRole('ADVISOR')")
+public class AdvisorController {
+
+	private final AdvisorService advisorService;
+	private final StudentDataService studentDataService;
+
+	@GetMapping("/students")
+	public ResponseEntity<ApiResponse<List<AdvisorStudentResponse>>> getStudents(@AuthenticationPrincipal CustomUserDetails me) {
+		return ResponseEntity.ok(ApiResponse.success(advisorService.getAdvisees(me.getId())));
+	}
+
+	@GetMapping("/alerts")
+	public ResponseEntity<ApiResponse<List<AlertResponse>>> getAlerts(@AuthenticationPrincipal CustomUserDetails me) {
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getAlerts(me.getId())));
+	}
+
+	@GetMapping("/students/{studentId}")
+	public ResponseEntity<ApiResponse<StudentDashboardResponse>> getStudent(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getDashboard(studentId)));
+	}
+
+	@GetMapping("/students/{studentId}/grades")
+	public ResponseEntity<ApiResponse<DatasetResponse<GradeResponse>>> getGrades(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId,
+			@RequestParam(required = false) Integer year,
+			@RequestParam(required = false) Integer term
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getGrades(studentId, year, term)));
+	}
+
+	@GetMapping("/students/{studentId}/absences")
+	public ResponseEntity<ApiResponse<DatasetResponse<AbsenceResponse>>> getAbsences(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId,
+			@RequestParam(required = false) Integer year,
+			@RequestParam(required = false) Integer term
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getAbsences(studentId, year, term)));
+	}
+
+	@GetMapping("/students/{studentId}/transcript")
+	public ResponseEntity<ApiResponse<DatasetResponse<TranscriptRecordResponse>>> getTranscript(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getTranscript(studentId)));
+	}
+
+}

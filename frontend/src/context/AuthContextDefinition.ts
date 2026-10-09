@@ -2,7 +2,6 @@ import { createContext } from 'react';
 import type {
   AuthUser,
   LoginRequest,
-  RegisterRequest,
 } from '../types';
 
 export interface AuthContextType {
@@ -11,7 +10,7 @@ export interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (request: LoginRequest) => Promise<AuthUser>;
-  register: (request: RegisterRequest) => Promise<AuthUser>;
+  loginWithSduCode: (code: string) => Promise<AuthUser>;
   logout: () => void;
 }
 

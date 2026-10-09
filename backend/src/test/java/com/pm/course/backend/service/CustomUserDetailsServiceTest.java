@@ -36,26 +36,26 @@ class CustomUserDetailsServiceTest {
 	void setUp() {
 		user = User.builder()
 				.id(UUID.randomUUID())
-				.username("teacher_bob")
+				.username("advisor_bob")
 				.password("securePassword")
 				.email("bob@example.com")
-				.fullName("Bob Teacher")
-				.role(UserRole.TEACHER)
+				.fullName("Bob Advisor")
+				.role(UserRole.ADVISOR)
 				.isActive(true)
 				.build();
 	}
 
 	@Test
 	void loadUserByUsername_userFound_returnsUserDetails() {
-		when(userRepository.findByUsername("teacher_bob")).thenReturn(Optional.of(user));
+		when(userRepository.findByUsername("advisor_bob")).thenReturn(Optional.of(user));
 
-		UserDetails userDetails = customUserDetailsService.loadUserByUsername("teacher_bob");
+		UserDetails userDetails = customUserDetailsService.loadUserByUsername("advisor_bob");
 
 		assertThat(userDetails).isInstanceOf(CustomUserDetails.class);
-		assertThat(userDetails.getUsername()).isEqualTo("teacher_bob");
+		assertThat(userDetails.getUsername()).isEqualTo("advisor_bob");
 		assertThat(userDetails.getPassword()).isEqualTo("securePassword");
 		assertThat(userDetails.isEnabled()).isTrue();
-		assertThat(userDetails.getAuthorities()).anyMatch(a -> a.getAuthority().equals("ROLE_TEACHER"));
+		assertThat(userDetails.getAuthorities()).anyMatch(a -> a.getAuthority().equals("ROLE_ADVISOR"));
 	}
 
 	@Test

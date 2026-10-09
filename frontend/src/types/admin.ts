@@ -1,103 +1,77 @@
+import type { ApiRiskLevel, SduConnectionStatus, SyncStatus } from './student';
+
 export interface AdminOverviewStats {
   studentCount: number;
-  teacherCount: number;
   advisorCount: number;
   adminCount: number;
   activeAccountsCount: number;
   totalAccountsCount: number;
-  coursesCount: number;
-  offeringsCount: number;
-  enrollmentsCount: number;
+  sduConnectedCount: number;
+  sduReconnectNeededCount: number;
+  syncFailedCount: number;
+  unassignedStudentsCount: number;
   highRiskStudentsCount: number;
   mediumRiskStudentsCount: number;
-  termName: string;
 }
 
-export type AdminUserRole = 'STUDENT' | 'TEACHER' | 'ADVISOR' | 'ADMIN';
+export type AdminUserRole = 'STUDENT' | 'ADVISOR' | 'ADMIN';
 
 export interface AdminUser {
   id: string;
   username: string;
-  email: string;
+  email: string | null;
   fullName: string;
   role: AdminUserRole;
   isActive: boolean;
   createdAt: string;
 }
 
-export interface AdminCourse {
+export interface AdminStudent {
   id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  credits: number;
-}
-
-export interface AdminOffering {
-  id: string;
-  courseId: string;
-  courseCode: string;
-  courseName: string;
-  teacherId: string;
-  teacherName: string;
-  teacherUsername: string;
-  termName: string;
-  section: string;
-  enrollmentCount: number;
+  fullName: string;
+  sduStudentId: string | null;
+  email: string | null;
+  program: string | null;
+  advisorId: string | null;
+  advisorName: string | null;
+  cumulativeGpa: number;
+  riskScore: number;
+  riskLevel: ApiRiskLevel;
+  isActive: boolean;
+  sduStatus: SduConnectionStatus | null;
+  lastSyncAt: string | null;
+  lastSyncStatus: SyncStatus | null;
 }
 
 export interface AdminRiskConfig {
-  attendanceWeight: number;
-  scoreWeight: number;
-  missedWeight: number;
+  absenceWeight: number;
+  gradeWeight: number;
+  gpaWeight: number;
   mediumThreshold: number;
   highThreshold: number;
-  attendanceWarn: number;
-  attendanceCrit: number;
-  scoreWarn: number;
-  scoreCrit: number;
-  updatedAt: string;
+  absenceWarn: number;
+  absenceCrit: number;
+  gradeWarn: number;
+  gradeCrit: number;
+  gpaWarn: number;
+  gpaCrit: number;
+  updatedAt: string | null;
   updatedBy: string;
 }
 
+/** Staff accounts only; students sign in with SDU. */
 export interface CreateUserPayload {
   username: string;
   email: string;
   password: string;
   fullName: string;
-  role: AdminUserRole;
-  faculty?: string;
-  program?: string;
-  studyYear?: number;
-  advisorId?: string;
+  role: Exclude<AdminUserRole, 'STUDENT'>;
 }
 
-export interface CreateCoursePayload {
-  code: string;
-  name: string;
-  description?: string;
-  credits: number;
-}
+export type UpdateRiskConfigPayload = Omit<AdminRiskConfig, 'updatedAt' | 'updatedBy'>;
 
-export interface CreateOfferingPayload {
-  courseId: string;
-  teacherId: string;
-  termName: string;
-  section: string;
-}
-
-export interface EnrollStudentPayload {
-  studentId: string;
-}
-
-export interface UpdateRiskConfigPayload {
-  attendanceWeight: number;
-  scoreWeight: number;
-  missedWeight: number;
-  mediumThreshold: number;
-  highThreshold: number;
-  attendanceWarn: number;
-  attendanceCrit: number;
-  scoreWarn: number;
-  scoreCrit: number;
+/** A freshly generated password, shown once. */
+export interface AdminPasswordReset {
+  username: string;
+  password: string;
 }

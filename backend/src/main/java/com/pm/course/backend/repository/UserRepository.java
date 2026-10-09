@@ -1,6 +1,7 @@
 package com.pm.course.backend.repository;
 
 import com.pm.course.backend.model.entity.User;
+import com.pm.course.backend.model.enums.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,11 +18,15 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
 	Optional<User> findByUsername(String username);
 
-	List<User> findByRoleOrderByCreatedAtDesc(com.pm.course.backend.model.enums.UserRole role);
+	Optional<User> findBySduStudentId(String sduStudentId);
+
+	List<User> findByRoleOrderByCreatedAtDesc(UserRole role);
+
+	List<User> findByRoleAndIsActiveTrue(UserRole role);
 
 	List<User> findAllByOrderByCreatedAtDesc();
 
-	long countByRole(com.pm.course.backend.model.enums.UserRole role);
+	long countByRole(UserRole role);
 
 	long countByIsActiveTrue();
 

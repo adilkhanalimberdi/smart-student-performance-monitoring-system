@@ -27,10 +27,12 @@ public class User {
 	@Column(unique = true, nullable = false)
 	private String username;
 
-	@Column(nullable = false)
+	/**
+	 * Null for students who sign in through SDU only.
+	 */
 	private String password;
 
-	@Column(unique = true, nullable = false)
+	@Column(unique = true)
 	private String email;
 
 	@Column(name = "full_name", nullable = false)
@@ -42,6 +44,9 @@ public class User {
 
 	@Column(name = "is_active", nullable = false)
 	private boolean isActive;
+
+	@Column(name = "sdu_student_id", unique = true, length = 32)
+	private String sduStudentId;
 
 	@CreatedDate
 	@Column(name = "created_at", nullable = false, updatable = false)

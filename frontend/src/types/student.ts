@@ -1,0 +1,155 @@
+export type ApiRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type SduConnectionStatus = 'CONNECTED' | 'EXPIRED' | 'RECONNECT_REQUIRED' | 'REVOKED';
+export type SyncStatus = 'SUCCESS' | 'PARTIAL' | 'FAILED';
+
+/** Rows synced from SDU, with the time SDU finished reading them. */
+export interface Dataset<T> {
+  items: T[];
+  fetchedAt: string | null;
+}
+
+export interface Period {
+  year: number;
+  term: number;
+}
+
+export interface SduStatus {
+  connected: boolean;
+  status: SduConnectionStatus | null;
+  expiresAt: string | null;
+  lastSyncAt: string | null;
+  lastSyncStatus: SyncStatus | null;
+  lastSyncError: string | null;
+}
+
+export interface StudentSummary {
+  id: string;
+  fullName: string;
+  sduStudentId: string | null;
+  email: string | null;
+  program: string | null;
+  advisorId: string | null;
+  advisorName: string | null;
+  sduAdvisorName: string | null;
+  grantType: string | null;
+  sduStatus: string | null;
+  cumulativeGpa: number;
+  totalCredits: number | null;
+  totalEcts: number | null;
+  riskScore: number;
+  riskLevel: ApiRiskLevel;
+}
+
+/** absencePercent is the share of missed classes, not an attendance rate. */
+export interface CourseStatus {
+  lesson: string;
+  grade: number | null;
+  letterGrade: string | null;
+  credits: number | null;
+  absencePercent: number | null;
+  riskLevel: ApiRiskLevel;
+}
+
+export interface RiskPoint {
+  computedAt: string;
+  score: number;
+  level: ApiRiskLevel;
+}
+
+export interface AcademicAlert {
+  id: string;
+  relatedStudentId: string | null;
+  title: string;
+  message: string;
+  alertType: string;
+  severity: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface StudentDashboard {
+  student: StudentSummary;
+  sdu: SduStatus;
+  currentPeriod: Period | null;
+  courses: CourseStatus[];
+  riskHistory: RiskPoint[];
+  alerts: AcademicAlert[];
+  fetchedAt: string | null;
+}
+
+export interface Grade {
+  year: number;
+  term: number;
+  lesson: string;
+  grade: number | null;
+  letterGrade: string | null;
+  credits: number | null;
+  ects: number | null;
+  pfGrade: string | null;
+  finGrade: number | null;
+}
+
+export interface Absence {
+  year: number;
+  term: number;
+  lesson: string;
+  absencePercent: number | null;
+}
+
+export interface ScheduleEntry {
+  courseCode: string | null;
+  courseName: string | null;
+  section: string | null;
+  lessonType: string | null;
+  dayOfWeek: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  room: string | null;
+  building: string | null;
+  teacher: string | null;
+  isOnline: boolean | null;
+}
+
+export interface TranscriptRecord {
+  semester: number | null;
+  courseCode: string;
+  courseName: string | null;
+  credits: number | null;
+  ects: number | null;
+  grade: string | null;
+  gradePercent: number | null;
+  letterGrade: string | null;
+  gradePoint: number | null;
+  traditionalGrade: string | null;
+}
+
+export interface CurriculumCourse {
+  semester: number | null;
+  courseCode: string;
+  courseName: string | null;
+  credits: number | null;
+  ects: number | null;
+  passed: boolean | null;
+  courseType: string | null;
+  electiveGroup: string | null;
+  requisites: string | null;
+  status: string | null;
+}
+
+export interface SyncResult {
+  status: SyncStatus;
+  warnings: string[];
+  finishedAt: string;
+}
+
+export interface AdvisorStudent {
+  id: string;
+  fullName: string;
+  sduStudentId: string | null;
+  program: string | null;
+  cumulativeGpa: number;
+  riskScore: number;
+  riskLevel: ApiRiskLevel;
+  sduStatus: SduConnectionStatus | null;
+  lastSyncAt: string | null;
+}

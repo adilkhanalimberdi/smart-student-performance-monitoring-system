@@ -123,12 +123,12 @@ export function PageHeader({ title, description, actions, className }: {
   title: string; description?: string; actions?: React.ReactNode; className?: string;
 }) {
   return (
-    <div className={cn('flex items-start justify-between mb-6', className)}>
+    <div className={cn('flex flex-wrap items-start justify-between gap-3 mb-6', className)}>
       <div>
         <h1 className={cn('text-lg font-semibold text-fg', description && 'mb-0.5')}>{title}</h1>
         {description && <p className="text-fg-muted text-[13px]">{description}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
@@ -189,13 +189,13 @@ export function Tabs({ tabs, active, onChange, className }: {
   tabs: string[]; active: string; onChange: (t: string) => void; className?: string;
 }) {
   return (
-    <div className={cn('flex border-b border-border mb-5 gap-0', className)}>
+    <div className={cn('flex flex-wrap border-b border-border mb-5 gap-0', className)}>
       {tabs.map(tab => (
         <button
           key={tab}
           onClick={() => onChange(tab)}
           className={cn(
-            'px-4 py-2 border-b-2 bg-transparent text-[13px] cursor-pointer -mb-px font-inherit transition-colors',
+            'px-4 py-2 border-b-2 bg-transparent text-[13px] cursor-pointer -mb-px font-inherit transition-colors whitespace-nowrap',
             active === tab
               ? 'border-accent text-accent font-medium'
               : 'border-transparent text-fg-muted font-normal hover:text-fg'
