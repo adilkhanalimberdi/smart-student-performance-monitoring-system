@@ -1,135 +1,120 @@
-# Sprint 2 - Academic Structure: Courses, Offerings & Enrollment
+# Sprint 2 - Connect SDU: Sign-in, Data Sync & Advisor Assignment
 
-- **Deadline:** 02.10.26 (tomorrow relative to the audit date, 2026-10-01)
+- **Deadline:** 02.10.26 (re-planned on 08.10.26, delivered 09.10.26)
 - **Stories:** US4, US5, US6 (14 points)
 - **Source:** `docs/SSPMS_user_stories.xlsx` (sheets "User Story 4-6", "US4-6QATest")
-- **Audit basis:** code on branch `feat/admin-pages` (commit `04e34df`, "add create user, course, offerings, view dashboard"). Read, not run.
+
+## Why this sprint changed
+
+Sprint 2 was planned as the manual academic catalog: admins create courses, open offerings for teachers and
+enroll students, and teachers later type grades and attendance by hand. Before that work was finished, SDU
+Platform opened an OAuth API that returns each student's real academic data. Typing the same data in again
+would duplicate the university's records and be wrong as soon as anything changed there, so the team
+replaced the manual model:
+
+| Before (US4-6 as first written) | Now |
+|---|---|
+| US4 Course catalog management (admin) | US4 SDU connection management (student) |
+| US5 Course offerings & teacher assignment (admin) | US5 Sign in with SDU & academic data sync (student / developer) |
+| US6 Student enrollment into offerings (admin) | US6 Student roster & advisor assignment (admin) |
+
+Consequences: the TEACHER role, courses, offerings, enrollments, assignments, class sessions and manual
+attendance were removed (migration `V4__sdu_integration.sql`). Owners and point estimates stayed the same.
 
 ## Goal
 
-An admin can build the academic catalog by hand: create/edit courses, open a course offering (course + teacher + term), and enroll students into it. The offering must then show up on the teacher's "My Offerings" list and the student must show up in the teacher's roster and gradebook.
+A student signs in with their SDU account and sees their own academic data in SSPMS without typing anything;
+the data stays current on its own; the admin can see every student and make sure each has an advisor.
 
-## Where we are
+## Stories
 
-Most of Sprint 2 was built together with the Sprint 1 admin work (commit `04e34df`). The happy paths exist end to end, backend and frontend. What is missing is the validation, edit and filtering behavior that the story acceptance criteria and QA scenarios ask for. The largest blocker is the shared one from Sprint 1: business-rule errors return HTTP 500 with no message, so the "reject duplicate" scenarios cannot pass as written.
+### US4 - SDU connection management (Nursat Manarbekuly, 3 pts) - Done
 
-| Story | Owner | Points | Status |
+As a student, I want to see whether my SDU account is connected and when my data was last updated, and to
+reconnect or disconnect SDU, so that I stay in control of the access I granted.
+
+- `GET /student/sdu` returns status, token expiry, last sync time/status/error.
+- `POST /student/sdu/disconnect` revokes the token at SDU Platform (`/oauth/revoke`) and deletes it locally
+  even if SDU is unreachable; synced data stays visible but stops updating.
+- Dashboard shows the connection block; a banner offers **Reconnect SDU** when access expired, was revoked,
+  or SDU needs a new login (409 `sdu_reconnect_required` / `sdu_2fa_required`).
+- Every data view shows "Updated from SDU <time>" (`fetched_at`), never presenting old data as fresh.
+
+### US5 - Sign in with SDU & academic data sync (Adilkhan Kerimshe, 8 pts) - Done
+
+As a student, I want to sign in with my SDU portal account and have my grades, absences, schedule and
+transcript pulled into SSPMS automatically, so that I never enter my academic data by hand.
+
+- OAuth 2.0 Authorization Code + PKCE (S256), public client, exact redirect URI
+  (`GET /auth/sdu/authorize`, `GET /auth/sdu/callback`, `POST /auth/sdu/exchange`).
+- State and PKCE verifier stored server-side (hashed state), bound to the browser by an HttpOnly cookie,
+  valid 10 minutes, consumed once. Denied consent, wrong/missing/replayed/expired state and failed code
+  exchange all end on the login page with a clear message.
+- First sign-in creates the student account and profile from SDU `/profile`; later sign-ins reuse it.
+- Access token encrypted with AES-256-GCM, never sent to the browser or logged. The SPA gets a 60-second
+  one-time code and exchanges it for SSPMS JWTs.
+- Sync: full after sign-in (all terms, transcript, study plan), quick when the student opens a stale
+  dashboard or presses refresh (current term), nightly full sync at 03:00 for every live token.
+  Each dataset is replaced in its own transaction; one failing dataset keeps its old rows.
+  Bounded retries for 429/502/503/504. Refreshing is silent: no pop-ups, the page updates itself.
+
+### US6 - Student roster & advisor assignment (Nartay Zhaksybay, 3 pts) - Done
+
+As an admin, I want to see every student who signed in with SDU, with their connection state, and assign
+each one an advisor, so that every student has someone responsible for following their progress.
+
+- Admin **Students** page: GPA, risk, advisor selector, SDU status, last sync and its result, manual sync,
+  activate/deactivate.
+- During sync, a student without an advisor gets the advisor SDU names for them. An existing advisor account
+  with the same name (word order and case ignored) is reused; otherwise an advisor account is created from the
+  name ("Sagynysh Nartaikyzy" -> username `sagynysh`, email `sagynysh.nartaikyzy@sdu.edu.kz`, Cyrillic
+  transliterated) with a random password nobody knows. An admin's choice is never overridden; ambiguous names
+  and deactivated accounts are skipped.
+- Admins give an advisor access with **Reset password** on Staff Accounts; the generated password is shown once and the advisor changes it under Settings.
+- Advisors see only their assigned students (403 otherwise).
+- Overview shows students connected to SDU, needing reconnect, with failed sync and without an advisor.
+
+## Also done in this sprint
+
+- Risk engine reads the admin's weights and cutoffs (it ignored them before) and runs after every sync,
+  with snapshots and alerts on a rising level. This was Sprint 5 work, pulled forward because it needed
+  rewriting for SDU data anyway.
+- Student pages: dashboard, grades & absences by term, weekly timetable, transcript & study plan,
+  alerts. Advisor pages: risk-sorted student list, student detail, alerts.
+- First administrator from configuration (`APP_ADMIN_*`), `.env.example`, demo seeder removed (no mock data).
+- Moodle deadlines dropped (scope `moodle:read` no longer requested, table removed in `V5`): they depended on
+  a separate Moodle connection in SDU Platform and were not essential for risk monitoring.
+
+## Acceptance checklist (QA sheets "US4-6QATest")
+
+| Story | Scenario | Expected | Verified by |
 |---|---|---|---|
-| US4 Course catalog management | Nursat Manarbekuly | 3 | Partial |
-| US5 Course offerings & teacher assignment | Adilkhan Kerimshe | 8 | Partial |
-| US6 Student enrollment into offerings | Nartay Zhaksybay | 3 | Partial |
+| US4 | 1 Status visible | Connected, expiry and last update shown | UI; `StudentDataService` |
+| US4 | 2 Disconnect | Token revoked and deleted, data kept, banner offers reconnect | `SduAuthServiceTest.disconnect_*` |
+| US4 | 3 Expired access | 401 from SDU marks the connection expired; banner asks to reconnect | `SduSyncServiceTest.unauthorized_*` |
+| US5 | 1 First sign-in | Account created, token encrypted, data synced, dashboard filled | `SduAuthServiceTest.successfulCallback_*`; manual |
+| US5 | 2 Consent denied / forged state | Back on login with a message, no account, no token exchange | `deniedConsent_*`, `missingOrUnknownState_*`, `stateFromAnotherBrowser_*`, `replayedAttempt_*`, `expiredAttempt_*` |
+| US5 | 3 SDU partly unavailable | Other datasets still update, old rows kept, status PARTIAL | `SduSyncServiceTest.failedDataset_*`; `SduApiClientTest.badGateway_*` |
+| US6 | 1 Roster | Every SDU student listed with connection state | `AdminServiceTest.getStudents_*` |
+| US6 | 2 Assign advisor | Advisor saved; only ADVISOR accounts accepted; SDU's advisor reused or created | `assignAdvisor_*`, `AdvisorProvisionerTest`, `SduSyncServiceTest.profileSync_*` |
+| US6 | 3 Advisor isolation | Advisor gets 403 for a student not assigned to them | `AdvisorServiceTest` |
 
----
+`mvn test`: 102 tests, all passing. Frontend `lint` and `build` clean.
 
-## US4 - Course catalog management
+## Demo script
 
-### Already in the code
-- `GET /admin/courses` (sorted by code), `POST /admin/courses`, `DELETE /admin/courses/{id}` (`AdminController`, `AdminServiceImpl`).
-- Code is trimmed and upper-cased; uniqueness checked in service and by DB constraint `uc_courses_code`.
-- Credits validated `>= 1` (`AdminCreateCourseRequest`).
-- Delete is blocked if the course has offerings.
-- Frontend `CourseCatalog` in `AdminPages.tsx`: list, create, delete.
+1. Admin signs in (staff form) -> Overview shows 0 students.
+2. A student clicks **Sign in with SDU**, logs in at SDU Platform, approves access -> lands on the dashboard;
+   it fills in by itself within a minute.
+3. Student opens Grades & Absences, Schedule, Transcript.
+4. Admin -> Students: the student is listed with SDU status Connected and the advisor SDU names for them
+   (created automatically if new).
+5. Admin -> Staff Accounts -> **Reset password** on that advisor -> copy the password shown once.
+6. Advisor signs in with it -> sees the student in My Students sorted by risk, opens the detail.
+7. Student -> Dashboard -> Disconnect SDU -> banner offers Reconnect.
 
-### Gaps
-| Story / QA requirement | Gap |
-|---|---|
-| Fields **code, title, credits, ECTS** | There is **no ECTS field** in the entity, DTOs, table (`courses`) or UI. |
-| **Edit** a course | No update endpoint, no edit UI. |
-| Code immutable after creation (QA 3) | Trivially true today (no edit), but must be enforced once edit exists: ignore/reject `code` in the update request. |
-| Duplicate code shows "This course code already exists" (QA 2) | Throws `IllegalStateException` -> HTTP 500 (see cross-cutting item). Message text differs from the QA wording. |
-| ECTS positive integer | n/a until the field exists. |
+## Open points
 
----
-
-## US5 - Course offerings & teacher assignment
-
-### Already in the code
-- `POST /admin/offerings` (course, teacher, `termName`, `section`), `GET /admin/offerings` (newest first, with enrollment count).
-- Unique check on (course, section, term).
-- `GET /teacher/offerings` returns the logged-in teacher's offerings (`TeacherController`, used by the teacher dashboard).
-- A teacher may hold multiple offerings in the same term (no restriction exists).
-- Frontend `CourseOfferings` in `AdminPages.tsx`: list, create form with course and teacher dropdowns (teachers loaded with `getUsers('TEACHER')`).
-
-### Gaps
-| Story / QA requirement | Gap |
-|---|---|
-| Only TEACHER accounts can be assigned; message "Only Teacher accounts can be assigned" (QA 2) | The service **also accepts ADMIN** (`teacher.getRole() != TEACHER && != ADMIN`) and throws `IllegalArgumentException` -> 500, wrong message. Decide whether admins may teach; the story says TEACHER only. |
-| Offering cannot be created for a **deactivated** teacher | Not checked. |
-| List offerings **filterable by term, course or teacher** | `GET /admin/offerings` takes no parameters. |
-| Teacher dashboard **scoped to a term** (QA 3) | `GET /teacher/offerings` returns all terms; no term parameter or term selector found. |
-| Section field | Not in the story (added by the team). Keep it; document it in the story/ERD. |
-| Term as free text | `term_name` is a free-form string, so "Fall 2026" vs "fall 2026" create different terms. Consider a normalized value or a term picker. |
-| Overview card uses a hard-coded fallback term "Fall 2025" | `AdminServiceImpl.getOverviewStats` -> cosmetic, but wrong when there are no offerings. |
-
----
-
-## US6 - Student enrollment into offerings
-
-### Already in the code
-- `POST /admin/offerings/{offeringId}/enroll` with `studentId`.
-- Checks: offering exists, user exists, role is STUDENT, no duplicate (also enforced by `uc_enrollments`).
-- New enrollment defaults: `currentScore = 100`, `projectedFinalScore = 100`, `absenceRate = 0`, `riskIndicator = LOW`.
-- Enrolled students are visible to the teacher: `GET /teacher/offerings/{id}` (roster) and `/gradebook`.
-- Frontend: enroll action in the offerings page (`adminService.enrollStudent`).
-
-### Gaps
-| Story / QA requirement | Gap |
-|---|---|
-| "Student is already enrolled in this offering" message (QA 2) | Throws `IllegalStateException` -> 500, message lost. |
-| Inactive students | Not rejected. A deactivated student can be enrolled. |
-| Defaults "neutral" (QA 3) | `currentScore` 100 means a student with no grades looks perfect. Acceptable as "neutral" if the team agrees; note that Sprint 3/5 must treat "no graded work yet" explicitly (the util already returns 100 when nothing is graded). |
-| Unenroll / transfer | Not in the story; deferred. |
-| Bulk enrollment | Not in the story ("Self-enrollment" and bulk listed as deferred). Earlier planning notes suggesting a bulk UI are **not** part of Sprint 2. |
-| Enroll UI filtering | The student picker should list only active students not already enrolled (UX; not verified in the page). |
-
----
-
-## Work plan to close Sprint 2
-
-Ordered by dependency and value. Nothing here has been started; no code was changed in this audit. Effort: S = under 2 h, M = half a day.
-
-| # | Task | Story | Files (expected) | Effort |
-|---|---|---|---|---|
-| 1 | Add exception handlers: `IllegalStateException` -> 409, `IllegalArgumentException` -> 400, `DataIntegrityViolationException` -> 409; return the message. Add tests. | all | `exception/GlobalExceptionHandler.java`, `GlobalExceptionHandlerTest` | S |
-| 2 | Align error messages with the QA wording (course code, offering teacher role, already enrolled). | all | `AdminServiceImpl.java`, `AdminServiceTest` | S |
-| 3 | Add **ECTS** to courses: new migration `V4__add_course_ects.sql` (`ects INTEGER NOT NULL DEFAULT 5` or backfill, `CHECK > 0`), update `Course`, `AdminCreateCourseRequest`, `AdminCourseResponse`, `AdminMapper`, seeder, frontend types/form/table. | US4 | backend + `types/admin.ts`, `AdminPages.tsx` | M |
-| 4 | **Edit course**: `PUT /admin/courses/{id}` accepting name, description, credits, ECTS; reject code change; add edit UI. | US4 | `AdminController`, `AdminService(+Impl)`, new `AdminUpdateCourseRequest`, `AdminPages.tsx`, `adminService.ts` | M |
-| 5 | Offering validation: teacher must have role TEACHER (decide on ADMIN) and be active. | US5 | `AdminServiceImpl.createOffering` | S |
-| 6 | Offering filters: optional `term`, `courseId`, `teacherId` query params on `GET /admin/offerings`; filter controls in UI. | US5 | `AdminController`, `CourseOfferingRepository`, `AdminPages.tsx` | M |
-| 7 | Teacher dashboard term scope: optional `term` param on `GET /teacher/offerings`, term selector on the teacher dashboard. | US5 | `TeacherController`, `TeacherServiceImpl`, `TeacherPages.tsx` | M |
-| 8 | Enrollment: reject inactive students; filter the student picker to active, not-yet-enrolled students. | US6 | `AdminServiceImpl.enrollStudent`, `AdminPages.tsx` | S |
-| 9 | Fix overview fallback term (return null/"-" when no offerings). | US5 | `AdminServiceImpl.getOverviewStats` | S |
-| 10 | Tests for every QA scenario below (service + controller level). | all | `AdminServiceTest` plus a new `AdminControllerTest` | M |
-| 11 | Update docs: ERD (ECTS, section), README, move this sprint to "Done" in `sprints/README.md`. | all | `docs/`, `README.md` | S |
-
-**If time is short before 02.10.26:** do 1, 2, 5, 8 first (all small, all unblock QA "Fail" scenarios), then 3 and 4 (the only missing story fields), then 6-7 as carry-over to Sprint 3.
-
-### Sprint 1 items to fold in
-S1-1 (error handlers) is task 1 above. S1-2 (`/auth/register`), S1-3 (OpenAPI), S1-5 (edit user / reassign advisor) are independent of Sprint 2 stories and can run in parallel if capacity allows.
-
-## Acceptance checklist (from the QA sheets)
-
-| Story | Scenario | Expected result | Status now |
-|---|---|---|---|
-| US4 | 1 Course created | Course saved and appears in the offering dropdown | Works (without ECTS) |
-| US4 | 2 Duplicate code | "This course code already exists", no second row | Row is blocked, message lost (500) |
-| US4 | 3 Code immutable | Code field locked on edit, offerings stay linked | Edit does not exist |
-| US5 | 1 Offering visible to teacher | Appears on teacher's My Offerings | Works |
-| US5 | 2 Non-teacher rejected | "Only Teacher accounts can be assigned" | Student rejected, message lost (500); ADMIN allowed |
-| US5 | 3 Scoped to term | Dashboard for Fall 2026 shows only Fall 2026 | Not implemented |
-| US6 | 1 Enroll | Student visible in roster and gradebook | Works |
-| US6 | 2 Duplicate rejected | "Student is already enrolled in this offering" | Row is blocked, message lost (500) |
-| US6 | 3 Defaults | risk LOW, score/absence neutral | Works (score 100, absence 0) |
-
-## Definition of done for the sprint
-- All nine scenarios above pass in an automated test and by hand in the UI.
-- ECTS appears in migration, API, UI and seed data; ERD updated.
-- No business-rule failure returns HTTP 500.
-- `mvn test` green in CI.
-- Demo script: create course -> edit it -> open offering for a teacher -> enroll a student -> log in as the teacher and see the offering, roster and gradebook.
-
-## Open questions for the team
-1. May an ADMIN account be assigned as an offering's teacher? (Code says yes, story says no. Recommendation: TEACHER only.)
-2. Is `section` part of the model? (Recommendation: yes, document it.)
-3. Should "neutral" enrollment defaults be `currentScore = 100` or null until first grade? (Affects Sprint 3 display and Sprint 5 risk.)
-4. Keep `term_name` as free text or introduce a terms list? (Recommendation: free text with a trimmed/normalized value for now.)
+- The meaning of SDU's `grade` field (running total vs. percentage) must be checked on real data; it drives
+  the "current grade" risk component.
+- The production reverse proxy must forward `/api/v1/auth/sdu/*` to the backend.

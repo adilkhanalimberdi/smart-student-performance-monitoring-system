@@ -1,10 +1,22 @@
 package com.pm.course.backend.service;
 
-import com.pm.course.backend.dto.request.*;
-import com.pm.course.backend.dto.response.*;
+import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
+import com.pm.course.backend.dto.request.AdminCreateUserRequest;
+import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
+import com.pm.course.backend.dto.response.AdminOverviewStatsResponse;
+import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
+import com.pm.course.backend.dto.response.AdminStudentResponse;
+import com.pm.course.backend.dto.response.AdminUserResponse;
+import com.pm.course.backend.exception.SduConnectionException;
 import com.pm.course.backend.mapper.AdminMapper;
-import com.pm.course.backend.model.entity.*;
+import com.pm.course.backend.model.entity.RiskThreshold;
+import com.pm.course.backend.model.entity.SduConnection;
+import com.pm.course.backend.model.entity.StudentProfile;
+import com.pm.course.backend.model.entity.User;
 import com.pm.course.backend.model.enums.RiskLevel;
+import com.pm.course.backend.model.enums.SduConnectionStatus;
+import com.pm.course.backend.model.enums.SyncMode;
+import com.pm.course.backend.model.enums.SyncStatus;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.impl.AdminServiceImpl;
@@ -19,7 +31,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,15 +48,13 @@ class AdminServiceTest {
 	@Mock
 	private StudentProfileRepository studentProfileRepository;
 	@Mock
-	private CourseRepository courseRepository;
-	@Mock
-	private CourseOfferingRepository courseOfferingRepository;
-	@Mock
-	private EnrollmentRepository enrollmentRepository;
+	private SduConnectionRepository sduConnectionRepository;
 	@Mock
 	private RiskThresholdRepository riskThresholdRepository;
 	@Mock
 	private PasswordEncoder passwordEncoder;
+	@Mock
+	private SduSyncService sduSyncService;
 
 	@Spy
 	private AdminMapper adminMapper = new AdminMapper();
@@ -54,132 +63,98 @@ class AdminServiceTest {
 	private AdminServiceImpl adminService;
 
 	private User admin;
-	private User teacher;
+	private User advisor;
 	private User student;
-	private Course course;
-	private CourseOffering offering;
+	private StudentProfile profile;
 
 	@BeforeEach
 	void setUp() {
-		admin = User.builder()
+		admin = user("admin", UserRole.ADMIN);
+		advisor = user("advisor", UserRole.ADVISOR);
+		student = user("200000001", UserRole.STUDENT);
+		student.setSduStudentId("200000001");
+		profile = StudentProfile.builder()
+				.userId(student.getId())
+				.user(student)
+				.cumulativeGpa(new BigDecimal("3.10"))
+				.currentRiskScore(new BigDecimal("20.00"))
+				.riskLevel(RiskLevel.LOW)
+				.build();
+	}
+
+	private static User user(String username, UserRole role) {
+		return User.builder()
 				.id(UUID.randomUUID())
-				.username("admin")
-				.email("admin@univ.edu")
-				.fullName("System Admin")
-				.role(UserRole.ADMIN)
+				.username(username)
+				.email(username + "@univ.edu")
+				.fullName(username.toUpperCase())
+				.role(role)
 				.isActive(true)
-				.createdAt(Instant.now())
-				.build();
-
-		teacher = User.builder()
-				.id(UUID.randomUUID())
-				.username("teacher1")
-				.email("teacher1@univ.edu")
-				.fullName("Dr. Smith")
-				.role(UserRole.TEACHER)
-				.isActive(true)
-				.createdAt(Instant.now())
-				.build();
-
-		student = User.builder()
-				.id(UUID.randomUUID())
-				.username("student1")
-				.email("student1@univ.edu")
-				.fullName("Alice Student")
-				.role(UserRole.STUDENT)
-				.isActive(true)
-				.createdAt(Instant.now())
-				.build();
-
-		course = Course.builder()
-				.id(UUID.randomUUID())
-				.code("CS 101")
-				.name("Intro to CS")
-				.credits(3)
-				.createdAt(Instant.now())
-				.build();
-
-		offering = CourseOffering.builder()
-				.id(UUID.randomUUID())
-				.course(course)
-				.teacher(teacher)
-				.termName("Fall 2025")
-				.section("A")
 				.createdAt(Instant.now())
 				.build();
 	}
 
 	@Test
-	void getOverviewStats_returnsCorrectAggregates() {
+	void getOverviewStats_returnsSduAndRiskAggregates() {
 		when(userRepository.countByRole(UserRole.STUDENT)).thenReturn(10L);
-		when(userRepository.countByRole(UserRole.TEACHER)).thenReturn(3L);
 		when(userRepository.countByRole(UserRole.ADVISOR)).thenReturn(2L);
 		when(userRepository.countByRole(UserRole.ADMIN)).thenReturn(1L);
-		when(userRepository.countByIsActiveTrue()).thenReturn(15L);
-		when(userRepository.count()).thenReturn(16L);
-
-		when(courseRepository.count()).thenReturn(5L);
-		when(courseOfferingRepository.count()).thenReturn(4L);
-		when(enrollmentRepository.count()).thenReturn(20L);
-
+		when(userRepository.countByIsActiveTrue()).thenReturn(12L);
+		when(userRepository.count()).thenReturn(13L);
+		when(sduConnectionRepository.countByStatus(SduConnectionStatus.CONNECTED)).thenReturn(7L);
+		when(sduConnectionRepository.countByStatus(SduConnectionStatus.EXPIRED)).thenReturn(2L);
+		when(sduConnectionRepository.countByStatus(SduConnectionStatus.RECONNECT_REQUIRED)).thenReturn(1L);
+		when(sduConnectionRepository.countByLastSyncStatus(SyncStatus.FAILED)).thenReturn(1L);
+		when(studentProfileRepository.countByAdvisorIsNull()).thenReturn(4L);
 		when(studentProfileRepository.countByRiskLevel(RiskLevel.HIGH)).thenReturn(2L);
 		when(studentProfileRepository.countByRiskLevel(RiskLevel.MEDIUM)).thenReturn(3L);
-		when(courseOfferingRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(offering));
 
 		AdminOverviewStatsResponse stats = adminService.getOverviewStats();
 
 		assertThat(stats.studentCount()).isEqualTo(10L);
-		assertThat(stats.teacherCount()).isEqualTo(3L);
-		assertThat(stats.advisorCount()).isEqualTo(2L);
-		assertThat(stats.adminCount()).isEqualTo(1L);
-		assertThat(stats.activeAccountsCount()).isEqualTo(15L);
-		assertThat(stats.coursesCount()).isEqualTo(5L);
-		assertThat(stats.offeringsCount()).isEqualTo(4L);
+		assertThat(stats.sduConnectedCount()).isEqualTo(7L);
+		assertThat(stats.sduReconnectNeededCount()).isEqualTo(3L);
+		assertThat(stats.syncFailedCount()).isEqualTo(1L);
+		assertThat(stats.unassignedStudentsCount()).isEqualTo(4L);
 		assertThat(stats.highRiskStudentsCount()).isEqualTo(2L);
-		assertThat(stats.termName()).isEqualTo("Fall 2025");
 	}
 
 	@Test
-	void getUsers_allAndByRole() {
-		when(userRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(admin, teacher, student));
-		when(userRepository.findByRoleOrderByCreatedAtDesc(UserRole.STUDENT)).thenReturn(List.of(student));
-
-		List<AdminUserResponse> allUsers = adminService.getUsers(null);
-		assertThat(allUsers).hasSize(3);
-
-		List<AdminUserResponse> studentsOnly = adminService.getUsers(UserRole.STUDENT);
-		assertThat(studentsOnly).hasSize(1);
-		assertThat(studentsOnly.get(0).username()).isEqualTo("student1");
-	}
-
-	@Test
-	void createUser_successStudent_createsProfile() {
+	void createUser_staffAccount_success() {
 		AdminCreateUserRequest request = AdminCreateUserRequest.builder()
-				.username("newstudent")
-				.email("new@univ.edu")
+				.username("advisor2")
+				.email("Advisor2@Univ.edu")
 				.password("secret123")
-				.fullName("New Student")
-				.role(UserRole.STUDENT)
-				.faculty("Engineering")
-				.program("Computer Science")
-				.studyYear(2)
+				.fullName("New Advisor")
+				.role(UserRole.ADVISOR)
 				.build();
 
-		when(userRepository.existsByUsername("newstudent")).thenReturn(false);
-		when(userRepository.existsByEmail("new@univ.edu")).thenReturn(false);
-		when(passwordEncoder.encode("secret123")).thenReturn("encodedPassword");
-		when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
-			User u = invocation.getArgument(0);
-			u.setId(UUID.randomUUID());
-			u.setCreatedAt(Instant.now());
-			return u;
-		});
+		when(userRepository.existsByUsername("advisor2")).thenReturn(false);
+		when(userRepository.existsByEmail("Advisor2@Univ.edu")).thenReturn(false);
+		when(passwordEncoder.encode("secret123")).thenReturn("encoded");
+		when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
 		AdminUserResponse created = adminService.createUser(request);
 
-		assertThat(created.username()).isEqualTo("newstudent");
-		assertThat(created.role()).isEqualTo(UserRole.STUDENT);
-		verify(studentProfileRepository, times(1)).save(any(StudentProfile.class));
+		assertThat(created.username()).isEqualTo("advisor2");
+		assertThat(created.email()).isEqualTo("advisor2@univ.edu");
+		assertThat(created.role()).isEqualTo(UserRole.ADVISOR);
+	}
+
+	@Test
+	void createUser_student_isRejected() {
+		AdminCreateUserRequest request = AdminCreateUserRequest.builder()
+				.username("student")
+				.email("s@univ.edu")
+				.password("secret123")
+				.fullName("Student")
+				.role(UserRole.STUDENT)
+				.build();
+
+		assertThatThrownBy(() -> adminService.createUser(request))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("sign in with SDU");
+		verify(userRepository, never()).save(any());
 	}
 
 	@Test
@@ -201,142 +176,143 @@ class AdminServiceTest {
 
 	@Test
 	void toggleUserStatus_success() {
-		UUID userId = student.getId();
-		student.setActive(true);
-		when(userRepository.findById(userId)).thenReturn(Optional.of(student));
+		when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
 		when(userRepository.save(student)).thenReturn(student);
 
-		AdminUserResponse res = adminService.toggleUserStatus(userId);
+		AdminUserResponse res = adminService.toggleUserStatus(student.getId());
+
 		assertThat(res.isActive()).isFalse();
 	}
 
 	@Test
-	void createCourse_success() {
-		AdminCreateCourseRequest req = AdminCreateCourseRequest.builder()
-				.code("MATH 101")
-				.name("Calculus I")
-				.description("Differential Calculus")
-				.credits(4)
-				.build();
+	void resetPassword_staffAccount_returnsNewPasswordOnce() {
+		when(userRepository.findById(advisor.getId())).thenReturn(Optional.of(advisor));
+		when(passwordEncoder.encode(any())).thenReturn("hashed");
 
-		when(courseRepository.existsByCode("MATH 101")).thenReturn(false);
-		when(courseRepository.save(any(Course.class))).thenAnswer(inv -> {
-			Course c = inv.getArgument(0);
-			c.setId(UUID.randomUUID());
-			return c;
-		});
+		AdminPasswordResetResponse reset = adminService.resetPassword(advisor.getId());
 
-		AdminCourseResponse res = adminService.createCourse(req);
-		assertThat(res.code()).isEqualTo("MATH 101");
-		assertThat(res.credits()).isEqualTo(4);
+		assertThat(reset.username()).isEqualTo("advisor");
+		assertThat(reset.password()).hasSize(16);
+		assertThat(advisor.getPassword()).isEqualTo("hashed");
+		verify(userRepository).save(advisor);
 	}
 
 	@Test
-	void createCourse_duplicateCode_throwsIllegalState() {
-		AdminCreateCourseRequest req = AdminCreateCourseRequest.builder()
-				.code("CS 101")
-				.name("Duplicate CS")
-				.credits(3)
-				.build();
-
-		when(courseRepository.existsByCode("CS 101")).thenReturn(true);
-
-		assertThatThrownBy(() -> adminService.createCourse(req))
-				.isInstanceOf(IllegalStateException.class)
-				.hasMessageContaining("Course code already exists");
-	}
-
-	@Test
-	void deleteCourse_withOfferings_throwsIllegalState() {
-		UUID courseId = course.getId();
-		when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
-		when(courseOfferingRepository.existsByCourseId(courseId)).thenReturn(true);
-
-		assertThatThrownBy(() -> adminService.deleteCourse(courseId))
-				.isInstanceOf(IllegalStateException.class)
-				.hasMessageContaining("Cannot delete course that has active offerings");
-	}
-
-	@Test
-	void createOffering_success() {
-		AdminCreateOfferingRequest req = AdminCreateOfferingRequest.builder()
-				.courseId(course.getId())
-				.teacherId(teacher.getId())
-				.termName("Spring 2026")
-				.section("B")
-				.build();
-
-		when(courseRepository.findById(course.getId())).thenReturn(Optional.of(course));
-		when(userRepository.findById(teacher.getId())).thenReturn(Optional.of(teacher));
-		when(courseOfferingRepository.existsByCourseIdAndSectionAndTermName(course.getId(), "B", "Spring 2026")).thenReturn(false);
-		when(courseOfferingRepository.save(any(CourseOffering.class))).thenAnswer(inv -> {
-			CourseOffering o = inv.getArgument(0);
-			o.setId(UUID.randomUUID());
-			return o;
-		});
-
-		AdminOfferingResponse res = adminService.createOffering(req);
-		assertThat(res.courseCode()).isEqualTo("CS 101");
-		assertThat(res.teacherUsername()).isEqualTo("teacher1");
-		assertThat(res.termName()).isEqualTo("Spring 2026");
-		assertThat(res.section()).isEqualTo("B");
-	}
-
-	@Test
-	void enrollStudent_success() {
-		UUID offeringId = offering.getId();
-		AdminEnrollStudentRequest req = new AdminEnrollStudentRequest(student.getId());
-
-		when(courseOfferingRepository.findById(offeringId)).thenReturn(Optional.of(offering));
+	void resetPassword_student_isRejected() {
 		when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
-		when(enrollmentRepository.findByOfferingIdAndStudentId(offeringId, student.getId())).thenReturn(Optional.empty());
 
-		adminService.enrollStudent(offeringId, req);
-
-		verify(enrollmentRepository, times(1)).save(any(Enrollment.class));
+		assertThatThrownBy(() -> adminService.resetPassword(student.getId()))
+				.isInstanceOf(IllegalArgumentException.class);
+		verify(userRepository, never()).save(any());
 	}
 
 	@Test
-	void updateRiskConfig_success() {
-		AdminRiskConfigRequest req = AdminRiskConfigRequest.builder()
-				.attendanceWeight(new BigDecimal("35.00"))
-				.scoreWeight(new BigDecimal("45.00"))
-				.missedWeight(new BigDecimal("20.00"))
-				.mediumThreshold(new BigDecimal("35.00"))
-				.highThreshold(new BigDecimal("65.00"))
-				.attendanceWarn(new BigDecimal("70.00"))
-				.attendanceCrit(new BigDecimal("60.00"))
-				.scoreWarn(new BigDecimal("60.00"))
-				.scoreCrit(new BigDecimal("50.00"))
+	void getStudents_includesSduConnectionState() {
+		SduConnection connection = SduConnection.builder()
+				.userId(student.getId())
+				.status(SduConnectionStatus.CONNECTED)
+				.lastSyncStatus(SyncStatus.SUCCESS)
+				.connectedAt(Instant.now())
 				.build();
+		when(studentProfileRepository.findAllByOrderByCurrentRiskScoreDesc()).thenReturn(List.of(profile));
+		when(sduConnectionRepository.findAll()).thenReturn(List.of(connection));
+
+		List<AdminStudentResponse> students = adminService.getStudents();
+
+		assertThat(students).hasSize(1);
+		assertThat(students.getFirst().sduStudentId()).isEqualTo("200000001");
+		assertThat(students.getFirst().sduStatus()).isEqualTo(SduConnectionStatus.CONNECTED);
+	}
+
+	@Test
+	void assignAdvisor_setsAdvisor() {
+		when(studentProfileRepository.findByUserId(student.getId())).thenReturn(Optional.of(profile));
+		when(userRepository.findById(advisor.getId())).thenReturn(Optional.of(advisor));
+		when(studentProfileRepository.save(profile)).thenReturn(profile);
+		when(sduConnectionRepository.findById(student.getId())).thenReturn(Optional.empty());
+
+		AdminStudentResponse res = adminService.assignAdvisor(student.getId(), new AdminAssignAdvisorRequest(advisor.getId()));
+
+		assertThat(res.advisorId()).isEqualTo(advisor.getId());
+		assertThat(profile.getAdvisor()).isEqualTo(advisor);
+	}
+
+	@Test
+	void assignAdvisor_nonAdvisor_isRejected() {
+		when(studentProfileRepository.findByUserId(student.getId())).thenReturn(Optional.of(profile));
+		when(userRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+
+		assertThatThrownBy(() -> adminService.assignAdvisor(student.getId(), new AdminAssignAdvisorRequest(admin.getId())))
+				.isInstanceOf(IllegalArgumentException.class);
+		verify(studentProfileRepository, never()).save(any());
+	}
+
+	@Test
+	void requestStudentSync_connected_startsFullSync() {
+		SduConnection connection = SduConnection.builder()
+				.userId(student.getId())
+				.accessTokenEnc("enc")
+				.status(SduConnectionStatus.CONNECTED)
+				.expiresAt(Instant.now().plusSeconds(3600))
+				.connectedAt(Instant.now())
+				.build();
+		when(sduConnectionRepository.findById(student.getId())).thenReturn(Optional.of(connection));
+
+		adminService.requestStudentSync(student.getId());
+
+		verify(sduSyncService).syncAsync(student.getId(), SyncMode.FULL);
+	}
+
+	@Test
+	void requestStudentSync_expired_isRejected() {
+		SduConnection connection = SduConnection.builder()
+				.userId(student.getId())
+				.status(SduConnectionStatus.EXPIRED)
+				.connectedAt(Instant.now())
+				.build();
+		when(sduConnectionRepository.findById(student.getId())).thenReturn(Optional.of(connection));
+
+		assertThatThrownBy(() -> adminService.requestStudentSync(student.getId()))
+				.isInstanceOf(SduConnectionException.class);
+		verifyNoInteractions(sduSyncService);
+	}
+
+	@Test
+	void updateRiskConfig_weightsNotSummingTo100_throws() {
+		AdminRiskConfigRequest request = riskRequest(new BigDecimal("50"), new BigDecimal("40"), new BigDecimal("20"));
+
+		assertThatThrownBy(() -> adminService.updateRiskConfig(request, "admin"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("Weights must sum to 100%");
+	}
+
+	@Test
+	void updateRiskConfig_success_savesFourEntries() {
+		AdminRiskConfigRequest request = riskRequest(new BigDecimal("40"), new BigDecimal("40"), new BigDecimal("20"));
 
 		when(userRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
-		when(riskThresholdRepository.findByMetricKey(anyString())).thenReturn(Optional.empty());
-		when(riskThresholdRepository.findAll()).thenReturn(Collections.emptyList());
+		when(riskThresholdRepository.findByMetricKey(any())).thenReturn(Optional.empty());
+		when(riskThresholdRepository.findAll()).thenReturn(List.of());
 
-		AdminRiskConfigResponse res = adminService.updateRiskConfig(req, "admin");
+		adminService.updateRiskConfig(request, "admin");
 
-		assertThat(res).isNotNull();
 		verify(riskThresholdRepository, times(4)).save(any(RiskThreshold.class));
 	}
 
-	@Test
-	void updateRiskConfig_invalidSum_throwsIllegalArgument() {
-		AdminRiskConfigRequest req = AdminRiskConfigRequest.builder()
-				.attendanceWeight(new BigDecimal("40.00"))
-				.scoreWeight(new BigDecimal("40.00"))
-				.missedWeight(new BigDecimal("10.00")) // sum = 90
-				.mediumThreshold(new BigDecimal("30.00"))
-				.highThreshold(new BigDecimal("60.00"))
-				.attendanceWarn(new BigDecimal("75.00"))
-				.attendanceCrit(new BigDecimal("65.00"))
-				.scoreWarn(new BigDecimal("65.00"))
-				.scoreCrit(new BigDecimal("55.00"))
+	private static AdminRiskConfigRequest riskRequest(BigDecimal absence, BigDecimal grade, BigDecimal gpa) {
+		return AdminRiskConfigRequest.builder()
+				.absenceWeight(absence)
+				.gradeWeight(grade)
+				.gpaWeight(gpa)
+				.mediumThreshold(new BigDecimal("30"))
+				.highThreshold(new BigDecimal("60"))
+				.absenceWarn(new BigDecimal("15"))
+				.absenceCrit(new BigDecimal("25"))
+				.gradeWarn(new BigDecimal("70"))
+				.gradeCrit(new BigDecimal("50"))
+				.gpaWarn(new BigDecimal("2.5"))
+				.gpaCrit(new BigDecimal("2.0"))
 				.build();
-
-		assertThatThrownBy(() -> adminService.updateRiskConfig(req, "admin"))
-				.isInstanceOf(IllegalArgumentException.class)
-				.hasMessageContaining("Weights must sum to 100%");
 	}
 
 }

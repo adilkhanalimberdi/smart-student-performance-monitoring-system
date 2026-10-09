@@ -1,7 +1,6 @@
-import apiClient from './api';
+import apiClient, { API_BASE_URL } from './api';
 import type {
   LoginRequest,
-  RegisterRequest,
   RefreshRequest,
   AuthResponse,
   ApiResponse,
@@ -13,14 +12,20 @@ export const authService = {
     return response.data.data;
   },
 
-  async register(request: RegisterRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<ApiResponse<AuthResponse>>('/auth/register', request);
-    return response.data.data;
-  },
-
   async refresh(request: RefreshRequest): Promise<AuthResponse> {
     const response = await apiClient.post<ApiResponse<AuthResponse>>('/auth/refresh', request);
     return response.data.data;
+  },
+
+  /** Trades the one-time code from the SDU callback redirect for our tokens. */
+  async exchangeSduCode(code: string): Promise<AuthResponse> {
+    const response = await apiClient.post<ApiResponse<AuthResponse>>('/auth/sdu/exchange', { code });
+    return response.data.data;
+  },
+
+  /** Full-page navigation target: the backend redirects to SDU Platform and binds the attempt to this browser. */
+  sduAuthorizeUrl(): string {
+    return `${API_BASE_URL}/auth/sdu/authorize`;
   },
 };
 

@@ -1,6 +1,8 @@
 package com.pm.course.backend.controller;
 
-import com.pm.course.backend.dto.request.*;
+import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
+import com.pm.course.backend.dto.request.AdminCreateUserRequest;
+import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.service.AdminService;
@@ -54,49 +56,29 @@ public class AdminController {
 		return ResponseEntity.ok(ApiResponse.success(updated));
 	}
 
-	@GetMapping("/courses")
-	public ResponseEntity<ApiResponse<List<AdminCourseResponse>>> getCourses() {
-		List<AdminCourseResponse> courses = adminService.getCourses();
-		return ResponseEntity.ok(ApiResponse.success(courses));
+	@PostMapping("/users/{userId}/reset-password")
+	public ResponseEntity<ApiResponse<AdminPasswordResetResponse>> resetPassword(@PathVariable UUID userId) {
+		return ResponseEntity.ok(ApiResponse.success(adminService.resetPassword(userId)));
 	}
 
-	@PostMapping("/courses")
-	public ResponseEntity<ApiResponse<AdminCourseResponse>> createCourse(
-			@Valid @RequestBody AdminCreateCourseRequest request
+	@GetMapping("/students")
+	public ResponseEntity<ApiResponse<List<AdminStudentResponse>>> getStudents() {
+		return ResponseEntity.ok(ApiResponse.success(adminService.getStudents()));
+	}
+
+	@PatchMapping("/students/{studentId}/advisor")
+	public ResponseEntity<ApiResponse<AdminStudentResponse>> assignAdvisor(
+			@PathVariable UUID studentId,
+			@RequestBody AdminAssignAdvisorRequest request
 	) {
-		AdminCourseResponse created = adminService.createCourse(request);
-		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(created));
+		return ResponseEntity.ok(ApiResponse.success(adminService.assignAdvisor(studentId, request)));
 	}
 
-	@DeleteMapping("/courses/{courseId}")
-	public ResponseEntity<ApiResponse<Map<String, String>>> deleteCourse(
-			@PathVariable UUID courseId
-	) {
-		adminService.deleteCourse(courseId);
-		return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Course deleted successfully")));
-	}
-
-	@GetMapping("/offerings")
-	public ResponseEntity<ApiResponse<List<AdminOfferingResponse>>> getOfferings() {
-		List<AdminOfferingResponse> offerings = adminService.getOfferings();
-		return ResponseEntity.ok(ApiResponse.success(offerings));
-	}
-
-	@PostMapping("/offerings")
-	public ResponseEntity<ApiResponse<AdminOfferingResponse>> createOffering(
-			@Valid @RequestBody AdminCreateOfferingRequest request
-	) {
-		AdminOfferingResponse created = adminService.createOffering(request);
-		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(created));
-	}
-
-	@PostMapping("/offerings/{offeringId}/enroll")
-	public ResponseEntity<ApiResponse<Map<String, String>>> enrollStudent(
-			@PathVariable UUID offeringId,
-			@Valid @RequestBody AdminEnrollStudentRequest request
-	) {
-		adminService.enrollStudent(offeringId, request);
-		return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Student enrolled successfully")));
+	@PostMapping("/students/{studentId}/sync")
+	public ResponseEntity<ApiResponse<Map<String, String>>> syncStudent(@PathVariable UUID studentId) {
+		adminService.requestStudentSync(studentId);
+		return ResponseEntity.status(HttpStatus.ACCEPTED)
+				.body(ApiResponse.success(Map.of("message", "Sync started")));
 	}
 
 	@GetMapping("/risk-config")

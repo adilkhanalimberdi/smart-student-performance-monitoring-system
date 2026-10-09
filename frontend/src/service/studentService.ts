@@ -1,0 +1,45 @@
+import apiClient from './api';
+import type {
+  ApiResponse,
+  Absence,
+  AcademicAlert,
+  CurriculumCourse,
+  Dataset,
+  Grade,
+  Period,
+  ScheduleEntry,
+  SduStatus,
+  StudentDashboard,
+  SyncResult,
+  TranscriptRecord,
+} from '../types';
+
+// A sync reads live from SDU and can take well over a minute
+const SYNC_TIMEOUT_MS = 180_000;
+
+async function get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
+  const response = await apiClient.get<ApiResponse<T>>(url, { params });
+  return response.data.data;
+}
+
+export const studentService = {
+  getDashboard: () => get<StudentDashboard>('/student/dashboard'),
+  getPeriods: () => get<Period[]>('/student/periods'),
+  getGrades: (period?: Period) => get<Dataset<Grade>>('/student/grades', period ? { ...period } : undefined),
+  getAbsences: (period?: Period) => get<Dataset<Absence>>('/student/absences', period ? { ...period } : undefined),
+  getSchedule: () => get<Dataset<ScheduleEntry>>('/student/schedule'),
+  getTranscript: () => get<Dataset<TranscriptRecord>>('/student/transcript'),
+  getCurriculum: () => get<Dataset<CurriculumCourse>>('/student/curriculum'),
+  getAlerts: () => get<AcademicAlert[]>('/student/alerts'),
+  getSduStatus: () => get<SduStatus>('/student/sdu'),
+
+  async sync(): Promise<SyncResult> {
+    const response = await apiClient.post<ApiResponse<SyncResult>>('/student/sdu/sync', undefined, { timeout: SYNC_TIMEOUT_MS });
+    return response.data.data;
+  },
+
+  async disconnect(): Promise<SduStatus> {
+    const response = await apiClient.post<ApiResponse<SduStatus>>('/student/sdu/disconnect');
+    return response.data.data;
+  },
+};

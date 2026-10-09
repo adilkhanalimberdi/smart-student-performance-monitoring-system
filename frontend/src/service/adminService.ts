@@ -4,13 +4,10 @@ import type {
   AdminOverviewStats,
   AdminUser,
   AdminUserRole,
-  AdminCourse,
-  AdminOffering,
+  AdminStudent,
   AdminRiskConfig,
+  AdminPasswordReset,
   CreateUserPayload,
-  CreateCoursePayload,
-  CreateOfferingPayload,
-  EnrollStudentPayload,
   UpdateRiskConfigPayload,
 } from '../types';
 
@@ -37,38 +34,23 @@ export const adminService = {
     return response.data.data;
   },
 
-  async getCourses(): Promise<AdminCourse[]> {
-    const response = await apiClient.get<ApiResponse<AdminCourse[]>>('/admin/courses');
+  async resetPassword(userId: string): Promise<AdminPasswordReset> {
+    const response = await apiClient.post<ApiResponse<AdminPasswordReset>>(`/admin/users/${userId}/reset-password`);
     return response.data.data;
   },
 
-  async createCourse(payload: CreateCoursePayload): Promise<AdminCourse> {
-    const response = await apiClient.post<ApiResponse<AdminCourse>>('/admin/courses', payload);
+  async getStudents(): Promise<AdminStudent[]> {
+    const response = await apiClient.get<ApiResponse<AdminStudent[]>>('/admin/students');
     return response.data.data;
   },
 
-  async deleteCourse(courseId: string): Promise<{ message: string }> {
-    const response = await apiClient.delete<ApiResponse<{ message: string }>>(`/admin/courses/${courseId}`);
+  async assignAdvisor(studentId: string, advisorId: string | null): Promise<AdminStudent> {
+    const response = await apiClient.patch<ApiResponse<AdminStudent>>(`/admin/students/${studentId}/advisor`, { advisorId });
     return response.data.data;
   },
 
-  async getOfferings(): Promise<AdminOffering[]> {
-    const response = await apiClient.get<ApiResponse<AdminOffering[]>>('/admin/offerings');
-    return response.data.data;
-  },
-
-  async createOffering(payload: CreateOfferingPayload): Promise<AdminOffering> {
-    const response = await apiClient.post<ApiResponse<AdminOffering>>('/admin/offerings', payload);
-    return response.data.data;
-  },
-
-  async enrollStudent(offeringId: string, studentId: string): Promise<{ message: string }> {
-    const payload: EnrollStudentPayload = { studentId };
-    const response = await apiClient.post<ApiResponse<{ message: string }>>(
-      `/admin/offerings/${offeringId}/enroll`,
-      payload
-    );
-    return response.data.data;
+  async syncStudent(studentId: string): Promise<void> {
+    await apiClient.post(`/admin/students/${studentId}/sync`);
   },
 
   async getRiskConfig(): Promise<AdminRiskConfig> {

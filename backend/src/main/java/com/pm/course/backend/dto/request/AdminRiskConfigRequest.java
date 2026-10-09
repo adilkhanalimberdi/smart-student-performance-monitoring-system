@@ -1,5 +1,7 @@
 package com.pm.course.backend.dto.request;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 
@@ -7,14 +9,17 @@ import java.math.BigDecimal;
 
 @Builder
 public record AdminRiskConfigRequest(
-		@NotNull(message = "Attendance weight is required")
-		BigDecimal attendanceWeight,
+		@NotNull(message = "Absence weight is required")
+		@DecimalMin("0") @DecimalMax("100")
+		BigDecimal absenceWeight,
 
-		@NotNull(message = "Score weight is required")
-		BigDecimal scoreWeight,
+		@NotNull(message = "Grade weight is required")
+		@DecimalMin("0") @DecimalMax("100")
+		BigDecimal gradeWeight,
 
-		@NotNull(message = "Missed assignments weight is required")
-		BigDecimal missedWeight,
+		@NotNull(message = "GPA weight is required")
+		@DecimalMin("0") @DecimalMax("100")
+		BigDecimal gpaWeight,
 
 		@NotNull(message = "Medium threshold is required")
 		BigDecimal mediumThreshold,
@@ -22,15 +27,21 @@ public record AdminRiskConfigRequest(
 		@NotNull(message = "High threshold is required")
 		BigDecimal highThreshold,
 
-		@NotNull(message = "Attendance warning cutoff is required")
-		BigDecimal attendanceWarn,
+		@NotNull(message = "Absence warning cutoff is required")
+		BigDecimal absenceWarn,
 
-		@NotNull(message = "Attendance critical cutoff is required")
-		BigDecimal attendanceCrit,
+		@NotNull(message = "Absence critical cutoff is required")
+		BigDecimal absenceCrit,
 
-		@NotNull(message = "Score warning cutoff is required")
-		BigDecimal scoreWarn,
+		@NotNull(message = "Grade warning cutoff is required")
+		BigDecimal gradeWarn,
 
-		@NotNull(message = "Score critical cutoff is required")
-		BigDecimal scoreCrit
+		@NotNull(message = "Grade critical cutoff is required")
+		BigDecimal gradeCrit,
+
+		@NotNull(message = "GPA warning cutoff is required")
+		BigDecimal gpaWarn,
+
+		@NotNull(message = "GPA critical cutoff is required")
+		BigDecimal gpaCrit
 ) {}

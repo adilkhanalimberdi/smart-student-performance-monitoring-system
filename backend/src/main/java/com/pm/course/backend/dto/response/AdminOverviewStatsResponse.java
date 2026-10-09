@@ -5,15 +5,14 @@ import lombok.Builder;
 @Builder
 public record AdminOverviewStatsResponse(
 		long studentCount,
-		long teacherCount,
 		long advisorCount,
 		long adminCount,
 		long activeAccountsCount,
 		long totalAccountsCount,
-		long coursesCount,
-		long offeringsCount,
-		long enrollmentsCount,
+		long sduConnectedCount,
+		long sduReconnectNeededCount,
+		long syncFailedCount,
+		long unassignedStudentsCount,
 		long highRiskStudentsCount,
-		long mediumRiskStudentsCount,
-		String termName
+		long mediumRiskStudentsCount
 ) {}

@@ -7,8 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
 
-import java.util.UUID;
-
+/**
+ * Staff accounts only; students sign in with SDU.
+ */
 @Builder
 public record AdminCreateUserRequest(
 		@NotBlank(message = "Username is required")
@@ -26,13 +27,5 @@ public record AdminCreateUserRequest(
 		String fullName,
 
 		@NotNull(message = "Role is required")
-		UserRole role,
-
-		String faculty,
-
-		String program,
-
-		Integer studyYear,
-
-		UUID advisorId
+		UserRole role
 ) {}
