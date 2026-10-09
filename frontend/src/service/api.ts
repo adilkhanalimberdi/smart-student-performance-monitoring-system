@@ -3,7 +3,8 @@ import toast from 'react-hot-toast';
 import { TokenRepository } from '../repository/TokenRepository';
 import type { ApiResponse, AuthResponse, ErrorResponse } from '../types';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+const BASE_URL = API_BASE_URL;
 
 let unauthorizedHandler: (() => void) | null = null;
 let isRefreshing = false;
@@ -58,7 +59,7 @@ apiClient.interceptors.response.use(
     const requestUrl = originalRequest.url || '';
     const isAuthEndpoint =
       requestUrl.includes('/auth/login') ||
-      requestUrl.includes('/auth/register');
+      requestUrl.includes('/auth/sdu/');
     const isRefreshEndpoint = requestUrl.includes('/auth/refresh');
 
     if (error.response?.status === 401 && isRefreshEndpoint) {

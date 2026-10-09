@@ -62,7 +62,7 @@ class GlobalExceptionHandlerTest {
 	void handleAuthorizationDeniedException_returns403() {
 		AuthorizationDeniedException ex = new AuthorizationDeniedException("Access denied");
 
-		ResponseEntity<ErrorResponse> response = exceptionHandler.handleAuthorizationDeniedException(ex);
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleAccessDeniedException(ex);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 		assertThat(response.getBody()).isNotNull();
@@ -74,7 +74,7 @@ class GlobalExceptionHandlerTest {
 	void handleInvalidCredentialsException_returns401() {
 		BadCredentialsException ex = new BadCredentialsException("Invalid password");
 
-		ResponseEntity<ErrorResponse> response = exceptionHandler.handleInvalidCredentialsException(ex);
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleAuthenticationException(ex);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 		assertThat(response.getBody()).isNotNull();

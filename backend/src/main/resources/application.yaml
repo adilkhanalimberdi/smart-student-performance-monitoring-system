@@ -23,15 +23,6 @@ spring:
       chat:
         model: ${AI_MODEL_ID}
 
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${OAUTH2_GOOGLE_CLIENT_ID}
-            client-secret: ${OAUTH2_GOOGLE_CLIENT_SECRET}
-            scope: openid, profile, email
-
 app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
@@ -40,3 +31,22 @@ app:
     expiration:
       access-minutes: ${JWT_EXPIRATION_ACCESS_MINUTES}
       refresh-minutes: ${JWT_EXPIRATION_REFRESH_MINUTES}
+  sdu:
+    base-url: ${SDU_BASE_URL:https://api-sdu.javazhan.tech}
+    client-id: ${SDU_CLIENT_ID}
+    redirect-uri: ${SDU_REDIRECT_URI:http://localhost:8080/api/v1/auth/sdu/callback}
+    scopes: "profile:read schedule:read grades-attendance:read academic-profile:read transcript:read courses:read"
+    frontend-complete-url: ${SDU_FRONTEND_COMPLETE_URL:http://localhost:5173/auth/sdu/complete}
+    token-encryption-key: ${SDU_TOKEN_ENC_KEY}
+    attempt-ttl: 10m
+    login-code-ttl: 60s
+    secure-cookie: ${SDU_SECURE_COOKIE:false}
+    sync-cron: "0 0 3 * * *"
+    sync-zone: Asia/Almaty
+    manual-sync-cooldown: 2m
+  bootstrap-admin:
+    # Creates the first administrator on startup when no ADMIN account exists yet; leave empty to skip
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}
+    email: ${APP_ADMIN_EMAIL:}
+    full-name: ${APP_ADMIN_FULL_NAME:System Administrator}

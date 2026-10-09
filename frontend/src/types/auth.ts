@@ -1,4 +1,4 @@
-export type UserRole = 'STUDENT' | 'TEACHER' | 'ADMIN' | 'ADVISOR';
+export type UserRole = 'STUDENT' | 'ADMIN' | 'ADVISOR';
 
 export interface AuthUser {
   id?: string;
@@ -11,7 +11,7 @@ export interface AuthUser {
 export interface UserResponse {
   id: string;
   username: string;
-  email: string;
+  email: string | null;
   fullName: string;
   role: UserRole;
   isActive: boolean;
@@ -20,13 +20,6 @@ export interface UserResponse {
 export interface LoginRequest {
   username: string;
   password: string;
-}
-
-export interface RegisterRequest {
-  username: string;
-  email: string;
-  password: string;
-  fullName?: string;
 }
 
 export interface RefreshRequest {
@@ -44,4 +37,8 @@ export interface DecodedJwtPayload {
   fullName?: string;
   exp: number;
   iat: number;
+}
+
+export interface SduLoginCodeRequest {
+  code: string;
 }

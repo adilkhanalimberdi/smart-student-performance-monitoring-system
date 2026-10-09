@@ -1,5 +1,6 @@
 export * from './api';
 export * from './authService';
 export * from './userService';
-export * from './teacherService';
+export * from './studentService';
+export * from './advisorService';
 export * from './adminService';

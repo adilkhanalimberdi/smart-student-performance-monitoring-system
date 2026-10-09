@@ -1,16 +1,33 @@
 package com.pm.course.backend.service.impl;
 
-import com.pm.course.backend.dto.request.*;
-import com.pm.course.backend.dto.response.*;
+import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
+import com.pm.course.backend.dto.request.AdminCreateUserRequest;
+import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
+import com.pm.course.backend.dto.response.AdminOverviewStatsResponse;
+import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
+import com.pm.course.backend.dto.response.AdminRiskConfigResponse;
+import com.pm.course.backend.dto.response.AdminStudentResponse;
+import com.pm.course.backend.dto.response.AdminUserResponse;
 import com.pm.course.backend.exception.ResourceNotFoundException;
+import com.pm.course.backend.exception.SduConnectionException;
 import com.pm.course.backend.mapper.AdminMapper;
-import com.pm.course.backend.model.entity.*;
+import com.pm.course.backend.model.entity.RiskThreshold;
+import com.pm.course.backend.model.entity.SduConnection;
+import com.pm.course.backend.model.entity.StudentProfile;
+import com.pm.course.backend.model.entity.User;
 import com.pm.course.backend.model.enums.RiskLevel;
+import com.pm.course.backend.model.enums.SduConnectionStatus;
+import com.pm.course.backend.model.enums.SyncMode;
+import com.pm.course.backend.model.enums.SyncStatus;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.AdminService;
+import com.pm.course.backend.service.SduSyncService;
+import com.pm.course.backend.util.PasswordGenerator;
+import com.pm.course.backend.util.RiskEvaluator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,58 +36,42 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminServiceImpl implements AdminService {
 
+	private static final BigDecimal HUNDRED = new BigDecimal("100");
+
 	private final UserRepository userRepository;
 	private final StudentProfileRepository studentProfileRepository;
-	private final CourseRepository courseRepository;
-	private final CourseOfferingRepository courseOfferingRepository;
-	private final EnrollmentRepository enrollmentRepository;
+	private final SduConnectionRepository sduConnectionRepository;
 	private final RiskThresholdRepository riskThresholdRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final AdminMapper adminMapper;
+	private final SduSyncService sduSyncService;
 
 	@Override
 	@Transactional(readOnly = true)
 	public AdminOverviewStatsResponse getOverviewStats() {
-		long studentCount = userRepository.countByRole(UserRole.STUDENT);
-		long teacherCount = userRepository.countByRole(UserRole.TEACHER);
-		long advisorCount = userRepository.countByRole(UserRole.ADVISOR);
-		long adminCount = userRepository.countByRole(UserRole.ADMIN);
-		long activeAccountsCount = userRepository.countByIsActiveTrue();
-		long totalAccountsCount = userRepository.count();
-
-		long coursesCount = courseRepository.count();
-		long offeringsCount = courseOfferingRepository.count();
-		long enrollmentsCount = enrollmentRepository.count();
-
-		long highRiskStudentsCount = studentProfileRepository.countByRiskLevel(RiskLevel.HIGH);
-		long mediumRiskStudentsCount = studentProfileRepository.countByRiskLevel(RiskLevel.MEDIUM);
-
-		String termName = "Fall 2025";
-		List<CourseOffering> offerings = courseOfferingRepository.findAllByOrderByCreatedAtDesc();
-		if (!offerings.isEmpty()) {
-			termName = offerings.getFirst().getTermName();
-		}
-
 		return AdminOverviewStatsResponse.builder()
-				.studentCount(studentCount)
-				.teacherCount(teacherCount)
-				.advisorCount(advisorCount)
-				.adminCount(adminCount)
-				.activeAccountsCount(activeAccountsCount)
-				.totalAccountsCount(totalAccountsCount)
-				.coursesCount(coursesCount)
-				.offeringsCount(offeringsCount)
-				.enrollmentsCount(enrollmentsCount)
-				.highRiskStudentsCount(highRiskStudentsCount)
-				.mediumRiskStudentsCount(mediumRiskStudentsCount)
-				.termName(termName)
+				.studentCount(userRepository.countByRole(UserRole.STUDENT))
+				.advisorCount(userRepository.countByRole(UserRole.ADVISOR))
+				.adminCount(userRepository.countByRole(UserRole.ADMIN))
+				.activeAccountsCount(userRepository.countByIsActiveTrue())
+				.totalAccountsCount(userRepository.count())
+				.sduConnectedCount(sduConnectionRepository.countByStatus(SduConnectionStatus.CONNECTED))
+				.sduReconnectNeededCount(sduConnectionRepository.countByStatus(SduConnectionStatus.EXPIRED)
+						+ sduConnectionRepository.countByStatus(SduConnectionStatus.RECONNECT_REQUIRED))
+				.syncFailedCount(sduConnectionRepository.countByLastSyncStatus(SyncStatus.FAILED))
+				.unassignedStudentsCount(studentProfileRepository.countByAdvisorIsNull())
+				.highRiskStudentsCount(studentProfileRepository.countByRiskLevel(RiskLevel.HIGH))
+				.mediumRiskStudentsCount(studentProfileRepository.countByRiskLevel(RiskLevel.MEDIUM))
 				.build();
 	}
 
@@ -89,6 +90,9 @@ public class AdminServiceImpl implements AdminService {
 	@Override
 	@Transactional
 	public AdminUserResponse createUser(AdminCreateUserRequest request) {
+		if (request.role() == UserRole.STUDENT) {
+			throw new IllegalArgumentException("Students sign in with SDU and cannot be created by hand");
+		}
 		if (userRepository.existsByUsername(request.username())) {
 			throw new IllegalStateException("Username already taken: " + request.username());
 		}
@@ -106,32 +110,6 @@ public class AdminServiceImpl implements AdminService {
 				.build();
 
 		User savedUser = userRepository.save(user);
-
-		if (request.role() == UserRole.STUDENT) {
-			User advisor = null;
-			if (request.advisorId() != null) {
-				advisor = userRepository.findById(request.advisorId()).orElse(null);
-			}
-
-			String faculty = request.faculty() != null && !request.faculty().isBlank() ? request.faculty().trim() : "General Studies";
-			String program = request.program() != null && !request.program().isBlank() ? request.program().trim() : "Undergraduate";
-			int studyYear = request.studyYear() != null && request.studyYear() > 0 ? request.studyYear() : 1;
-
-			StudentProfile profile = StudentProfile.builder()
-					.user(savedUser)
-					.faculty(faculty)
-					.program(program)
-					.studyYear(studyYear)
-					.cumulativeGpa(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
-					.totalCredits(0)
-					.currentRiskScore(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
-					.riskLevel(RiskLevel.LOW)
-					.advisor(advisor)
-					.build();
-
-			studentProfileRepository.save(profile);
-		}
-
 		log.info("Created user '{}' with role {}", savedUser.getUsername(), savedUser.getRole());
 		return adminMapper.toUserResponse(savedUser);
 	}
@@ -149,117 +127,63 @@ public class AdminServiceImpl implements AdminService {
 	}
 
 	@Override
+	@Transactional
+	public AdminPasswordResetResponse resetPassword(UUID userId) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+		if (user.getRole() == UserRole.STUDENT) {
+			throw new IllegalArgumentException("Students sign in with SDU and have no password");
+		}
+
+		String password = PasswordGenerator.generate();
+		user.setPassword(passwordEncoder.encode(password));
+		userRepository.save(user);
+		log.info("Password reset for '{}'", user.getUsername());
+		return new AdminPasswordResetResponse(user.getUsername(), password);
+	}
+
+	@Override
 	@Transactional(readOnly = true)
-	public List<AdminCourseResponse> getCourses() {
-		return courseRepository.findAllByOrderByCodeAsc().stream()
-				.map(adminMapper::toCourseResponse)
+	public List<AdminStudentResponse> getStudents() {
+		List<StudentProfile> profiles = studentProfileRepository.findAllByOrderByCurrentRiskScoreDesc();
+		Map<UUID, SduConnection> connections = sduConnectionRepository.findAll().stream()
+				.collect(Collectors.toMap(SduConnection::getUserId, Function.identity()));
+		return profiles.stream()
+				.map(p -> adminMapper.toStudentResponse(p, connections.get(p.getUserId())))
 				.toList();
 	}
 
 	@Override
 	@Transactional
-	public AdminCourseResponse createCourse(AdminCreateCourseRequest request) {
-		String trimmedCode = request.code().trim().toUpperCase();
-		if (courseRepository.existsByCode(trimmedCode)) {
-			throw new IllegalStateException("Course code already exists: " + trimmedCode);
+	public AdminStudentResponse assignAdvisor(UUID studentId, AdminAssignAdvisorRequest request) {
+		StudentProfile profile = studentProfileRepository.findByUserId(studentId)
+				.orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
+
+		User advisor = null;
+		if (request.advisorId() != null) {
+			advisor = userRepository.findById(request.advisorId())
+					.orElseThrow(() -> new ResourceNotFoundException("Advisor not found with id: " + request.advisorId()));
+			if (advisor.getRole() != UserRole.ADVISOR) {
+				throw new IllegalArgumentException("Selected user is not an advisor: " + advisor.getUsername());
+			}
 		}
 
-		Course course = Course.builder()
-				.code(trimmedCode)
-				.name(request.name().trim())
-				.description(request.description() != null ? request.description().trim() : null)
-				.credits(request.credits())
-				.build();
-
-		Course saved = courseRepository.save(course);
-		log.info("Created course '{}' with credits {}", saved.getCode(), saved.getCredits());
-		return adminMapper.toCourseResponse(saved);
+		profile.setAdvisor(advisor);
+		StudentProfile saved = studentProfileRepository.save(profile);
+		log.info("Assigned advisor {} to student {}", advisor != null ? advisor.getUsername() : "none", studentId);
+		return adminMapper.toStudentResponse(saved, sduConnectionRepository.findById(studentId).orElse(null));
 	}
 
 	@Override
-	@Transactional
-	public void deleteCourse(UUID courseId) {
-		Course course = courseRepository.findById(courseId)
-				.orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
-
-		if (courseOfferingRepository.existsByCourseId(courseId)) {
-			throw new IllegalStateException("Cannot delete course that has active offerings: " + course.getCode());
+	public void requestStudentSync(UUID studentId) {
+		SduConnection connection = sduConnectionRepository.findById(studentId)
+				.orElseThrow(() -> new SduConnectionException(HttpStatus.CONFLICT, "sdu_not_connected",
+						"This student has not connected SDU"));
+		if (!connection.isUsable(Instant.now())) {
+			throw new SduConnectionException(HttpStatus.CONFLICT, "sdu_reconnect_required",
+					"The student's SDU connection has expired; they have to sign in with SDU again");
 		}
-
-		courseRepository.delete(course);
-		log.info("Deleted course '{}'", course.getCode());
-	}
-
-	@Override
-	@Transactional(readOnly = true)
-	public List<AdminOfferingResponse> getOfferings() {
-		List<CourseOffering> offerings = courseOfferingRepository.findAllByOrderByCreatedAtDesc();
-		return offerings.stream().map(o -> {
-			long count = enrollmentRepository.countByOfferingId(o.getId());
-			return adminMapper.toOfferingResponse(o, count);
-		}).toList();
-	}
-
-	@Override
-	@Transactional
-	public AdminOfferingResponse createOffering(AdminCreateOfferingRequest request) {
-		Course course = courseRepository.findById(request.courseId())
-				.orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + request.courseId()));
-
-		User teacher = userRepository.findById(request.teacherId())
-				.orElseThrow(() -> new ResourceNotFoundException("Teacher not found with id: " + request.teacherId()));
-
-		if (teacher.getRole() != UserRole.TEACHER && teacher.getRole() != UserRole.ADMIN) {
-			throw new IllegalArgumentException("Selected user is not a teacher: " + teacher.getUsername());
-		}
-
-		String term = request.termName().trim();
-		String section = request.section().trim().toUpperCase();
-
-		if (courseOfferingRepository.existsByCourseIdAndSectionAndTermName(course.getId(), section, term)) {
-			throw new IllegalStateException("Offering for course '" + course.getCode() + "', section '" + section + "', term '" + term + "' already exists");
-		}
-
-		CourseOffering offering = CourseOffering.builder()
-				.course(course)
-				.teacher(teacher)
-				.termName(term)
-				.section(section)
-				.build();
-
-		CourseOffering saved = courseOfferingRepository.save(offering);
-		log.info("Created offering for course '{}' section '{}' teacher '{}'", course.getCode(), section, teacher.getUsername());
-		return adminMapper.toOfferingResponse(saved, 0);
-	}
-
-	@Override
-	@Transactional
-	public void enrollStudent(UUID offeringId, AdminEnrollStudentRequest request) {
-		CourseOffering offering = courseOfferingRepository.findById(offeringId)
-				.orElseThrow(() -> new ResourceNotFoundException("Offering not found with id: " + offeringId));
-
-		User student = userRepository.findById(request.studentId())
-				.orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + request.studentId()));
-
-		if (student.getRole() != UserRole.STUDENT) {
-			throw new IllegalArgumentException("User is not a student: " + student.getUsername());
-		}
-
-		if (enrollmentRepository.findByOfferingIdAndStudentId(offeringId, student.getId()).isPresent()) {
-			throw new IllegalStateException("Student '" + student.getUsername() + "' is already enrolled in this offering");
-		}
-
-		Enrollment enrollment = Enrollment.builder()
-				.student(student)
-				.offering(offering)
-				.currentScore(new BigDecimal("100.00"))
-				.projectedFinalScore(new BigDecimal("100.00"))
-				.absenceRate(new BigDecimal("0.00"))
-				.riskIndicator(RiskLevel.LOW)
-				.build();
-
-		enrollmentRepository.save(enrollment);
-		log.info("Enrolled student '{}' in offering '{}'", student.getUsername(), offering.getId());
+		sduSyncService.syncAsync(studentId, SyncMode.FULL);
 	}
 
 	@Override
@@ -272,18 +196,30 @@ public class AdminServiceImpl implements AdminService {
 	@Override
 	@Transactional
 	public AdminRiskConfigResponse updateRiskConfig(AdminRiskConfigRequest request, String adminUsername) {
-		BigDecimal totalWeight = request.attendanceWeight().add(request.scoreWeight()).add(request.missedWeight());
-		if (totalWeight.compareTo(new BigDecimal("100.00")) != 0 && totalWeight.compareTo(new BigDecimal("100")) != 0) {
+		BigDecimal totalWeight = request.absenceWeight().add(request.gradeWeight()).add(request.gpaWeight());
+		if (totalWeight.compareTo(HUNDRED) != 0) {
 			throw new IllegalArgumentException("Weights must sum to 100% (currently: " + totalWeight + "%)");
+		}
+		if (request.absenceWarn().compareTo(request.absenceCrit()) >= 0) {
+			throw new IllegalArgumentException("Absence warning cutoff must be below the critical cutoff");
+		}
+		if (request.gradeWarn().compareTo(request.gradeCrit()) <= 0) {
+			throw new IllegalArgumentException("Grade warning cutoff must be above the critical cutoff");
+		}
+		if (request.gpaWarn().compareTo(request.gpaCrit()) <= 0) {
+			throw new IllegalArgumentException("GPA warning cutoff must be above the critical cutoff");
+		}
+		if (request.mediumThreshold().compareTo(request.highThreshold()) >= 0) {
+			throw new IllegalArgumentException("Medium risk threshold must be below the high risk threshold");
 		}
 
 		User admin = userRepository.findByUsername(adminUsername)
 				.orElseThrow(() -> new ResourceNotFoundException("Admin not found: " + adminUsername));
 
-		saveOrUpdateThreshold("ATTENDANCE", request.attendanceWeight(), request.attendanceWarn(), request.attendanceCrit(), admin);
-		saveOrUpdateThreshold("CURRENT_SCORE", request.scoreWeight(), request.scoreWarn(), request.scoreCrit(), admin);
-		saveOrUpdateThreshold("MISSED_ASSIGNMENTS", request.missedWeight(), new BigDecimal("1.00"), new BigDecimal("3.00"), admin);
-		saveOrUpdateThreshold("THRESHOLDS", BigDecimal.ZERO, request.mediumThreshold(), request.highThreshold(), admin);
+		saveOrUpdateThreshold(RiskEvaluator.ABSENCE, request.absenceWeight(), request.absenceWarn(), request.absenceCrit(), admin);
+		saveOrUpdateThreshold(RiskEvaluator.CURRENT_GRADE, request.gradeWeight(), request.gradeWarn(), request.gradeCrit(), admin);
+		saveOrUpdateThreshold(RiskEvaluator.GPA, request.gpaWeight(), request.gpaWarn(), request.gpaCrit(), admin);
+		saveOrUpdateThreshold(RiskEvaluator.THRESHOLDS, BigDecimal.ZERO, request.mediumThreshold(), request.highThreshold(), admin);
 
 		log.info("Risk configuration updated by admin '{}'", adminUsername);
 		return getRiskConfig();

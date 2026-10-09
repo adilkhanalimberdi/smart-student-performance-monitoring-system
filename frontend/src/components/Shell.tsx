@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Role, Page } from '../types';
 import { useAuth } from '../context/useAuth';
 import { cn } from '../utils/cn';
+import { useMediaQuery } from '../utils/useMediaQuery';
 import {
-  LayoutDashboard, BookOpen, ClipboardList, FileText, Bell,
-  Users, BookMarked, Settings, LogOut, ChevronDown,
+  LayoutDashboard, ClipboardList, FileText, Bell, CalendarDays,
+  Users, Settings, LogOut, ChevronDown,
   Sun, Moon, PanelLeftClose, PanelLeftOpen,
-  GraduationCap, BarChart2, AlertTriangle, Sliders,
-  CheckSquare, List
+  GraduationCap, BarChart2, Sliders,
 } from 'lucide-react';
 
 type NavItem = { label: string; page: Page; icon: React.ReactNode };
@@ -15,43 +15,32 @@ type NavItem = { label: string; page: Page; icon: React.ReactNode };
 const navByRole: Record<Role, NavItem[]> = {
   student: [
     { label: 'Dashboard', page: 'student-dashboard', icon: <LayoutDashboard size={15} /> },
-    { label: 'My Courses', page: 'student-courses', icon: <BookOpen size={15} /> },
-    { label: 'Attendance', page: 'student-attendance', icon: <CheckSquare size={15} /> },
+    { label: 'Grades & Absences', page: 'student-grades', icon: <ClipboardList size={15} /> },
+    { label: 'Schedule', page: 'student-schedule', icon: <CalendarDays size={15} /> },
     { label: 'Transcript', page: 'student-transcript', icon: <FileText size={15} /> },
     { label: 'Alerts', page: 'student-alerts', icon: <Bell size={15} /> },
   ],
-  teacher: [
-    { label: 'Dashboard', page: 'teacher-dashboard', icon: <LayoutDashboard size={15} /> },
-    { label: 'Offering Detail', page: 'teacher-offering-detail', icon: <BookOpen size={15} /> },
-    { label: 'Gradebook', page: 'teacher-gradebook', icon: <ClipboardList size={15} /> },
-    { label: 'Attendance', page: 'teacher-attendance', icon: <CheckSquare size={15} /> },
-    { label: 'Risk View', page: 'teacher-risk-view', icon: <AlertTriangle size={15} /> },
-  ],
   advisor: [
-    { label: 'Dashboard', page: 'advisor-dashboard', icon: <LayoutDashboard size={15} /> },
+    { label: 'My Students', page: 'advisor-dashboard', icon: <LayoutDashboard size={15} /> },
     { label: 'Student Detail', page: 'advisor-student-detail', icon: <GraduationCap size={15} /> },
-    { label: 'Interventions', page: 'advisor-interventions', icon: <List size={15} /> },
     { label: 'Alerts', page: 'advisor-alerts', icon: <Bell size={15} /> },
   ],
   admin: [
     { label: 'Overview', page: 'admin-overview', icon: <BarChart2 size={15} /> },
-    { label: 'Users', page: 'admin-users', icon: <Users size={15} /> },
-    { label: 'Courses', page: 'admin-courses', icon: <BookMarked size={15} /> },
-    { label: 'Offerings', page: 'admin-offerings', icon: <BookOpen size={15} /> },
+    { label: 'Students', page: 'admin-students', icon: <GraduationCap size={15} /> },
+    { label: 'Staff Accounts', page: 'admin-users', icon: <Users size={15} /> },
     { label: 'Risk Settings', page: 'admin-risk-settings', icon: <Sliders size={15} /> },
   ],
 };
 
 const roleLabels: Record<Role, string> = {
   student: 'Student',
-  teacher: 'Teacher',
   advisor: 'Academic Advisor',
   admin: 'Administrator',
 };
 
 const userNames: Record<Role, string> = {
   student: 'Mara Osei',
-  teacher: 'Dr. Sandra Reyes',
   advisor: 'Carlos Vega',
   admin: 'Rita Mensah',
 };
@@ -67,8 +56,20 @@ export interface ShellProps {
 }
 
 export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, children }: ShellProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Phones get a full-screen menu that starts closed; tablets and desktops keep the side menu
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const [desktopMenuOpen, setDesktopMenuOpen] = useState(true);
+  const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
+  const sidebarOpen = isPhone ? phoneMenuOpen : desktopMenuOpen;
+  const setSidebarOpen = isPhone ? setPhoneMenuOpen : setDesktopMenuOpen;
+
   const [profileOpen, setProfileOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Every page opens at its top, not at the scroll position of the previous one
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [page]);
   const { user, logout } = useAuth();
 
   const navItems = navByRole[role];
@@ -80,6 +81,12 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  const go = (p: Page) => {
+    setPhoneMenuOpen(false);
+    setProfileOpen(false);
+    onNavigate(p);
+  };
 
   const handleLogout = async () => {
     try {
@@ -93,12 +100,12 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
   return (
     <div className="flex flex-col h-screen bg-bg text-fg">
       {/* Header */}
-      <header className="flex items-center justify-between h-12 px-4 bg-header border-b border-border fixed top-0 left-0 right-0 z-[100]">
-        <div className="flex items-center gap-2.5">
+      <header className="flex items-center justify-between h-12 px-3 md:px-4 bg-header border-b border-border fixed top-0 left-0 right-0 z-[100]">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
-            onClick={() => setSidebarOpen(s => !s)}
+            onClick={() => setSidebarOpen(!sidebarOpen)}
             className="bg-transparent border-0 text-fg-muted cursor-pointer p-1 flex hover:text-fg transition-colors"
-            title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            title={sidebarOpen ? 'Close menu' : 'Open menu'}
           >
             {sidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
           </button>
@@ -107,7 +114,7 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
             alt="SPMS Logo"
             className="w-[18px] h-[18px] mr-0.5 block shrink-0"
           />
-          <span className="font-semibold text-sm tracking-wide text-fg">
+          <span className="hidden md:inline font-semibold text-sm tracking-wide text-fg truncate">
             Smart Student Performance Monitoring System
           </span>
         </div>
@@ -131,7 +138,7 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
               <span className="w-[22px] h-[22px] rounded-full bg-accent text-accent-fg flex items-center justify-center text-[10px] font-semibold shrink-0">
                 {initials}
               </span>
-              <div className="text-left">
+              <div className="hidden md:block text-left">
                 <div className="text-xs font-medium text-fg">{userName}</div>
                 <div className="text-[10px] text-fg-muted">{roleLabels[role]}</div>
               </div>
@@ -139,21 +146,29 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-[3px] z-[200] min-w-[160px] shadow-md py-1">
-                <button
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 w-full px-3 py-2 bg-transparent border-0 text-fg cursor-pointer text-[13px] font-inherit hover:bg-surface-muted transition-colors"
-                >
-                  <Settings size={13} /> Settings
-                </button>
-                <div className="h-px bg-border my-1" />
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center gap-2 w-full px-3 py-2 bg-transparent border-0 text-risk-high cursor-pointer text-[13px] font-inherit hover:bg-risk-high/10 transition-colors"
-                >
-                  <LogOut size={13} /> Log out
-                </button>
-              </div>
+              <>
+                <div className="fixed inset-0 z-[150]" onClick={() => setProfileOpen(false)} />
+                <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-[3px] z-[200] min-w-[180px] shadow-md py-1">
+                  {/* The header hides the name on phones, so show it here */}
+                  <div className="md:hidden px-3 py-2 border-b border-border mb-1">
+                    <div className="text-xs font-medium text-fg">{userName}</div>
+                    <div className="text-[10px] text-fg-muted">{roleLabels[role]}</div>
+                  </div>
+                  <button
+                    onClick={() => go('settings')}
+                    className="flex items-center gap-2 w-full px-3 py-2 bg-transparent border-0 text-fg cursor-pointer text-[13px] font-inherit hover:bg-surface-muted transition-colors"
+                  >
+                    <Settings size={13} /> Settings
+                  </button>
+                  <div className="h-px bg-border my-1" />
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center gap-2 w-full px-3 py-2 bg-transparent border-0 text-risk-high cursor-pointer text-[13px] font-inherit hover:bg-risk-high/10 transition-colors"
+                  >
+                    <LogOut size={13} /> Log out
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -161,18 +176,18 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
 
       {/* Body */}
       <div className="flex flex-1 mt-12 overflow-hidden">
-        {/* Sidebar */}
+        {/* Sidebar: full screen on phones, a 216px column from tablets up */}
         {sidebarOpen && (
-          <aside className="w-[216px] shrink-0 bg-sidebar border-r border-border flex flex-col overflow-y-auto fixed left-0 top-12 bottom-0 z-50">
+          <aside className="w-full md:w-[216px] shrink-0 bg-sidebar md:border-r border-border flex flex-col overflow-y-auto fixed left-0 right-0 md:right-auto top-12 bottom-0 z-50">
             <nav className="py-2 flex-1">
               {navItems.map(item => {
                 const active = page === item.page;
                 return (
                   <button
                     key={item.page}
-                    onClick={() => onNavigate(item.page)}
+                    onClick={() => go(item.page)}
                     className={cn(
-                      'flex items-center gap-2.5 w-full px-3.5 py-1.5 border-none border-l-2 cursor-pointer text-[13px] text-left font-inherit transition-colors',
+                      'flex items-center gap-2.5 w-full px-4 md:px-3.5 py-3 md:py-1.5 border-none border-l-2 cursor-pointer text-sm md:text-[13px] text-left font-inherit transition-colors',
                       active
                         ? 'bg-surface-muted border-l-accent text-fg font-medium'
                         : 'border-l-transparent text-fg-muted font-normal hover:bg-surface-muted hover:text-fg'
@@ -184,22 +199,21 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
                 );
               })}
             </nav>
-
-            <div className="px-3.5 py-3 border-t border-border">
-              <div className="text-[11px] text-fg-subtle">Fall 2025</div>
-            </div>
           </aside>
         )}
 
         {/* Main content */}
         <main
+          ref={mainRef}
           className={cn(
-            'flex-1 overflow-y-auto h-full flex justify-center transition-all',
-            sidebarOpen ? 'ml-[216px]' : 'ml-0'
+            'flex-1 min-w-0 overflow-y-auto transition-all',
+            sidebarOpen && !isPhone ? 'ml-[216px]' : 'ml-0'
           )}
         >
-          <div className="px-8 py-7 max-w-[1100px] w-full mx-auto box-border">
+          <div className="px-4 md:px-8 pt-5 md:pt-7 max-w-[1100px] w-full mx-auto box-border">
             {children}
+            {/* Breathing room under the last block of every page */}
+            <div aria-hidden className="h-24" />
           </div>
         </main>
       </div>
