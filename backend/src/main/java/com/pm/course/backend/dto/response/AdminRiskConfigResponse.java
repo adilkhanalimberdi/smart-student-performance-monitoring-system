@@ -7,15 +7,17 @@ import java.time.Instant;
 
 @Builder
 public record AdminRiskConfigResponse(
-		BigDecimal attendanceWeight,
-		BigDecimal scoreWeight,
-		BigDecimal missedWeight,
+		BigDecimal absenceWeight,
+		BigDecimal gradeWeight,
+		BigDecimal gpaWeight,
 		BigDecimal mediumThreshold,
 		BigDecimal highThreshold,
-		BigDecimal attendanceWarn,
-		BigDecimal attendanceCrit,
-		BigDecimal scoreWarn,
-		BigDecimal scoreCrit,
+		BigDecimal absenceWarn,
+		BigDecimal absenceCrit,
+		BigDecimal gradeWarn,
+		BigDecimal gradeCrit,
+		BigDecimal gpaWarn,
+		BigDecimal gpaCrit,
 		Instant updatedAt,
 		String updatedBy
 ) {}

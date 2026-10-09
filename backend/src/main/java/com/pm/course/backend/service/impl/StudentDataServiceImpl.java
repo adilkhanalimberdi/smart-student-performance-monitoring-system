@@ -1,0 +1,209 @@
+package com.pm.course.backend.service.impl;
+
+import com.pm.course.backend.dto.response.*;
+import com.pm.course.backend.exception.ResourceNotFoundException;
+import com.pm.course.backend.model.entity.*;
+import com.pm.course.backend.repository.*;
+import com.pm.course.backend.service.RiskService;
+import com.pm.course.backend.service.StudentDataService;
+import com.pm.course.backend.util.AcademicPeriod;
+import com.pm.course.backend.util.RiskEvaluator;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Stream;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class StudentDataServiceImpl implements StudentDataService {
+
+	private static final int DASHBOARD_ALERTS = 5;
+
+	private final StudentProfileRepository studentProfileRepository;
+	private final SduConnectionRepository sduConnectionRepository;
+	private final StudentGradeRepository studentGradeRepository;
+	private final StudentAttendanceRepository studentAttendanceRepository;
+	private final ScheduleEntryRepository scheduleEntryRepository;
+	private final TranscriptRecordRepository transcriptRecordRepository;
+	private final CurriculumCourseRepository curriculumCourseRepository;
+	private final RiskScoreSnapshotRepository riskScoreSnapshotRepository;
+	private final AcademicAlertRepository academicAlertRepository;
+	private final RiskService riskService;
+
+	@Override
+	public StudentDashboardResponse getDashboard(UUID studentId) {
+		StudentProfile profile = studentProfileRepository.findByUserId(studentId)
+				.orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentId));
+
+		List<StudentGrade> grades = studentGradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		List<StudentAttendance> absences = studentAttendanceRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		Optional<AcademicPeriod> current = RiskServiceImpl.currentPeriod(grades, absences);
+
+		List<CourseStatusResponse> courses = current
+				.map(period -> currentCourses(period, grades, absences, riskService.loadConfig()))
+				.orElse(List.of());
+
+		List<RiskPointResponse> riskHistory = riskScoreSnapshotRepository.findTop30ByUserIdOrderByComputedAtDesc(studentId).stream()
+				.map(s -> new RiskPointResponse(s.getComputedAt(), s.getScore(), s.getLevel()))
+				.sorted(Comparator.comparing(RiskPointResponse::computedAt))
+				.toList();
+
+		Instant fetchedAt = latest(Stream.concat(
+				grades.stream().map(StudentGrade::getFetchedAt),
+				absences.stream().map(StudentAttendance::getFetchedAt)));
+
+		return new StudentDashboardResponse(
+				toSummary(profile),
+				getSduStatus(studentId),
+				current.map(p -> new PeriodResponse(p.year(), p.term())).orElse(null),
+				courses,
+				riskHistory,
+				getAlerts(studentId).stream().limit(DASHBOARD_ALERTS).toList(),
+				fetchedAt
+		);
+	}
+
+	@Override
+	public List<PeriodResponse> getPeriods(UUID studentId) {
+		SortedSet<AcademicPeriod> periods = new TreeSet<>(Comparator.reverseOrder());
+		studentGradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId)
+				.forEach(g -> periods.add(new AcademicPeriod(g.getYear(), g.getTerm())));
+		studentAttendanceRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId)
+				.forEach(a -> periods.add(new AcademicPeriod(a.getYear(), a.getTerm())));
+		return periods.stream().map(p -> new PeriodResponse(p.year(), p.term())).toList();
+	}
+
+	@Override
+	public DatasetResponse<GradeResponse> getGrades(UUID studentId, Integer year, Integer term) {
+		List<StudentGrade> grades = year != null && term != null
+				? studentGradeRepository.findByStudentIdAndYearAndTermOrderByLessonAsc(studentId, year, term)
+				: studentGradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		return dataset(grades, StudentGrade::getFetchedAt, g -> new GradeResponse(
+				g.getYear(), g.getTerm(), g.getLesson(), g.getGrade(), g.getLetterGrade(),
+				g.getCredits(), g.getEcts(), g.getPfGrade(), g.getFinGrade()));
+	}
+
+	@Override
+	public DatasetResponse<AbsenceResponse> getAbsences(UUID studentId, Integer year, Integer term) {
+		List<StudentAttendance> absences = year != null && term != null
+				? studentAttendanceRepository.findByStudentIdAndYearAndTermOrderByLessonAsc(studentId, year, term)
+				: studentAttendanceRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		return dataset(absences, StudentAttendance::getFetchedAt, a -> new AbsenceResponse(
+				a.getYear(), a.getTerm(), a.getLesson(), a.getAbsencePercent()));
+	}
+
+	@Override
+	public DatasetResponse<ScheduleEntryResponse> getSchedule(UUID studentId) {
+		return dataset(scheduleEntryRepository.findByStudentIdOrderByCourseCodeAsc(studentId), ScheduleEntry::getFetchedAt,
+				s -> new ScheduleEntryResponse(s.getCourseCode(), s.getCourseName(), s.getSection(), s.getLessonType(),
+						s.getDayOfWeek(), s.getStartTime(), s.getEndTime(), s.getRoom(), s.getBuilding(), s.getTeacher(),
+						s.getIsOnline()));
+	}
+
+	@Override
+	public DatasetResponse<TranscriptRecordResponse> getTranscript(UUID studentId) {
+		return dataset(transcriptRecordRepository.findByStudentIdOrderBySemesterAscCourseCodeAsc(studentId),
+				TranscriptRecord::getFetchedAt,
+				t -> new TranscriptRecordResponse(t.getSemester(), t.getCourseCode(), t.getCourseName(), t.getCredits(),
+						t.getEcts(), t.getGrade(), t.getGradePercent(), t.getLetterGrade(), t.getGradePoint(),
+						t.getTraditionalGrade()));
+	}
+
+	@Override
+	public DatasetResponse<CurriculumCourseResponse> getCurriculum(UUID studentId) {
+		return dataset(curriculumCourseRepository.findByStudentIdOrderBySemesterAscCourseCodeAsc(studentId),
+				CurriculumCourse::getFetchedAt,
+				c -> new CurriculumCourseResponse(c.getSemester(), c.getCourseCode(), c.getCourseName(), c.getCredits(),
+						c.getEcts(), c.getPassed(), c.getCourseType(), c.getElectiveGroup(), c.getRequisites(), c.getStatus()));
+	}
+
+	@Override
+	public SduStatusResponse getSduStatus(UUID studentId) {
+		Instant now = Instant.now();
+		return sduConnectionRepository.findById(studentId)
+				.map(c -> new SduStatusResponse(c.isUsable(now), c.getStatus(), c.getExpiresAt(), c.getLastSyncAt(),
+						c.getLastSyncStatus(), c.getLastSyncError()))
+				.orElse(new SduStatusResponse(false, null, null, null, null, null));
+	}
+
+	@Override
+	public List<AlertResponse> getAlerts(UUID userId) {
+		return academicAlertRepository.findTop20ByUserIdOrderByCreatedAtDesc(userId).stream()
+				.map(a -> new AlertResponse(a.getId(), a.getRelatedStudentId(), a.getTitle(), a.getMessage(),
+						a.getAlertType(), a.getSeverity(), a.isRead(), a.getCreatedAt()))
+				.toList();
+	}
+
+	static StudentSummaryResponse toSummary(StudentProfile profile) {
+		User user = profile.getUser();
+		User advisor = profile.getAdvisor();
+		return StudentSummaryResponse.builder()
+				.id(user.getId())
+				.fullName(user.getFullName())
+				.sduStudentId(user.getSduStudentId())
+				.email(user.getEmail())
+				.program(profile.getProgram())
+				.advisorId(advisor != null ? advisor.getId() : null)
+				.advisorName(advisor != null ? advisor.getFullName() : null)
+				.sduAdvisorName(profile.getSduAdvisorName())
+				.grantType(profile.getGrantType())
+				.sduStatus(profile.getSduStatus())
+				.cumulativeGpa(profile.getCumulativeGpa())
+				.totalCredits(profile.getTotalCredits())
+				.totalEcts(profile.getTotalEcts())
+				.riskScore(profile.getCurrentRiskScore())
+				.riskLevel(profile.getRiskLevel())
+				.build();
+	}
+
+	/**
+	 * Joins grades and absences of one period by course name.
+	 */
+	private static List<CourseStatusResponse> currentCourses(AcademicPeriod period, List<StudentGrade> grades,
+															 List<StudentAttendance> absences, RiskEvaluator.Config config) {
+		Map<String, StudentGrade> gradeByLesson = new LinkedHashMap<>();
+		grades.stream()
+				.filter(g -> g.getYear() == period.year() && g.getTerm() == period.term())
+				.forEach(g -> gradeByLesson.putIfAbsent(key(g.getLesson()), g));
+		Map<String, StudentAttendance> absenceByLesson = new LinkedHashMap<>();
+		absences.stream()
+				.filter(a -> a.getYear() == period.year() && a.getTerm() == period.term())
+				.forEach(a -> absenceByLesson.putIfAbsent(key(a.getLesson()), a));
+
+		Set<String> lessons = new LinkedHashSet<>(gradeByLesson.keySet());
+		lessons.addAll(absenceByLesson.keySet());
+
+		return lessons.stream()
+				.map(lesson -> {
+					StudentGrade grade = gradeByLesson.get(lesson);
+					StudentAttendance absence = absenceByLesson.get(lesson);
+					String name = grade != null ? grade.getLesson() : absence.getLesson();
+					var gradeValue = grade != null ? grade.getGrade() : null;
+					var absenceValue = absence != null ? absence.getAbsencePercent() : null;
+					return new CourseStatusResponse(name, gradeValue, grade != null ? grade.getLetterGrade() : null,
+							grade != null ? grade.getCredits() : null, absenceValue,
+							RiskEvaluator.courseLevel(absenceValue, gradeValue, config));
+				})
+				.sorted(Comparator.comparing(CourseStatusResponse::riskLevel).reversed()
+						.thenComparing(CourseStatusResponse::lesson))
+				.toList();
+	}
+
+	private static String key(String lesson) {
+		return lesson.trim().toLowerCase(Locale.ROOT);
+	}
+
+	private static <E, R> DatasetResponse<R> dataset(List<E> rows, Function<E, Instant> fetchedAt, Function<E, R> mapper) {
+		return new DatasetResponse<>(rows.stream().map(mapper).toList(), latest(rows.stream().map(fetchedAt)));
+	}
+
+	private static Instant latest(Stream<Instant> instants) {
+		return instants.filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+	}
+
+}

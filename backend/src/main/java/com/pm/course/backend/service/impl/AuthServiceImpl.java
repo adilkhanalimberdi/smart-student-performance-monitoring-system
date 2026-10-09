@@ -2,7 +2,6 @@ package com.pm.course.backend.service.impl;
 
 import com.pm.course.backend.dto.request.LoginRequest;
 import com.pm.course.backend.dto.request.RefreshRequest;
-import com.pm.course.backend.dto.request.RegisterRequest;
 import com.pm.course.backend.dto.response.AuthResponse;
 import com.pm.course.backend.service.AuthService;
 import com.pm.course.backend.service.RefreshTokenService;
@@ -33,17 +32,6 @@ public class AuthServiceImpl implements AuthService {
 		authenticationManager.authenticate(authToken);
 
 		var user = userService.getByUsername(request.username());
-		String accessToken = jwtService.generateToken(user);
-		String refreshToken = refreshTokenService.generate(user).getToken();
-
-		return new AuthResponse(accessToken, refreshToken);
-	}
-
-	@Override
-	@Transactional(rollbackFor = Exception.class)
-	public AuthResponse register(RegisterRequest request) {
-		var user = userService.create(request);
-
 		String accessToken = jwtService.generateToken(user);
 		String refreshToken = refreshTokenService.generate(user).getToken();
 

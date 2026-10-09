@@ -1,0 +1,64 @@
+package com.pm.course.backend.model.entity;
+
+import com.pm.course.backend.model.enums.SduConnectionStatus;
+import com.pm.course.backend.model.enums.SyncStatus;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * The student's SDU Platform access token. The token is stored encrypted and never leaves the server.
+ */
+@Entity
+@Table(name = "sdu_connections")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class SduConnection {
+
+	@Id
+	@Column(name = "user_id")
+	private UUID userId;
+
+	@OneToOne(fetch = FetchType.LAZY)
+	@MapsId
+	@JoinColumn(name = "user_id")
+	private User user;
+
+	@Column(name = "access_token_enc", columnDefinition = "TEXT")
+	private String accessTokenEnc;
+
+	@Column(length = 512)
+	private String scope;
+
+	@Column(name = "expires_at")
+	private Instant expiresAt;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 32)
+	private SduConnectionStatus status;
+
+	@Column(name = "connected_at", nullable = false)
+	private Instant connectedAt;
+
+	@Column(name = "last_sync_at")
+	private Instant lastSyncAt;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "last_sync_status", length = 32)
+	private SyncStatus lastSyncStatus;
+
+	@Column(name = "last_sync_error", length = 1024)
+	private String lastSyncError;
+
+	public boolean isUsable(Instant now) {
+		return status == SduConnectionStatus.CONNECTED
+				&& accessTokenEnc != null
+				&& (expiresAt == null || expiresAt.isAfter(now));
+	}
+
+}

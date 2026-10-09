@@ -1,12 +1,146 @@
-# Smart Student Performance Monitoring System
+# Smart Student Performance Monitoring System (SSPMS)
+
+University team project for INF451 Project Management (7 sprints, Sep–Dec 2026).
 
 - Adilkhan Kerimshe (240103108)
 - Asset Kozhan (240103139)
 - Nartay Zhaksybay (240103181)
 - Nursat Manarbekuly (240103200)
 
-## Entity Relationship Diagram
-![ERD](./docs/ERD.png)
+## What it does
 
-##  Project Overview
-This is a system we are building for a university course INF451 Project Management. Throughout the course we will have 7 iterations, therefore 7 sprints.
+SSPMS helps SDU students and their academic advisors notice academic trouble early.
+
+A student signs in with their **SDU portal account**. SSPMS then pulls their grades, absence percentages,
+schedule, transcript and study plan from **SDU Platform** and keeps them up to date.
+From that data it computes a transparent, formula-based **risk score** (no machine learning) and shows:
+
+- **Students:** a dashboard with risk status, GPA, current-term courses (grade and absences), risk trend,
+  weekly timetable, grades by term, transcript and study plan, and alerts.
+- **Academic advisors:** their assigned students sorted by risk, each student's full picture, and alerts when
+  a student's risk level rises.
+- **Administrators:** the student roster with SDU connection state, advisor assignment, staff accounts and
+  the risk formula settings.
+
+No academic data is typed in by hand. Earlier sprints planned a manual teacher gradebook; that model was
+replaced in October 2026 when SDU Platform's API became available (see [sprints/README.md](sprints/README.md)).
+
+## How the SDU integration works
+
+SDU Platform (`https://api-sdu.javazhan.tech`) is an OAuth 2.0 provider run by SDU Platform, not by the
+university. SSPMS is registered there as a public client and uses Authorization Code + PKCE (S256).
+
+1. The student clicks **Sign in with SDU**; the backend creates an authorization attempt (hashed `state`,
+   PKCE verifier, browser-binding cookie) and redirects to SDU Platform.
+2. The student logs in and approves access on SDU Platform. SSPMS never sees the SDU password or 2FA code.
+3. SDU Platform redirects to `/api/v1/auth/sdu/callback`. The backend validates and consumes the attempt,
+   exchanges the code for an access token, reads `/profile`, and finds or creates the student account.
+4. The SDU access token is stored **encrypted (AES-256-GCM) on the server only**. The browser receives a
+   one-time code and trades it for SSPMS's own JWT pair.
+5. Data is synced into our database: in the background after sign-in, when the dashboard is opened with
+   stale data, and nightly at 03:00 (Asia/Almaty) for every student with a live token. A failed dataset
+   keeps its previous data; 401 marks the connection expired, 409 asks the student to sign in again.
+6. SDU tokens last 30 days and cannot be refreshed; students are warned three days before expiry.
+
+Staff (advisors and administrators) are not SDU students and sign in with a username and password.
+
+## Advisor accounts
+
+SDU names each student's advisor. During sync, a student without an advisor gets that person automatically:
+
+- If an advisor account with the same name exists (word order and case ignored), it is used.
+- Otherwise an advisor account is created from the name: "Sagynysh Nartaikyzy" becomes username `sagynysh`
+  and email `sagynysh.nartaikyzy@sdu.edu.kz` (Kazakh/Russian Cyrillic is transliterated; a taken username or
+  email gets a free variant). The password is a long random value that nobody knows.
+- An admin gives the advisor access with **Reset password** on the Staff Accounts page; the new password is
+  shown once. The advisor can then change it under **Settings** (profile menu).
+- An admin's manual choice is never overridden; ambiguous names and deactivated accounts are skipped.
+
+Admins can also create advisor accounts by hand, e.g. to test the advisor pages.
+
+## Risk score
+
+For each student, three components are scored 0–100 (0 = no risk, 50 = at the warning cutoff, 100 = at or
+past the critical cutoff) and combined with admin-configured weights:
+
+| Component | Source | Default weight | Warning / critical |
+|---|---|---|---|
+| Absences | highest course absence % in the current term | 40 % | 15 % / 25 % |
+| Current grade | mean SDU grade of current-term courses | 40 % | below 70 / below 50 |
+| GPA | credit-weighted GPA from the transcript | 20 % | below 2.50 / below 2.00 |
+
+A score of 30 or more is MEDIUM risk and 60 or more is HIGH risk (both configurable). Components without SDU
+data are left out and the weights are renormalized. Every recalculation is stored for the trend chart, and a
+rise in level creates alerts for the student and their advisor.
+
+## Tech stack
+
+- **Backend:** Java 21, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL 16,
+  MapStruct, Lombok, Spring `RestClient` for SDU Platform.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, axios, recharts, lucide-react.
+- **Delivery:** Docker images built and pushed to GHCR by GitHub Actions on `master`, deployed over SSH.
+
+## Project structure
+
+```
+backend/                Spring Boot API (context path /api/v1)
+  .../integration/sdu   SDU Platform client, PKCE, token encryption, response mapping
+  .../service/impl      sign-in, sync, risk, student/advisor/admin services, nightly scheduler
+  .../resources/db/migration   Flyway migrations V1-V5
+frontend/               React single-page app
+docs/                   ERD and user stories workbook
+sprints/                sprint plans and status
+```
+
+The database schema is described in [docs/ERD.md](docs/ERD.md).
+
+## API overview
+
+All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "data": ... }`.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/login` (staff), `POST /auth/refresh`, `GET /auth/sdu/authorize`, `GET /auth/sdu/callback`, `POST /auth/sdu/exchange` |
+| Student (own data) | `GET /student/dashboard`, `/periods`, `/grades?year&term`, `/absences?year&term`, `/schedule`, `/transcript`, `/curriculum`, `/alerts`, `/sdu`; `POST /student/sdu/sync`, `POST /student/sdu/disconnect` |
+| Advisor (assigned students only) | `GET /advisor/students`, `/advisor/alerts`, `/advisor/students/{id}`, `.../grades`, `.../absences`, `.../transcript` |
+| Admin | `GET /admin/overview`, `GET/POST /admin/users`, `PATCH /admin/users/{id}/toggle-status`, `POST /admin/users/{id}/reset-password`, `GET /admin/students`, `PATCH /admin/students/{id}/advisor`, `POST /admin/students/{id}/sync`, `GET/PUT /admin/risk-config` |
+| Users | `GET /users/me`, `POST /users/me/password` (staff), `GET /users/{id}` (admin) |
+
+## Running locally
+
+Requirements: JDK 21, Maven, Node 20+, PostgreSQL 16 (or Docker).
+
+1. Copy `.env.example` to `.env` and fill it in:
+   - `SDU_CLIENT_ID`: register the app once with SDU Platform (see below).
+   - `SDU_TOKEN_ENC_KEY`: 32 random bytes in base64, e.g. `openssl rand -base64 32`. Keep it stable.
+   - `APP_ADMIN_USERNAME` / `APP_ADMIN_PASSWORD`: the first administrator, created on startup only while no
+     administrator exists.
+2. Start PostgreSQL, e.g. `docker compose -f docker-compose.db.yaml up -d`.
+3. Backend: `cd backend && mvn spring-boot:run` (Flyway applies the migrations).
+4. Frontend: `cd frontend && npm install && npm run dev`, then open http://localhost:5173.
+
+Alternatively `docker compose -f docker-compose.dev.yaml up --build` runs everything in containers.
+
+### Registering with SDU Platform (once)
+
+```bash
+curl -X POST https://api-sdu.javazhan.tech/oauth/clients \
+  -H "Content-Type: application/json" \
+  -d '{"client_name":"SSPMS","redirect_uris":["http://localhost:8080/api/v1/auth/sdu/callback","https://spms.alimberdi.tech/api/v1/auth/sdu/callback"],"scope":"profile:read schedule:read grades-attendance:read academic-profile:read transcript:read courses:read","token_endpoint_auth_method":"none"}'
+```
+
+Put the returned `client_id` into `SDU_CLIENT_ID`. Redirect URIs must match exactly; changing scopes needs a
+new registration and students must sign in again.
+
+### Production notes
+
+- Set `SDU_REDIRECT_URI` and `SDU_FRONTEND_COMPLETE_URL` to the HTTPS domain and `SDU_SECURE_COOKIE=true`.
+- The reverse proxy must forward `/api/v1/auth/sdu/*` to the backend.
+- Run with the `prod` Spring profile.
+
+## Tests
+
+- Backend: `cd backend && mvn test`. SDU Platform is mocked (MockRestServiceServer / Mockito); no real
+  credentials are used. Covers the OAuth flow (denied consent, wrong/replayed/expired state, wrong PKCE
+  verifier, two students isolated), sync failure handling, the risk formula and admin rules.
+- Frontend: `cd frontend && npm run lint && npm run build`.

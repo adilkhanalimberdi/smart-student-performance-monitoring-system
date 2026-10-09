@@ -3,10 +3,10 @@ package com.pm.course.backend.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pm.course.backend.dto.request.LoginRequest;
 import com.pm.course.backend.dto.request.RefreshRequest;
-import com.pm.course.backend.dto.request.RegisterRequest;
 import com.pm.course.backend.dto.response.AuthResponse;
 import com.pm.course.backend.exception.GlobalExceptionHandler;
 import com.pm.course.backend.service.AuthService;
+import com.pm.course.backend.service.SduAuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +28,9 @@ class AuthControllerTest {
 
 	@Mock
 	private AuthService authService;
+
+	@Mock
+	private SduAuthService sduAuthService;
 
 	@InjectMocks
 	private AuthController authController;
@@ -56,21 +59,6 @@ class AuthControllerTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.accessToken").value("access-token-xyz"))
 				.andExpect(jsonPath("$.data.refreshToken").value("refresh-token-xyz"));
-	}
-
-	@Test
-	void register_success_returnsOk() throws Exception {
-		RegisterRequest request = new RegisterRequest("newjohn", "newjohn@example.com", "pass12345", "New John");
-		AuthResponse response = new AuthResponse("access-token-abc", "refresh-token-abc");
-
-		when(authService.register(any(RegisterRequest.class))).thenReturn(response);
-
-		mockMvc.perform(post("/auth/register")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content(objectMapper.writeValueAsString(request)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.accessToken").value("access-token-abc"))
-				.andExpect(jsonPath("$.data.refreshToken").value("refresh-token-abc"));
 	}
 
 	@Test

@@ -1,7 +1,13 @@
 package com.pm.course.backend.service;
 
-import com.pm.course.backend.dto.request.*;
-import com.pm.course.backend.dto.response.*;
+import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
+import com.pm.course.backend.dto.request.AdminCreateUserRequest;
+import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
+import com.pm.course.backend.dto.response.AdminOverviewStatsResponse;
+import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
+import com.pm.course.backend.dto.response.AdminRiskConfigResponse;
+import com.pm.course.backend.dto.response.AdminStudentResponse;
+import com.pm.course.backend.dto.response.AdminUserResponse;
 import com.pm.course.backend.model.enums.UserRole;
 
 import java.util.List;
@@ -17,17 +23,13 @@ public interface AdminService {
 
 	AdminUserResponse toggleUserStatus(UUID userId);
 
-	List<AdminCourseResponse> getCourses();
+	AdminPasswordResetResponse resetPassword(UUID userId);
 
-	AdminCourseResponse createCourse(AdminCreateCourseRequest request);
+	List<AdminStudentResponse> getStudents();
 
-	void deleteCourse(UUID courseId);
+	AdminStudentResponse assignAdvisor(UUID studentId, AdminAssignAdvisorRequest request);
 
-	List<AdminOfferingResponse> getOfferings();
-
-	AdminOfferingResponse createOffering(AdminCreateOfferingRequest request);
-
-	void enrollStudent(UUID offeringId, AdminEnrollStudentRequest request);
+	void requestStudentSync(UUID studentId);
 
 	AdminRiskConfigResponse getRiskConfig();
 

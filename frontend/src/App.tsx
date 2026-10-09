@@ -1,32 +1,28 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { Role, Page } from './types';
 import { Shell } from './components/Shell';
 import { Login } from './pages/Login';
-import { toDesignRole } from './utils';
+import { SduComplete } from './pages/SduComplete';
+import { toDesignRole, SDU_COMPLETE_PATH } from './utils';
 import { ThemeProvider, AuthProvider } from './context';
 import { useAuth } from './context/useAuth';
 import { useTheme } from './context/useTheme';
 import { AppToaster } from './components/AppToaster';
 import {
-  StudentDashboard, StudentCourses, StudentCourseDetail,
-  StudentAttendance, StudentTranscript, StudentAlerts
+  StudentDashboard, StudentGrades,
+  StudentTranscript, StudentAlerts
 } from './pages/StudentPages';
+import { StudentSchedule } from './pages/SchedulePage';
+import { SettingsPage } from './pages/SettingsPage';
 import {
-  TeacherDashboard, OfferingDetail, Gradebook,
-  AttendanceMarking, TeacherRiskView
-} from './pages/TeacherPages';
-import {
-  AdvisorDashboard, AdvisorStudentDetail,
-  Interventions, AdvisorAlerts
+  AdvisorDashboard, AdvisorStudentDetail, AdvisorAlerts
 } from './pages/AdvisorPages';
 import {
-  AdminOverview, UserManagement, CreateUser,
-  CourseCatalog, CourseOfferings, RiskSettings
+  AdminOverview, UserManagement, StudentManagement, RiskSettings
 } from './pages/AdminPages';
 
 const defaultPages: Record<Role, Page> = {
   student: 'student-dashboard',
-  teacher: 'teacher-dashboard',
   advisor: 'advisor-dashboard',
   admin: 'admin-overview',
 };
@@ -41,20 +37,39 @@ function AppContent() {
   const [page, setPage] = useState<Page>('login');
   const activePage: Page = role && page === 'login' ? defaultPages[role] : page;
 
-  const [teacherOfferingId, setTeacherOfferingId] = useState<string | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [completingSdu, setCompletingSdu] = useState(() => window.location.pathname === SDU_COMPLETE_PATH);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const handleSduDone = useCallback((result: { role: Role } | { error: string }) => {
+    setCompletingSdu(false);
+    if ('error' in result) {
+      setLoginError(result.error);
+      setPage('login');
+    } else {
+      setLoginError(null);
+      setPage(defaultPages[result.role]);
+    }
+  }, []);
 
   function handleLogin(r: Role) {
+    setLoginError(null);
     setPage(defaultPages[r]);
   }
 
   function handleLogout() {
     logout();
-    setTeacherOfferingId(null);
+    setSelectedStudentId(null);
     setPage('login');
   }
 
   function navigate(p: Page) {
     setPage(p);
+  }
+
+  function openStudent(id: string) {
+    setSelectedStudentId(id);
+    setPage('advisor-student-detail');
   }
 
   if (isLoading) {
@@ -65,8 +80,12 @@ function AppContent() {
     );
   }
 
+  if (completingSdu) {
+    return <SduComplete dark={dark} onToggleDark={toggleTheme} onDone={handleSduDone} />;
+  }
+
   if (!role) {
-    return <Login onLogin={handleLogin} dark={dark} onToggleDark={toggleTheme} />;
+    return <Login onLogin={handleLogin} dark={dark} onToggleDark={toggleTheme} initialError={loginError} />;
   }
 
   return (
@@ -79,66 +98,50 @@ function AppContent() {
       onToggleDark={toggleTheme}
     >
       <PageContent
-        role={role}
         page={activePage}
+        role={role}
         onNavigate={navigate}
-        teacherOfferingId={teacherOfferingId}
-        onSelectTeacherOffering={setTeacherOfferingId}
+        selectedStudentId={selectedStudentId}
+        onOpenStudent={openStudent}
       />
     </Shell>
   );
 }
 
 function PageContent({
-  role,
   page,
+  role,
   onNavigate,
-  teacherOfferingId,
-  onSelectTeacherOffering,
+  selectedStudentId,
+  onOpenStudent,
 }: {
-  role: Role;
   page: Page;
+  role: Role;
   onNavigate: (p: Page) => void;
-  teacherOfferingId: string | null;
-  onSelectTeacherOffering: (id: string) => void;
+  selectedStudentId: string | null;
+  onOpenStudent: (id: string) => void;
 }) {
-  // Suppress unused parameter warning for role if needed
-  void role;
-
   switch (page) {
     // Student
     case 'student-dashboard': return <StudentDashboard onNavigate={onNavigate} />;
-    case 'student-courses': return <StudentCourses onNavigate={onNavigate} />;
-    case 'student-course-detail': return <StudentCourseDetail />;
-    case 'student-attendance': return <StudentAttendance />;
+    case 'student-grades': return <StudentGrades />;
+    case 'student-schedule': return <StudentSchedule />;
     case 'student-transcript': return <StudentTranscript />;
     case 'student-alerts': return <StudentAlerts />;
 
-    // Teacher
-    case 'teacher-dashboard':
-      return <TeacherDashboard onNavigate={onNavigate} onSelectOffering={onSelectTeacherOffering} />;
-    case 'teacher-offering-detail':
-      return <OfferingDetail offeringId={teacherOfferingId} onNavigate={onNavigate} onSelectOffering={onSelectTeacherOffering} />;
-    case 'teacher-gradebook':
-      return <Gradebook offeringId={teacherOfferingId} onSelectOffering={onSelectTeacherOffering} />;
-    case 'teacher-attendance':
-      return <AttendanceMarking offeringId={teacherOfferingId} onSelectOffering={onSelectTeacherOffering} />;
-    case 'teacher-risk-view':
-      return <TeacherRiskView offeringId={teacherOfferingId} onSelectOffering={onSelectTeacherOffering} />;
-
     // Advisor
-    case 'advisor-dashboard': return <AdvisorDashboard onNavigate={onNavigate} />;
-    case 'advisor-student-detail': return <AdvisorStudentDetail onNavigate={onNavigate} />;
-    case 'advisor-interventions': return <Interventions />;
-    case 'advisor-alerts': return <AdvisorAlerts />;
+    case 'advisor-dashboard': return <AdvisorDashboard onOpenStudent={onOpenStudent} />;
+    case 'advisor-student-detail':
+      return <AdvisorStudentDetail studentId={selectedStudentId} onBack={() => onNavigate('advisor-dashboard')} />;
+    case 'advisor-alerts': return <AdvisorAlerts onOpenStudent={onOpenStudent} />;
 
     // Admin
     case 'admin-overview': return <AdminOverview />;
-    case 'admin-users': return <UserManagement onCreateUser={() => onNavigate('admin-create-user')} />;
-    case 'admin-create-user': return <CreateUser onBack={() => onNavigate('admin-users')} />;
-    case 'admin-courses': return <CourseCatalog />;
-    case 'admin-offerings': return <CourseOfferings />;
+    case 'admin-users': return <UserManagement />;
+    case 'admin-students': return <StudentManagement />;
     case 'admin-risk-settings': return <RiskSettings />;
+
+    case 'settings': return <SettingsPage role={role} />;
 
     default: return <div className="text-fg-muted p-6">Page not found.</div>;
   }

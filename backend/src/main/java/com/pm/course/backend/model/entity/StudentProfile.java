@@ -29,20 +29,21 @@ public class StudentProfile {
 	@JoinColumn(name = "user_id")
 	private User user;
 
-	@Column(nullable = false)
 	private String faculty;
 
-	@Column(nullable = false)
 	private String program;
 
-	@Column(name = "study_year", nullable = false)
-	private int studyYear;
+	@Column(name = "study_year")
+	private Integer studyYear;
 
 	@Column(name = "cumulative_gpa", nullable = false, precision = 3, scale = 2)
 	private BigDecimal cumulativeGpa;
 
 	@Column(name = "total_credits")
 	private Integer totalCredits;
+
+	@Column(name = "total_ects")
+	private Integer totalEcts;
 
 	@Column(name = "current_risk_score", nullable = false, precision = 5, scale = 2)
 	private BigDecimal currentRiskScore;
@@ -54,6 +55,15 @@ public class StudentProfile {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "advisor_id")
 	private User advisor;
+
+	@Column(name = "sdu_advisor_name")
+	private String sduAdvisorName;
+
+	@Column(name = "grant_type")
+	private String grantType;
+
+	@Column(name = "sdu_status")
+	private String sduStatus;
 
 	@LastModifiedDate
 	@Column(name = "updated_at", nullable = false)

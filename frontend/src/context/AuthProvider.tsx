@@ -7,7 +7,6 @@ import { getUserFromToken, isTokenExpired } from '../utils/jwt';
 import type {
   AuthUser,
   LoginRequest,
-  RegisterRequest,
 } from '../types';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -90,8 +89,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return authUser;
   };
 
-  const register = async (request: RegisterRequest): Promise<AuthUser> => {
-    const authResponse = await authService.register(request);
+  const loginWithSduCode = async (code: string): Promise<AuthUser> => {
+    const authResponse = await authService.exchangeSduCode(code);
     TokenRepository.setTokens(authResponse.accessToken, authResponse.refreshToken);
 
     const authUser = getUserFromToken(authResponse.accessToken);
@@ -112,7 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: Boolean(accessToken && user),
         isLoading,
         login,
-        register,
+        loginWithSduCode,
         logout,
       }}
     >

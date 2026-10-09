@@ -1,0 +1,31 @@
+package com.pm.course.backend.service;
+
+import com.pm.course.backend.dto.response.*;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Read access to a student's synced SDU data. Callers are responsible for checking who may see which student.
+ */
+public interface StudentDataService {
+
+	StudentDashboardResponse getDashboard(UUID studentId);
+
+	List<PeriodResponse> getPeriods(UUID studentId);
+
+	DatasetResponse<GradeResponse> getGrades(UUID studentId, Integer year, Integer term);
+
+	DatasetResponse<AbsenceResponse> getAbsences(UUID studentId, Integer year, Integer term);
+
+	DatasetResponse<ScheduleEntryResponse> getSchedule(UUID studentId);
+
+	DatasetResponse<TranscriptRecordResponse> getTranscript(UUID studentId);
+
+	DatasetResponse<CurriculumCourseResponse> getCurriculum(UUID studentId);
+
+	SduStatusResponse getSduStatus(UUID studentId);
+
+	List<AlertResponse> getAlerts(UUID userId);
+
+}
