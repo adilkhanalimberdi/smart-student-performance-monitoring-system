@@ -29,7 +29,13 @@ public class TokenCipher {
 		if (encoded == null || encoded.isBlank()) {
 			throw new IllegalStateException("app.sdu.token-encryption-key (SDU_TOKEN_ENC_KEY) must be set");
 		}
-		byte[] keyBytes = Base64.getDecoder().decode(encoded.trim());
+		byte[] keyBytes;
+		try {
+			keyBytes = Base64.getDecoder().decode(encoded.trim());
+		} catch (IllegalArgumentException e) {
+			throw new IllegalStateException("app.sdu.token-encryption-key (SDU_TOKEN_ENC_KEY) is not valid base64; "
+					+ "generate one with: openssl rand -base64 32", e);
+		}
 		if (keyBytes.length != 32) {
 			throw new IllegalStateException("app.sdu.token-encryption-key must be 32 bytes encoded as base64");
 		}

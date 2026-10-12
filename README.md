@@ -121,6 +121,16 @@ Requirements: JDK 21, Maven, Node 20+, PostgreSQL 16 (or Docker).
 
 Alternatively `docker compose -f docker-compose.dev.yaml up --build` runs everything in containers.
 
+The container frontend is available at http://localhost:3000. Its nginx proxies `/api/` to
+`backend:8080`, preserving `/api/v1`. Docker OAuth returns to
+`http://localhost:3000/auth/sdu/complete`; override `DOCKER_SDU_FRONTEND_COMPLETE_URL` if needed.
+The separate `SDU_FRONTEND_COMPLETE_URL` setting remains for the locally run backend with Vite
+on port 5173. Keep `SDU_REDIRECT_URI` equal to the callback registered with SDU (normally
+`http://localhost:8080/api/v1/auth/sdu/callback` locally).
+
+After changing nginx configuration, rebuild the frontend container:
+`docker compose -f docker-compose.dev.yaml up -d --build frontend`.
+
 ### Registering with SDU Platform (once)
 
 ```bash

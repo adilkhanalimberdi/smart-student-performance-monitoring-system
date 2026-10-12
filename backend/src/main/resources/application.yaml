@@ -24,6 +24,10 @@ spring:
         model: ${AI_MODEL_ID}
 
 app:
+  demo:
+    enabled: ${APP_DEMO_ENABLED:false}
+    password: ${APP_DEMO_PASSWORD:}
+    interval-ms: ${APP_DEMO_INTERVAL_MS:43200000}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
   jwt:
