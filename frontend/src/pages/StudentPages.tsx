@@ -51,7 +51,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
 }
 
 export function RiskTrend({ points }: { points: RiskPoint[] }) {
-  const data = points.map(p => ({ when: fmtDate(p.computedAt), score: Number(p.score) }));
+  const data = points.map(p => ({ when: fmtDateTime(p.computedAt), score: Number(p.score) }));
   return (
     <div className="mb-6">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3 flex items-center gap-1.5">
@@ -59,7 +59,7 @@ export function RiskTrend({ points }: { points: RiskPoint[] }) {
       </div>
       {data.length < 2 ? (
         <div className="h-[100px] border border-border rounded-[3px] bg-surface flex items-center justify-center text-xs text-fg-muted">
-          The trend appears after a few syncs with SDU.
+          The trend records changes in your risk score or risk level.
         </div>
       ) : (
         <div className="h-[140px] border border-border rounded-[3px] bg-surface pt-3 px-2 pb-1">
@@ -79,7 +79,7 @@ export function RiskTrend({ points }: { points: RiskPoint[] }) {
                 }
                 return null;
               }} />
-              <Line type="monotone" dataKey="score" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3, fill: 'var(--accent)' }} />
+              <Line type="monotone" dataKey="score" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3, fill: 'var(--accent)' }} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -214,6 +214,14 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
     const timer = window.setInterval(reload, FIRST_SYNC_POLL_MS);
     return () => window.clearInterval(timer);
   }, [waitingForFirstSync, reload]);
+
+  // Read saved data only; polling must never trigger SDU sync or create risk snapshots.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reload();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [reload]);
 
   if (loading && !data) return <LoadingBox label="Loading your dashboard..." />;
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
