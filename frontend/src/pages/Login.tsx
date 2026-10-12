@@ -121,7 +121,7 @@ export function Login({ onLogin, dark, onToggleDark, initialError }: LoginProps)
           onClick={() => setStaffOpen(o => !o)}
           className="flex items-center justify-between w-full bg-transparent border-0 p-0 cursor-pointer text-xs font-medium text-fg-muted hover:text-fg font-inherit"
         >
-          Staff sign in (advisors and administrators)
+          Sign in with username and password
           <ChevronDown size={13} className={cn('transition-transform', staffOpen && 'rotate-180')} />
         </button>
 

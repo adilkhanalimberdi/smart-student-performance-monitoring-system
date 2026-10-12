@@ -45,7 +45,7 @@ public class RiskServiceImpl implements RiskService {
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public StudentProfile recalculate(UUID studentId) {
-		StudentProfile profile = studentProfileRepository.findByUserId(studentId)
+		StudentProfile profile = studentProfileRepository.findForRiskUpdateByUserId(studentId)
 				.orElseThrow(() -> new ResourceNotFoundException("Student profile not found: " + studentId));
 
 		List<StudentGrade> grades = studentGradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
@@ -84,12 +84,17 @@ public class RiskServiceImpl implements RiskService {
 		StudentProfile saved = studentProfileRepository.save(profile);
 
 		Instant now = Instant.now();
-		riskScoreSnapshotRepository.save(RiskScoreSnapshot.builder()
+		boolean changed = riskScoreSnapshotRepository.findFirstByUserIdOrderByComputedAtDesc(studentId)
+				.map(last -> last.getScore().compareTo(result.score()) != 0 || last.getLevel() != result.level())
+				.orElse(true);
+		if (changed) {
+			riskScoreSnapshotRepository.save(RiskScoreSnapshot.builder()
 				.userId(studentId)
 				.score(result.score())
 				.level(result.level())
 				.computedAt(now)
 				.build());
+		}
 
 		if (previousLevel != null && result.level().compareTo(previousLevel) > 0) {
 			raiseRiskAlerts(saved, previousLevel, result, now);
