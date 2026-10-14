@@ -39,7 +39,7 @@ public class AdvisorServiceImpl implements AdvisorService {
 					p.getUser().getFullName(),
 					p.getUser().getSduStudentId(),
 					p.getProgram(),
-					p.getCumulativeGpa(),
+					p.getTotalCredits() != null ? p.getCumulativeGpa() : null,
 					p.getCurrentRiskScore(),
 					p.getRiskLevel(),
 					connection != null ? connection.getStatus() : null,

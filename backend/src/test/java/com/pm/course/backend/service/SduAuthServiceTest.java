@@ -11,6 +11,7 @@ import com.pm.course.backend.integration.sdu.dto.SduTokenResponse;
 import com.pm.course.backend.model.entity.*;
 import com.pm.course.backend.model.enums.SduConnectionStatus;
 import com.pm.course.backend.model.enums.SyncMode;
+import com.pm.course.backend.model.enums.SyncStatus;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.impl.JwtService;
@@ -269,6 +270,7 @@ class SduAuthServiceTest {
 		service.handleCallback(first.state(), "code-1", null, first.binding());
 		User student = usersByStudentId.get("240000001");
 		connections.get(student.getId()).setLastSyncAt(Instant.now());
+		connections.get(student.getId()).setLastSyncStatus(SyncStatus.SUCCESS);
 
 		provider("code-2", "token-2", "240000001", "Example Student");
 		Started second = start();

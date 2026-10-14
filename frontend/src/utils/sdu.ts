@@ -1,3 +1,5 @@
+import type { SduDataset, SduStatus } from '../types';
+
 export const SDU_COMPLETE_PATH = '/auth/sdu/complete';
 
 const errorMessages: Record<string, string> = {
@@ -15,4 +17,14 @@ const errorMessages: Record<string, string> = {
 
 export function sduErrorMessage(code: string): string {
   return errorMessages[code] || 'Signing in with SDU failed. Please try again.';
+}
+
+/** Data is still on its way from SDU: a sync is running, or the first one has not finished yet. */
+export function sduPending(status: SduStatus | null | undefined): boolean {
+  return Boolean(status?.connected && (status.syncing || !status.lastSyncAt));
+}
+
+/** The last sync could not refresh any of these datasets. */
+export function sduFailed(status: SduStatus | null | undefined, ...datasets: SduDataset[]): boolean {
+  return datasets.some(d => status?.failedDatasets?.includes(d));
 }

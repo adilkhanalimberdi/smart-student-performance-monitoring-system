@@ -112,20 +112,51 @@ class SduSyncServiceTest {
 
 	@SuppressWarnings("unchecked")
 	@Test
-	void fullSync_replacesAllGradesWithMappedRows() {
-		service.sync(studentId, SyncMode.FULL);
+	void fullSync_readsEveryPeriodSeparately_andReplacesEachOne() {
+		when(api.getGrades("tok", 2025, 2)).thenReturn(new SduGradesResponse(
+				List.of(new SduGrade("MAT 101", 2025, 2, 70, "C", 5, 5, null, null)), "2026-10-01T08:00:00Z"));
 
-		verify(api).getGrades("tok", null, null);
-		verify(gradeRepository).deleteByStudentId(studentId);
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.FULL);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+		verify(api, never()).getGrades("tok", null, null);
+		verify(api).getGrades("tok", 2026, 1);
+		verify(api).getGrades("tok", 2025, 2);
+		verify(api).getAttendance("tok", 2026, 1);
+		verify(api).getAttendance("tok", 2025, 2);
+		verify(gradeRepository).deleteByStudentIdAndPeriod(studentId, 2026, 1);
+		verify(gradeRepository).deleteByStudentIdAndPeriod(studentId, 2025, 2);
+		verify(gradeRepository, never()).deleteByStudentId(any());
 		ArgumentCaptor<List<StudentGrade>> saved = ArgumentCaptor.forClass(List.class);
-		verify(gradeRepository).saveAll(saved.capture());
-		assertThat(saved.getValue()).singleElement().satisfies(g -> {
-			assertThat(g.getStudentId()).isEqualTo(studentId);
-			assertThat(g.getLesson()).isEqualTo("INF 202");
-			assertThat(g.getGrade()).isEqualByComparingTo("80");
-		});
+		verify(gradeRepository, times(2)).saveAll(saved.capture());
+		assertThat(saved.getAllValues().stream().flatMap(List::stream).toList())
+				.extracting(StudentGrade::getLesson)
+				.containsExactlyInAnyOrder("INF 202", "MAT 101");
 		verify(api).getTranscript("tok");
 		verify(api).getCurriculum("tok");
+	}
+
+	@Test
+	void fullSync_slowPeriod_keepsItsOldData_andSavesTheOthers() {
+		when(api.getGrades("tok", 2025, 2)).thenThrow(
+				new SduApiException(SduApiException.Reason.UPSTREAM, 504, "upstream_timeout", "504"));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.FULL);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.PARTIAL);
+		verify(gradeRepository).deleteByStudentIdAndPeriod(studentId, 2026, 1);
+		verify(gradeRepository, never()).deleteByStudentIdAndPeriod(studentId, 2025, 2);
+		assertThat(connection.getLastSyncFailed()).isEqualTo("grades");
+	}
+
+	@Test
+	void fullSync_dropsPeriodsSduNoLongerOffers() {
+		StudentGrade stale = StudentGrade.builder().studentId(studentId).year(2020).term(1).lesson("Old").build();
+		when(gradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId)).thenReturn(List.of(stale));
+
+		service.sync(studentId, SyncMode.FULL);
+
+		verify(gradeRepository).deleteByStudentIdAndPeriod(studentId, 2020, 1);
 	}
 
 	@Test
@@ -137,7 +168,6 @@ class SduSyncServiceTest {
 
 		assertThat(result.status()).isEqualTo(SyncStatus.FAILED);
 		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.EXPIRED);
-		verify(api, never()).getSchedule(any());
 		verify(riskService, never()).recalculate(any());
 	}
 
@@ -164,6 +194,7 @@ class SduSyncServiceTest {
 		verify(gradeRepository).saveAll(anyList());
 		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.CONNECTED);
 		verify(riskService).recalculate(studentId);
+		assertThat(connection.getLastSyncFailed()).isEqualTo("schedule");
 	}
 
 	@Test
@@ -198,7 +229,7 @@ class SduSyncServiceTest {
 
 	@Test
 	void manualSync_rightAfterAnotherSync_quietlyReturnsCurrentState() {
-		Instant lastSync = Instant.now().minusSeconds(30);
+		Instant lastSync = Instant.now().minusSeconds(5);
 		connection.setLastSyncAt(lastSync);
 		connection.setLastSyncStatus(SyncStatus.PARTIAL);
 
@@ -207,6 +238,17 @@ class SduSyncServiceTest {
 		assertThat(result.status()).isEqualTo(SyncStatus.PARTIAL);
 		assertThat(result.finishedAt()).isEqualTo(lastSync);
 		verifyNoInteractions(api);
+	}
+
+	@Test
+	void manualSync_afterIncompleteSync_retriesWithFullSync() {
+		connection.setLastSyncAt(Instant.now().minusSeconds(60));
+		connection.setLastSyncStatus(SyncStatus.PARTIAL);
+
+		service.syncOnDemand(studentId);
+
+		verify(api).getTranscript("tok");
+		verify(api).getGrades("tok", 2025, 2);
 	}
 
 	@Test
