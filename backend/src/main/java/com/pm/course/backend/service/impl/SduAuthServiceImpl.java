@@ -30,7 +30,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -38,8 +37,6 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class SduAuthServiceImpl implements SduAuthService {
-
-	private static final Duration FULL_SYNC_AFTER = Duration.ofDays(7);
 
 	private final SduProperties sduProperties;
 	private final SduApiClient sduApiClient;
@@ -233,8 +230,7 @@ public class SduAuthServiceImpl implements SduAuthService {
 		connection.setConnectedAt(now);
 		sduConnectionRepository.save(connection);
 
-		Instant lastSync = connection.getLastSyncAt();
-		SyncMode mode = lastSync == null || lastSync.isBefore(now.minus(FULL_SYNC_AFTER)) ? SyncMode.FULL : SyncMode.QUICK;
+		SyncMode mode = SyncMode.next(connection.getLastSyncAt(), connection.getLastSyncStatus(), now);
 
 		String loginCode = PkceUtil.randomToken();
 		sduLoginCodeRepository.save(SduLoginCode.builder()

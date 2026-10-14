@@ -1,12 +1,25 @@
-import { RefreshCw, Link2Off } from 'lucide-react';
+import { RefreshCw, Link2Off, CloudOff } from 'lucide-react';
 import type { SduStatus } from '../types';
 import { authService } from '../service/authService';
 import { Btn } from './ui';
+import { TableSkeleton } from './skeleton';
 import { cn } from '../utils/cn';
 import { fmtDateTime } from '../utils/format';
 
 /** When SDU finished reading the shown data; null means nothing was synced yet. */
-export function FetchedAt({ value, className }: { value: string | null | undefined; className?: string }) {
+export function FetchedAt({ value, pending, className }: {
+  value: string | null | undefined;
+  pending?: boolean;
+  className?: string;
+}) {
+  if (pending) {
+    return (
+      <span className={cn('inline-flex items-center gap-1.5 text-[11px] text-fg-subtle', className)}>
+        <RefreshCw size={11} className="animate-spin" />
+        Updating from SDU...
+      </span>
+    );
+  }
   return (
     <span className={cn('text-[11px] text-fg-subtle', className)}>
       {value ? `Updated from SDU ${fmtDateTime(value)}` : 'Not synced from SDU yet'}
@@ -14,9 +27,38 @@ export function FetchedAt({ value, className }: { value: string | null | undefin
   );
 }
 
-export function LoadingBox({ label = 'Loading...' }: { label?: string }) {
+export function LoadingBox({ label = 'Loading...', headers }: { label?: string; headers?: string[] }) {
   return (
-    <div className="p-8 text-center text-sm text-fg-muted border border-border rounded bg-surface">{label}</div>
+    <div className="border border-border rounded-[3px] bg-surface">
+      <TableSkeleton label={label} headers={headers} />
+    </div>
+  );
+}
+
+/** Shown on top of skeletons while the first sync after sign-in is running. */
+export function FirstSyncNotice() {
+  return (
+    <div role="status" className="flex items-center gap-2.5 p-3 mb-5 border border-accent/30 bg-accent/5 rounded-[3px] text-xs text-fg fade-in">
+      <RefreshCw size={13} className="text-accent animate-spin shrink-0" />
+      Loading your data from SDU. It appears here as soon as each part arrives.
+    </div>
+  );
+}
+
+/** SDU did not answer for this data, and there is nothing saved to show instead. */
+export function SduUnavailable({ what, onRetry, busy }: { what: string; onRetry?: () => void; busy?: boolean }) {
+  return (
+    <div className="flex flex-col items-center justify-center p-10 text-center border border-dashed border-border rounded text-fg-muted fade-in">
+      <CloudOff size={22} className="mb-3 opacity-60" />
+      <div className="font-medium mb-1 text-fg">Could not load {what} from SDU</div>
+      <div className="text-xs max-w-sm">SDU did not answer in time. This is not your data being empty; try again in a moment.</div>
+      {onRetry && (
+        <Btn variant="secondary" size="sm" onClick={onRetry} disabled={busy} className="mt-3">
+          <RefreshCw size={13} className={cn(busy && 'animate-spin')} />
+          {busy ? 'Trying...' : 'Try Again'}
+        </Btn>
+      )}
+    </div>
   );
 }
 

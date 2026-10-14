@@ -6,7 +6,7 @@ import {
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
-import { toRiskLevel, useLoad, fmtNum, fmtDateTime } from '../utils';
+import { toRiskLevel, useLoad, fmtNum, fmtDateTime, sduPending } from '../utils';
 import { cn } from '../utils/cn';
 import {
   RiskAndGpa, CurrentCourses, RiskTrend, AlertList, GradesTable, TranscriptTable,
@@ -143,15 +143,15 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
       {tab === 'Overview' && (
         <>
           <RiskAndGpa dashboard={data} />
-          <CurrentCourses courses={data.courses} period={data.currentPeriod} fetchedAt={data.fetchedAt} />
-          <RiskTrend points={data.riskHistory} />
+          <CurrentCourses courses={data.courses} period={data.currentPeriod} fetchedAt={data.fetchedAt} sdu={sdu} />
+          <RiskTrend points={data.riskHistory} pending={sduPending(sdu)} />
           <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3">Student Alerts</div>
           <AlertList alerts={data.alerts} />
         </>
       )}
 
       {tab === 'Grades & Absences' && (
-        grades.loading && !grades.data ? <LoadingBox /> : grades.error ? <ErrorBox message={grades.error} onRetry={grades.reload} />
+        grades.loading && !grades.data ? <LoadingBox headers={['Course', 'Term', 'Grade', 'Letter', 'Final', 'Credits', 'ECTS', 'Absences']} /> : grades.error ? <ErrorBox message={grades.error} onRetry={grades.reload} />
           : grades.data && (
             <>
               <div className="mb-3"><FetchedAt value={grades.data[0].fetchedAt} /></div>

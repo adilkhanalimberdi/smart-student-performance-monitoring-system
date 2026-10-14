@@ -2,3 +2,4 @@ export * from './ui';
 export * from './Shell';
 export * from './AppToaster';
 export * from './sdu';
+export * from './skeleton';

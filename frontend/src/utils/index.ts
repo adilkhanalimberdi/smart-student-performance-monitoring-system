@@ -5,3 +5,4 @@ export * from './format';
 export * from './useLoad';
 export * from './sdu';
 export * from './useMediaQuery';
+export * from './useSduStatus';
