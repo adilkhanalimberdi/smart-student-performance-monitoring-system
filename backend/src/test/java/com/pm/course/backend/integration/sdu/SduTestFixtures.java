@@ -22,7 +22,8 @@ public final class SduTestFixtures {
 
 	public static SduProperties properties(String key) {
 		return new SduProperties(BASE_URL, CLIENT_ID, REDIRECT_URI, null, FRONTEND_URL, key,
-				Duration.ofMinutes(10), Duration.ofSeconds(60), false, null, null, Duration.ofMinutes(2), 4);
+				Duration.ofMinutes(10), Duration.ofSeconds(60), false, null, null, Duration.ofMinutes(2), 4,
+				Duration.ofMinutes(8));
 	}
 
 }

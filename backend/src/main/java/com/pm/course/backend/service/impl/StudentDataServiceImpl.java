@@ -26,7 +26,6 @@ public class StudentDataServiceImpl implements StudentDataService {
 	private static final int DASHBOARD_ALERTS = 5;
 
 	private final StudentProfileRepository studentProfileRepository;
-	private final SduConnectionRepository sduConnectionRepository;
 	private final StudentGradeRepository studentGradeRepository;
 	private final StudentAttendanceRepository studentAttendanceRepository;
 	private final ScheduleEntryRepository scheduleEntryRepository;
@@ -126,12 +125,7 @@ public class StudentDataServiceImpl implements StudentDataService {
 
 	@Override
 	public SduStatusResponse getSduStatus(UUID studentId) {
-		Instant now = Instant.now();
-		return sduConnectionRepository.findById(studentId)
-				.map(c -> new SduStatusResponse(c.isUsable(now), c.getStatus(), c.getExpiresAt(), c.getLastSyncAt(),
-						c.getLastSyncStatus(), c.getLastSyncError(), sduSyncService.isSyncing(studentId),
-						c.getLastSyncFailed() == null ? List.of() : List.of(c.getLastSyncFailed().split(","))))
-				.orElse(new SduStatusResponse(false, null, null, null, null, null, false, List.of()));
+		return sduSyncService.getStatus(studentId);
 	}
 
 	@Override

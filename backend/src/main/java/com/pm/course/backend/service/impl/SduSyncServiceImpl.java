@@ -1,6 +1,7 @@
 package com.pm.course.backend.service.impl;
 
 import com.pm.course.backend.config.SduProperties;
+import com.pm.course.backend.dto.response.SduStatusResponse;
 import com.pm.course.backend.exception.SduConnectionException;
 import com.pm.course.backend.integration.sdu.SduApiClient;
 import com.pm.course.backend.integration.sdu.SduApiException;
@@ -26,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +40,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -51,7 +54,11 @@ public class SduSyncServiceImpl implements SduSyncService {
 	static final String CURRICULUM = "curriculum";
 	static final String SCHEDULE = "schedule";
 
+	private static final List<String> ALL_DATASETS = List.of(PROFILE, GRADES, ATTENDANCE, TRANSCRIPT, CURRICULUM, SCHEDULE);
+	private static final List<String> RISK_INPUTS = List.of(GRADES, ATTENDANCE, TRANSCRIPT);
+
 	private static final Duration RETRY_AFTER_INCOMPLETE_SYNC = Duration.ofSeconds(20);
+	private static final Duration EXPIRES_SOON_WINDOW = Duration.ofDays(3);
 
 	private final SduApiClient sduApiClient;
 	private final TokenCipher tokenCipher;
@@ -66,6 +73,7 @@ public class SduSyncServiceImpl implements SduSyncService {
 	private final ScheduleEntryRepository scheduleEntryRepository;
 	private final CurriculumCourseRepository curriculumCourseRepository;
 	private final TranscriptRecordRepository transcriptRecordRepository;
+	private final SduSyncDatasetRepository sduSyncDatasetRepository;
 
 	private final Set<UUID> inProgress = ConcurrentHashMap.newKeySet();
 
@@ -99,7 +107,9 @@ public class SduSyncServiceImpl implements SduSyncService {
 			return currentState(connection);
 		}
 		try {
-			return sync(studentId, SyncMode.next(lastSync, connection.getLastSyncStatus(), now));
+			boolean anyDatasetFailed = sduSyncDatasetRepository.findByIdStudentId(studentId).stream()
+					.anyMatch(d -> d.getErrorCode() != null);
+			return sync(studentId, SyncMode.next(connection.getLastSuccessAt(), anyDatasetFailed, now));
 		} catch (SduConnectionException e) {
 			if ("sync_in_progress".equals(e.getCode())) {
 				return currentState(connection);
@@ -130,6 +140,38 @@ public class SduSyncServiceImpl implements SduSyncService {
 		}
 	}
 
+	@Override
+	public SduStatusResponse getStatus(UUID studentId) {
+		Instant now = Instant.now();
+		Map<String, SduSyncDataset> rows = sduSyncDatasetRepository.findByIdStudentId(studentId).stream()
+				.collect(Collectors.toMap(d -> d.getId().getDataset(), Function.identity()));
+		List<SduStatusResponse.DatasetSyncState> datasets = ALL_DATASETS.stream()
+				.map(name -> {
+					SduSyncDataset d = rows.get(name);
+					return new SduStatusResponse.DatasetSyncState(name,
+							d == null ? null : d.getLastSuccessAt(),
+							d == null ? null : d.getLastAttemptAt(),
+							d != null && d.getErrorCode() != null,
+							d == null ? null : d.getErrorCode());
+				})
+				.toList();
+		boolean riskUpToDate = riskReady(rows);
+		List<String> failedDatasets = datasets.stream()
+				.filter(SduStatusResponse.DatasetSyncState::failed)
+				.map(SduStatusResponse.DatasetSyncState::name)
+				.toList();
+
+		return sduConnectionRepository.findById(studentId)
+				.map(c -> {
+					boolean expiresSoon = c.getStatus() == SduConnectionStatus.CONNECTED && c.getExpiresAt() != null
+							&& c.getExpiresAt().isAfter(now) && c.getExpiresAt().isBefore(now.plus(EXPIRES_SOON_WINDOW));
+					return new SduStatusResponse(c.isUsable(now), c.getStatus(), c.getExpiresAt(), c.getLastSyncAt(),
+							c.getLastSyncStatus(), c.getLastSyncError(), isSyncing(studentId), failedDatasets,
+							c.getLastSuccessAt(), riskUpToDate, expiresSoon, datasets);
+				})
+				.orElse(new SduStatusResponse(false, null, null, null, null, null, false, List.of(), null, false, false, datasets));
+	}
+
 	/**
 	 * Datasets are read from SDU in parallel, and grades and absences one period at a time: asking SDU for every
 	 * period in one request is slow and runs into its 90 second budget for students with many terms.
@@ -141,43 +183,165 @@ public class SduSyncServiceImpl implements SduSyncService {
 			throw new SduConnectionException(HttpStatus.CONFLICT, "sdu_reconnect_required",
 					"The SDU connection has expired, sign in with SDU again");
 		}
+		String tokenSnapshot = connection.getAccessTokenEnc();
+
+		Map<String, SduSyncDataset> existing = sduSyncDatasetRepository.findByIdStudentId(studentId).stream()
+				.collect(Collectors.toMap(d -> d.getId().getDataset(), Function.identity()));
+		Map<String, Boolean> attempted = ALL_DATASETS.stream()
+				.collect(Collectors.toMap(Function.identity(), name -> attempt(mode, name, existing)));
 
 		Run run = new Run(studentId, tokenCipher.decrypt(connection.getAccessTokenEnc()),
-				new Semaphore(sduProperties.syncConcurrency(), true));
-		List<String> datasets = mode == SyncMode.FULL
-				? List.of(PROFILE, GRADES, ATTENDANCE, TRANSCRIPT, CURRICULUM, SCHEDULE)
-				: List.of(PROFILE, GRADES, ATTENDANCE, SCHEDULE);
+				new Semaphore(sduProperties.syncConcurrency(), true), Instant.now().plus(sduProperties.syncDeadline()));
 		long started = System.nanoTime();
 
 		log.info("SDU {} sync started for student {}", mode, studentId);
 		List<Runnable> tasks = new ArrayList<>();
 		// Terms first: the current term is what the dashboard shows
-		tasks.add(() -> syncTerms(run, mode));
-		tasks.add(() -> run.dataset(PROFILE, () -> syncAcademicProfile(run)));
-		tasks.add(() -> run.dataset(SCHEDULE, () -> syncSchedule(run)));
-		if (mode == SyncMode.FULL) {
+		if (attempted.get(GRADES) || attempted.get(ATTENDANCE)) {
+			tasks.add(() -> syncTerms(run, mode, attempted.get(GRADES), attempted.get(ATTENDANCE), existing));
+		}
+		if (attempted.get(PROFILE)) {
+			tasks.add(() -> run.dataset(PROFILE, () -> syncAcademicProfile(run)));
+		}
+		if (attempted.get(SCHEDULE)) {
+			tasks.add(() -> run.dataset(SCHEDULE, () -> syncSchedule(run)));
+		}
+		if (attempted.get(TRANSCRIPT)) {
 			tasks.add(() -> run.dataset(TRANSCRIPT, () -> syncTranscript(run)));
+		}
+		if (attempted.get(CURRICULUM)) {
 			tasks.add(() -> run.dataset(CURRICULUM, () -> syncCurriculum(run)));
 		}
 		parallel(tasks);
 
 		FatalSyncException fatal = run.fatal.get();
 		if (fatal != null) {
-			markConnection(studentId, fatal.status, SyncStatus.FAILED, fatal.getMessage(), datasets);
+			markConnectionFatal(studentId, tokenSnapshot, fatal);
 			log.warn("SDU sync for student {} aborted: {}", studentId, fatal.getMessage());
 			return new SyncResult(SyncStatus.FAILED, List.of(fatal.getMessage()), Instant.now());
 		}
 
-		riskService.recalculate(studentId);
+		return finishRun(studentId, mode, run, existing, attempted, started);
+	}
 
-		List<String> failed = datasets.stream().filter(run.failures::containsKey).toList();
-		List<String> warnings = failed.stream().map(name -> name + ": " + run.failures.get(name)).toList();
+	/**
+	 * Whether this dataset should be read from SDU this run. FULL always does; QUICK does everything except
+	 * the transcript and curriculum; RETRY_FAILED only the datasets that are currently failing.
+	 */
+	private static boolean attempt(SyncMode mode, String name, Map<String, SduSyncDataset> existing) {
+		return switch (mode) {
+			case FULL -> true;
+			case QUICK -> !TRANSCRIPT.equals(name) && !CURRICULUM.equals(name);
+			case RETRY_FAILED -> {
+				SduSyncDataset d = existing.get(name);
+				yield d != null && d.getErrorCode() != null;
+			}
+		};
+	}
+
+	private void markConnectionFatal(UUID studentId, String tokenSnapshot, FatalSyncException fatal) {
+		transactionTemplate.executeWithoutResult(tx -> sduConnectionRepository.findById(studentId).ifPresent(current -> {
+			if (!Objects.equals(current.getAccessTokenEnc(), tokenSnapshot)) {
+				// The student signed in again while this (now stale) run was still going; the fresh
+				// connection must not be overwritten with a failure that belongs to the old token.
+				log.info("SDU sync for student {} aborted but the token changed mid-run; leaving the new connection untouched",
+						studentId);
+				return;
+			}
+			current.setStatus(fatal.status);
+			current.setLastSyncAt(Instant.now());
+			current.setLastSyncStatus(SyncStatus.FAILED);
+			current.setLastSyncError(fatal.getMessage());
+			sduConnectionRepository.save(current);
+		}));
+	}
+
+	/**
+	 * Upserts the per-dataset state for everything attempted this run, updates the connection's overall
+	 * status from the state of all six datasets (not only the attempted ones), and recalculates risk only
+	 * when its inputs are complete.
+	 */
+	private SyncResult finishRun(UUID studentId, SyncMode mode, Run run, Map<String, SduSyncDataset> existing,
+								Map<String, Boolean> attempted, long started) {
+		Instant now = Instant.now();
+		transactionTemplate.executeWithoutResult(tx -> {
+			for (String name : ALL_DATASETS) {
+				if (Boolean.TRUE.equals(attempted.get(name))) {
+					upsertDatasetState(studentId, existing, name, run, now);
+				}
+			}
+			sduConnectionRepository.findById(studentId).ifPresent(connection -> updateConnection(connection, existing, now));
+		});
+
+		List<String> failed = ALL_DATASETS.stream().filter(name -> isFailed(existing, name)).toList();
 		SyncStatus status = failed.isEmpty() ? SyncStatus.SUCCESS
-				: (failed.size() < datasets.size() ? SyncStatus.PARTIAL : SyncStatus.FAILED);
-		markConnection(studentId, null, status, warnings.isEmpty() ? null : String.join("; ", warnings), failed);
+				: (failed.size() < ALL_DATASETS.size() ? SyncStatus.PARTIAL : SyncStatus.FAILED);
+		List<String> warnings = failed.stream().map(name -> name + ": " + existing.get(name).getErrorMessage()).toList();
+
+		if (riskReady(existing)) {
+			riskService.recalculate(studentId);
+		} else {
+			log.info("risk not recalculated for {}: incomplete inputs {}", studentId,
+					RISK_INPUTS.stream().filter(name -> !isSuccessful(existing, name)).toList());
+		}
+
 		log.info("SDU {} sync finished for student {} with status {} in {} ms", mode, studentId, status,
 				Duration.ofNanos(System.nanoTime() - started).toMillis());
-		return new SyncResult(status, warnings, Instant.now());
+		return new SyncResult(status, warnings, now);
+	}
+
+	private void upsertDatasetState(UUID studentId, Map<String, SduSyncDataset> existing, String name, Run run, Instant now) {
+		SduSyncDataset row = existing.get(name);
+		if (row == null) {
+			row = SduSyncDataset.builder().id(new SduSyncDatasetId(studentId, name)).consecutiveFailures(0).build();
+		}
+		row.setLastAttemptAt(now);
+		String code = run.failureCodes.get(name);
+		if (code == null) {
+			row.setLastSuccessAt(now);
+			row.setErrorCode(null);
+			row.setErrorMessage(null);
+			row.setFailedPeriods(null);
+			row.setConsecutiveFailures(0);
+		} else {
+			row.setErrorCode(code);
+			row.setErrorMessage(truncate(run.failureMessages.get(name), 1024));
+			boolean periodDataset = GRADES.equals(name) || ATTENDANCE.equals(name);
+			row.setFailedPeriods(periodDataset ? truncate(formatPeriods(run.failedPeriods.get(name)), 512) : null);
+			row.setConsecutiveFailures(row.getConsecutiveFailures() + 1);
+		}
+		sduSyncDatasetRepository.save(row);
+		existing.put(name, row);
+	}
+
+	private void updateConnection(SduConnection connection, Map<String, SduSyncDataset> existing, Instant now) {
+		List<String> failed = ALL_DATASETS.stream().filter(name -> isFailed(existing, name)).toList();
+		connection.setLastSyncAt(now);
+		connection.setLastSyncStatus(failed.isEmpty() ? SyncStatus.SUCCESS
+				: (failed.size() < ALL_DATASETS.size() ? SyncStatus.PARTIAL : SyncStatus.FAILED));
+		connection.setLastSyncError(failed.isEmpty() ? null : truncate(failed.stream()
+				.map(name -> name + ": " + existing.get(name).getErrorMessage())
+				.collect(Collectors.joining("; ")), 1024));
+		// V6 column, kept one release as the derived comma-separated summary of the dataset rows above
+		connection.setLastSyncFailed(failed.isEmpty() ? null : String.join(",", failed));
+		if (failed.isEmpty()) {
+			connection.setLastSuccessAt(now);
+		}
+		sduConnectionRepository.save(connection);
+	}
+
+	private static boolean isFailed(Map<String, SduSyncDataset> states, String name) {
+		SduSyncDataset d = states.get(name);
+		return d != null && d.getErrorCode() != null;
+	}
+
+	private static boolean isSuccessful(Map<String, SduSyncDataset> states, String name) {
+		SduSyncDataset d = states.get(name);
+		return d != null && d.getLastSuccessAt() != null && d.getErrorCode() == null;
+	}
+
+	private static boolean riskReady(Map<String, SduSyncDataset> states) {
+		return RISK_INPUTS.stream().allMatch(name -> isSuccessful(states, name));
 	}
 
 	private void syncAcademicProfile(Run run) {
@@ -193,40 +357,43 @@ public class SduSyncServiceImpl implements SduSyncService {
 	}
 
 	/**
-	 * Grades and absences of every period SDU offers (FULL) or of the latest one only (QUICK), newest first.
-	 * Each period is replaced on its own, so one slow period never costs the others.
+	 * Grades and absences of every period SDU offers (FULL), of the latest one only (QUICK), or only the
+	 * periods that failed last time (RETRY_FAILED), newest first. Each period is replaced on its own, so one
+	 * slow period never costs the others.
 	 */
-	private void syncTerms(Run run, SyncMode mode) {
+	private void syncTerms(Run run, SyncMode mode, boolean attemptGrades, boolean attemptAttendance,
+							Map<String, SduSyncDataset> existing) {
 		List<AcademicPeriod> periods;
 		try {
-			SduPeriodsResponse response = run.call(sduApiClient::getGradePeriods);
-			periods = Optional.ofNullable(response.periods()).orElse(List.of()).stream()
-					.filter(Objects::nonNull)
-					.filter(p -> p.year() != null && p.term() != null)
-					.map(p -> new AcademicPeriod(p.year(), p.term()))
-					.distinct()
-					.sorted(Comparator.reverseOrder())
-					.toList();
+			periods = extractPeriods(run.call(sduApiClient::getGradePeriods));
 		} catch (RuntimeException e) {
-			run.fail(GRADES, e);
-			run.fail(ATTENDANCE, e);
+			if (attemptGrades) {
+				run.fail(GRADES, e);
+			}
+			if (attemptAttendance) {
+				run.fail(ATTENDANCE, e);
+			}
 			return;
 		}
 		if (periods.isEmpty()) {
 			return;
 		}
 
-		List<AcademicPeriod> wanted = mode == SyncMode.FULL ? periods : periods.subList(0, 1);
+		List<AcademicPeriod> gradesWanted = attemptGrades ? wantedPeriods(mode, GRADES, existing, periods) : List.of();
+		List<AcademicPeriod> attendanceWanted = attemptAttendance ? wantedPeriods(mode, ATTENDANCE, existing, periods) : List.of();
+
 		List<Runnable> tasks = new ArrayList<>();
-		for (AcademicPeriod period : wanted) {
-			tasks.add(() -> run.dataset(GRADES, () -> syncGrades(run, period)));
-			tasks.add(() -> run.dataset(ATTENDANCE, () -> syncAttendance(run, period)));
+		for (AcademicPeriod period : gradesWanted) {
+			tasks.add(() -> run.datasetPeriod(GRADES, period, () -> syncGrades(run, period)));
+		}
+		for (AcademicPeriod period : attendanceWanted) {
+			tasks.add(() -> run.datasetPeriod(ATTENDANCE, period, () -> syncAttendance(run, period)));
 		}
 		parallel(tasks);
 
 		if (mode == SyncMode.FULL && run.fatal.get() == null) {
 			Set<AcademicPeriod> offered = Set.copyOf(periods);
-			if (!run.failures.containsKey(GRADES)) {
+			if (!run.failureCodes.containsKey(GRADES)) {
 				transactionTemplate.executeWithoutResult(tx -> studentGradeRepository
 						.findByStudentIdOrderByYearDescTermDescLessonAsc(run.studentId).stream()
 						.map(g -> new AcademicPeriod(g.getYear(), g.getTerm()))
@@ -234,7 +401,7 @@ public class SduSyncServiceImpl implements SduSyncService {
 						.distinct()
 						.forEach(p -> studentGradeRepository.deleteByStudentIdAndPeriod(run.studentId, p.year(), p.term())));
 			}
-			if (!run.failures.containsKey(ATTENDANCE)) {
+			if (!run.failureCodes.containsKey(ATTENDANCE)) {
 				transactionTemplate.executeWithoutResult(tx -> studentAttendanceRepository
 						.findByStudentIdOrderByYearDescTermDescLessonAsc(run.studentId).stream()
 						.map(a -> new AcademicPeriod(a.getYear(), a.getTerm()))
@@ -243,6 +410,62 @@ public class SduSyncServiceImpl implements SduSyncService {
 						.forEach(p -> studentAttendanceRepository.deleteByStudentIdAndPeriod(run.studentId, p.year(), p.term())));
 			}
 		}
+	}
+
+	private static List<AcademicPeriod> extractPeriods(SduPeriodsResponse response) {
+		return Optional.ofNullable(response.periods()).orElse(List.of()).stream()
+				.filter(Objects::nonNull)
+				.filter(p -> p.year() != null && p.term() != null)
+				.map(p -> new AcademicPeriod(p.year(), p.term()))
+				.distinct()
+				.sorted(Comparator.reverseOrder())
+				.toList();
+	}
+
+	/**
+	 * FULL wants every offered period, QUICK only the current one, and RETRY_FAILED only the periods this
+	 * dataset's row remembers as failed - or every period, if the periods call itself failed last time.
+	 */
+	private static List<AcademicPeriod> wantedPeriods(SyncMode mode, String dataset, Map<String, SduSyncDataset> existing,
+														List<AcademicPeriod> offered) {
+		if (mode == SyncMode.QUICK) {
+			return offered.subList(0, 1);
+		}
+		if (mode == SyncMode.FULL) {
+			return offered;
+		}
+		String failedPeriods = Optional.ofNullable(existing.get(dataset)).map(SduSyncDataset::getFailedPeriods).orElse(null);
+		if (failedPeriods == null || failedPeriods.isBlank()) {
+			return offered;
+		}
+		Set<AcademicPeriod> wanted = parsePeriods(failedPeriods);
+		return offered.stream().filter(wanted::contains).toList();
+	}
+
+	private static String formatPeriods(Set<AcademicPeriod> periods) {
+		if (periods == null || periods.isEmpty()) {
+			return null;
+		}
+		return periods.stream().sorted().map(p -> p.year() + "-" + p.term()).collect(Collectors.joining(","));
+	}
+
+	private static Set<AcademicPeriod> parsePeriods(String value) {
+		Set<AcademicPeriod> periods = new HashSet<>();
+		for (String token : value.split(",")) {
+			String[] parts = token.trim().split("-");
+			if (parts.length == 2) {
+				try {
+					periods.add(new AcademicPeriod(Integer.parseInt(parts[0]), Integer.parseInt(parts[1])));
+				} catch (NumberFormatException ignored) {
+					// A malformed token is simply skipped; the next FULL sync cleans up everything anyway
+				}
+			}
+		}
+		return periods;
+	}
+
+	private static String truncate(String value, int max) {
+		return value != null && value.length() > max ? value.substring(0, max) : value;
 	}
 
 	private void syncGrades(Run run, AcademicPeriod period) {
@@ -267,8 +490,15 @@ public class SduSyncServiceImpl implements SduSyncService {
 		});
 	}
 
+	/**
+	 * Transcript and curriculum may never legitimately go from "has rows" to "has none": SDU answering 200
+	 * with an empty list almost always means a transient upstream hiccup, so the old rows are kept instead.
+	 */
 	private void syncTranscript(Run run) {
 		List<TranscriptRecord> transcript = SduDataMapper.transcript(run.studentId, run.call(sduApiClient::getTranscript));
+		if (transcript.isEmpty() && transcriptRecordRepository.existsByStudentId(run.studentId)) {
+			throw new EmptyResponseException();
+		}
 		transactionTemplate.executeWithoutResult(tx -> {
 			transcriptRecordRepository.deleteByStudentId(run.studentId);
 			transcriptRecordRepository.saveAll(transcript);
@@ -277,6 +507,9 @@ public class SduSyncServiceImpl implements SduSyncService {
 
 	private void syncCurriculum(Run run) {
 		List<CurriculumCourse> curriculum = SduDataMapper.curriculum(run.studentId, run.call(sduApiClient::getCurriculum));
+		if (curriculum.isEmpty() && curriculumCourseRepository.existsByStudentId(run.studentId)) {
+			throw new EmptyResponseException();
+		}
 		transactionTemplate.executeWithoutResult(tx -> {
 			curriculumCourseRepository.deleteByStudentId(run.studentId);
 			curriculumCourseRepository.saveAll(curriculum);
@@ -308,48 +541,63 @@ public class SduSyncServiceImpl implements SduSyncService {
 		};
 	}
 
-	private void markConnection(UUID studentId, SduConnectionStatus newStatus, SyncStatus syncStatus, String error,
-								List<String> failedDatasets) {
-		transactionTemplate.executeWithoutResult(tx -> sduConnectionRepository.findById(studentId).ifPresent(connection -> {
-			if (newStatus != null) {
-				connection.setStatus(newStatus);
-			}
-			connection.setLastSyncAt(Instant.now());
-			connection.setLastSyncStatus(syncStatus);
-			connection.setLastSyncError(error != null && error.length() > 1024 ? error.substring(0, 1024) : error);
-			connection.setLastSyncFailed(failedDatasets.isEmpty() ? null : String.join(",", failedDatasets));
-			sduConnectionRepository.save(connection);
-		}));
+	/**
+	 * Maps a failure to one of the stable codes stored in {@code sdu_sync_datasets.error_code}.
+	 */
+	private static String errorCode(SduApiException e) {
+		if (e.getReason() == SduApiException.Reason.FORBIDDEN) {
+			return "forbidden";
+		}
+		if (e.getReason() == SduApiException.Reason.UPSTREAM) {
+			return switch (e.getCode()) {
+				case "rate_limited" -> "rate_limited";
+				case "upstream_timeout", "network_error" -> "timeout";
+				default -> "sdu_unavailable";
+			};
+		}
+		return "internal";
 	}
 
 	/**
-	 * State shared by the parallel parts of one sync: the token, the request limit and what went wrong.
+	 * State shared by the parallel parts of one sync: the token, the request limit, the deadline and what
+	 * went wrong, per dataset and - for grades/attendance - per period.
 	 */
 	private static final class Run {
 
 		private final UUID studentId;
 		private final String token;
 		private final Semaphore permits;
+		private final Instant deadline;
 		private final AtomicReference<FatalSyncException> fatal = new AtomicReference<>();
-		private final Map<String, String> failures = new ConcurrentHashMap<>();
+		private final Map<String, String> failureCodes = new ConcurrentHashMap<>();
+		private final Map<String, String> failureMessages = new ConcurrentHashMap<>();
+		private final Map<String, Set<AcademicPeriod>> failedPeriods = new ConcurrentHashMap<>();
 
-		private Run(UUID studentId, String token, Semaphore permits) {
+		private Run(UUID studentId, String token, Semaphore permits, Instant deadline) {
 			this.studentId = studentId;
 			this.token = token;
 			this.permits = permits;
+			this.deadline = deadline;
 		}
 
 		/**
-		 * One SDU request within the request limit; nothing new is sent once the sync is aborted.
+		 * One SDU request within the request limit; nothing new is sent once the sync is aborted or its
+		 * deadline has passed.
 		 */
 		<T> T call(Function<String, T> request) {
 			if (fatal.get() != null) {
 				throw new AbortedException();
 			}
+			if (Instant.now().isAfter(deadline)) {
+				throw new DeadlineExceededException();
+			}
 			permits.acquireUninterruptibly();
 			try {
 				if (fatal.get() != null) {
 					throw new AbortedException();
+				}
+				if (Instant.now().isAfter(deadline)) {
+					throw new DeadlineExceededException();
 				}
 				return request.apply(token);
 			} finally {
@@ -365,6 +613,21 @@ public class SduSyncServiceImpl implements SduSyncService {
 			}
 		}
 
+		void datasetPeriod(String name, AcademicPeriod period, Runnable action) {
+			try {
+				action.run();
+			} catch (RuntimeException e) {
+				failPeriod(name, period, e);
+			}
+		}
+
+		private void failPeriod(String name, AcademicPeriod period, RuntimeException e) {
+			fail(name, e);
+			if (!(e instanceof AbortedException)) {
+				failedPeriods.computeIfAbsent(name, k -> ConcurrentHashMap.newKeySet()).add(period);
+			}
+		}
+
 		/**
 		 * 401 and SDU session loss stop the whole sync; anything else only skips the dataset and keeps its old data.
 		 */
@@ -372,9 +635,20 @@ public class SduSyncServiceImpl implements SduSyncService {
 			if (e instanceof AbortedException) {
 				return;
 			}
+			if (e instanceof DeadlineExceededException) {
+				failureCodes.putIfAbsent(name, "deadline_exceeded");
+				failureMessages.putIfAbsent(name, "sync deadline exceeded before this dataset could be refreshed");
+				return;
+			}
+			if (e instanceof EmptyResponseException) {
+				failureCodes.putIfAbsent(name, "empty_response");
+				failureMessages.putIfAbsent(name, "SDU returned no rows while existing data is present");
+				return;
+			}
 			if (!(e instanceof SduApiException sduError)) {
 				log.error("SDU sync of {} for student {} failed", name, studentId, e);
-				failures.putIfAbsent(name, "internal error");
+				failureCodes.putIfAbsent(name, "internal");
+				failureMessages.putIfAbsent(name, "internal error");
 				return;
 			}
 			switch (sduError.getReason()) {
@@ -384,7 +658,8 @@ public class SduSyncServiceImpl implements SduSyncService {
 						"SDU needs you to sign in again (" + sduError.getCode() + ")"));
 				default -> {
 					log.warn("SDU sync of {} for student {} failed: {} ({})", name, studentId, sduError.getMessage(), sduError.getCode());
-					failures.putIfAbsent(name, describe(sduError));
+					failureCodes.putIfAbsent(name, errorCode(sduError));
+					failureMessages.putIfAbsent(name, describe(sduError));
 				}
 			}
 		}
@@ -394,6 +669,22 @@ public class SduSyncServiceImpl implements SduSyncService {
 	private static final class AbortedException extends RuntimeException {
 
 		private AbortedException() {
+			super(null, null, false, false);
+		}
+
+	}
+
+	private static final class DeadlineExceededException extends RuntimeException {
+
+		private DeadlineExceededException() {
+			super(null, null, false, false);
+		}
+
+	}
+
+	private static final class EmptyResponseException extends RuntimeException {
+
+		private EmptyResponseException() {
 			super(null, null, false, false);
 		}
 

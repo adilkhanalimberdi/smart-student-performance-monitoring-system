@@ -20,6 +20,8 @@ import java.time.Duration;
  * @param syncZone            time zone of {@code syncCron}
  * @param manualSyncCooldown  minimum time between two syncs a student starts by hand
  * @param syncConcurrency     SDU requests one student's sync may have in flight at once
+ * @param syncDeadline        how long one student's sync may run before unstarted requests are abandoned;
+ *                            the datasets that did not get to run fail with {@code deadline_exceeded}
  */
 @ConfigurationProperties(prefix = "app.sdu")
 public record SduProperties(
@@ -35,7 +37,8 @@ public record SduProperties(
 		String syncCron,
 		String syncZone,
 		Duration manualSyncCooldown,
-		Integer syncConcurrency
+		Integer syncConcurrency,
+		Duration syncDeadline
 ) {
 
 	public SduProperties {
@@ -62,6 +65,9 @@ public record SduProperties(
 		}
 		if (syncConcurrency == null || syncConcurrency < 1) {
 			syncConcurrency = 4;
+		}
+		if (syncDeadline == null) {
+			syncDeadline = Duration.ofMinutes(8);
 		}
 	}
 
