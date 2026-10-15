@@ -37,6 +37,12 @@ class SduApiClientTest {
 			protected void sleep(Duration delay) {
 				sleeps.add(delay);
 			}
+
+			@Override
+			protected Duration jitter(Duration base) {
+				// Deterministic for most tests; exponentialBackoff_appliesUpToTwentyPercentJitter checks the real jitter.
+				return base;
+			}
 		};
 	}
 
@@ -152,7 +158,24 @@ class SduApiClientTest {
 		SduProfile profile = client.getProfile("tok");
 
 		assertThat(SduValues.text(profile.studentId())).isEqualTo("1");
+		// First delay is exponential backoff (no jitter in this test client); the second is the honoured Retry-After.
 		assertThat(sleeps).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(7));
+		server.verify();
+	}
+
+	@Test
+	void internalServerError_isRetriedThenSucceeds() {
+		server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+		server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+		server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withSuccess("{\"student_id\":\"1\"}", MediaType.APPLICATION_JSON));
+
+		SduProfile profile = client.getProfile("tok");
+
+		assertThat(SduValues.text(profile.studentId())).isEqualTo("1");
+		assertThat(sleeps).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(4));
 		server.verify();
 	}
 
@@ -166,8 +189,56 @@ class SduApiClientTest {
 		assertThatThrownBy(() -> client.getTranscript("tok"))
 				.isInstanceOfSatisfying(SduApiException.class, e -> {
 					assertThat(e.getReason()).isEqualTo(SduApiException.Reason.UPSTREAM);
-					assertThat(e.getCode()).isEqualTo("upstream_timeout");
+					assertThat(e.getCode()).isEqualTo("timeout");
 				});
+		server.verify();
+	}
+
+	@Test
+	void otherFiveHundreds_areClassifiedAsSduUnavailable() {
+		for (int i = 0; i < 3; i++) {
+			server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/transcript"))
+					.andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+		}
+
+		assertThatThrownBy(() -> client.getTranscript("tok"))
+				.isInstanceOfSatisfying(SduApiException.class, e -> {
+					assertThat(e.getReason()).isEqualTo(SduApiException.Reason.UPSTREAM);
+					assertThat(e.getCode()).isEqualTo("sdu_unavailable");
+				});
+		server.verify();
+	}
+
+	@Test
+	void retryAfter_beyondCap_isCappedAtFifteenSeconds() {
+		server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, "30"));
+		server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withSuccess("{\"student_id\":\"1\"}", MediaType.APPLICATION_JSON));
+
+		client.getProfile("tok");
+
+		assertThat(sleeps).containsExactly(Duration.ofSeconds(15));
+		server.verify();
+	}
+
+	@Test
+	void unauthorized_isNotRetried() {
+		server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+		assertThatThrownBy(() -> client.getProfile("expired")).isInstanceOf(SduApiException.class);
+		assertThat(sleeps).isEmpty();
+		server.verify();
+	}
+
+	@Test
+	void conflict_isNotRetried() {
+		server.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/schedule"))
+				.andRespond(withStatus(HttpStatus.CONFLICT));
+
+		assertThatThrownBy(() -> client.getSchedule("tok")).isInstanceOf(SduApiException.class);
+		assertThat(sleeps).isEmpty();
 		server.verify();
 	}
 
@@ -181,6 +252,28 @@ class SduApiClientTest {
 						e -> assertThat(e.getReason()).isEqualTo(SduApiException.Reason.FORBIDDEN));
 		assertThat(sleeps).isEmpty();
 		server.verify();
+	}
+
+	@Test
+	void exponentialBackoff_appliesUpToTwentyPercentJitter() {
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer jitterServer = MockRestServiceServer.bindTo(builder).build();
+		List<Duration> jitterSleeps = new ArrayList<>();
+		SduApiClient jitterClient = new SduApiClient(SduTestFixtures.properties(), builder) {
+			@Override
+			protected void sleep(Duration delay) {
+				jitterSleeps.add(delay);
+			}
+		};
+		jitterServer.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withStatus(HttpStatus.BAD_GATEWAY));
+		jitterServer.expect(requestTo(SduTestFixtures.BASE_URL + "/api/integrations/v1/profile"))
+				.andRespond(withSuccess("{\"student_id\":\"1\"}", MediaType.APPLICATION_JSON));
+
+		jitterClient.getProfile("tok");
+
+		assertThat(jitterSleeps).hasSize(1);
+		assertThat(jitterSleeps.getFirst()).isBetween(Duration.ofMillis(1600), Duration.ofMillis(2400));
 	}
 
 }
