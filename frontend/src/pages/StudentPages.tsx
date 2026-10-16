@@ -4,7 +4,7 @@ import { ChevronRight, TrendingUp } from 'lucide-react';
 import {
   PageHeader, RiskIndicator, Tabs, Table, TR, TD, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
-  SduConnectionBanner, RefreshButton,
+  SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
   Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton,
 } from '../components';
 import type {
@@ -13,7 +13,7 @@ import type {
 } from '../types';
 import { studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed,
+  toRiskLevel, useLoad, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable,
 } from '../utils';
 import { cn } from '../utils/cn';
 
@@ -52,7 +52,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
   const level = toRiskLevel(student.riskLevel);
   const hasTranscript = student.totalCredits != null;
   // The risk score needs this term's grades or absences, or at least the transcript
-  const riskKnown = dashboard.currentPeriod != null || hasTranscript;
+  const riskKnown = student.riskScore != null && (dashboard.sdu.riskUpToDate || dashboard.sdu.lastSuccessAt || dashboard.riskHistory.length > 0);
   const transcriptFailed = sduFailed(dashboard.sdu, 'transcript');
 
   return (
@@ -65,7 +65,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
               <RiskIndicator level={level} />
               <span className="text-xs text-fg-muted">score {fmtNum(student.riskScore)}/100</span>
             </div>
-            <div className="text-xs text-fg-muted">{riskCopy[level]}</div>
+            <div className="text-xs text-fg-muted">{dashboard.sdu.riskUpToDate ? riskCopy[level] : `Based on data from ${fmtDateTime(dashboard.riskHistory[0]?.computedAt || dashboard.sdu.lastSuccessAt)}`}</div>
           </div>
         ) : pending ? <StatPlaceholder /> : (
           <>
@@ -85,7 +85,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
           <>
             <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
             <div className="text-xs text-fg-muted">
-              {transcriptFailed ? 'SDU did not return the transcript' : 'No graded courses in the transcript yet'}
+              {transcriptFailed ? 'SDU did not return the transcript' : sduDatasetReady(dashboard.sdu, 'transcript') ? 'No graded courses in the transcript yet' : 'Transcript has not synced yet'}
             </div>
           </>
         )}
@@ -103,7 +103,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
           <>
             <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
             <div className="text-xs text-fg-muted">
-              {transcriptFailed ? 'SDU did not return the transcript' : 'No earned credits in the transcript yet'}
+              {transcriptFailed ? 'SDU did not return the transcript' : sduDatasetReady(dashboard.sdu, 'transcript') ? 'No earned credits in the transcript yet' : 'Transcript has not synced yet'}
             </div>
           </>
         )}
@@ -179,7 +179,7 @@ export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retry
         </div>
       ) : courses.length === 0 && sduFailed(sdu, 'grades', 'attendance') ? (
         <SduUnavailable what="grades and absences" onRetry={onRetry} busy={retrying} />
-      ) : courses.length === 0 ? (
+      ) : courses.length === 0 && !sduDatasetReady(sdu, 'grades', 'attendance') ? <SduNotReady /> : courses.length === 0 ? (
         <EmptyState
           title="No courses this term"
           description="SDU returned no grades or absences for the current term."
@@ -193,7 +193,7 @@ export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retry
               <TD muted>{course.letterGrade || '—'}</TD>
               <TD muted>{fmtNum(course.credits)}</TD>
               <TD><AbsenceValue value={course.absencePercent} /></TD>
-              <TD><RiskIndicator level={toRiskLevel(course.riskLevel)} /></TD>
+              <TD>{course.grade == null && course.absencePercent == null ? '—' : <RiskIndicator level={toRiskLevel(course.riskLevel)} />}</TD>
             </TR>
           ))}
         </Table>
@@ -308,8 +308,8 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
   const syncIfStale = useEffectEvent(() => {
     if (!sdu || autoSynced.current) return;
     autoSynced.current = true;
-    const lastSync = sdu.lastSyncAt ? new Date(sdu.lastSyncAt).getTime() : 0;
-    if (sdu.connected && !sdu.syncing && Date.now() - lastSync > AUTO_SYNC_AFTER_MS) {
+    const lastSync = sdu.lastSuccessAt ? new Date(sdu.lastSuccessAt).getTime() : 0;
+    if (sduUsable(sdu) && !sdu.syncing && Date.now() - lastSync > AUTO_SYNC_AFTER_MS) {
       void manual.run();
     }
   });
@@ -336,7 +336,7 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
       <PageHeader
         title="Dashboard"
         description={[student.fullName, student.sduStudentId, student.program].filter(Boolean).join(' · ')}
-        actions={status.connected ? (
+        actions={sduUsable(status) ? (
           <div className="flex items-center gap-3">
             {manual.failed && !busy && <span className="text-[11px] text-fg-subtle">SDU did not answer, showing saved data</span>}
             <RefreshButton onClick={manual.run} busy={busy} />
@@ -345,6 +345,7 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
       />
 
       <SduConnectionBanner status={status} />
+      <SduSyncSummary status={status} />
       {status.connected && !status.lastSyncAt && <FirstSyncNotice />}
 
       <RiskAndGpa dashboard={data} />
@@ -353,7 +354,7 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
         period={data.currentPeriod}
         fetchedAt={data.fetchedAt}
         sdu={status}
-        onRetry={manual.run}
+        onRetry={sduUsable(status) ? manual.run : undefined}
         retrying={busy}
       />
       <RiskTrend points={data.riskHistory} pending={sduPending(status)} />
@@ -376,7 +377,7 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
           SDU: <span className={cn('font-medium', status.connected ? 'text-risk-low' : 'text-risk-high')}>
             {status.connected ? 'connected' : 'not connected'}
           </span>
-          {' · '}{status.syncing ? 'syncing now' : `last sync ${fmtDateTime(status.lastSyncAt)}`}
+          {' · '}{status.syncing ? 'syncing now' : `last synced ${fmtDateTime(status.lastSuccessAt)}`}
         </span>
         <button
           onClick={() => onNavigate('settings')}
@@ -470,12 +471,14 @@ export function StudentGrades() {
   let body;
   if ((data.loading && !data.data) || (periods.loading && !periods.data)) {
     body = <GradesSkeleton label="Loading grades..." />;
-  } else if (data.error) {
-    body = <ErrorBox message={data.error} onRetry={data.reload} />;
+  } else if (data.error || periods.error) {
+    body = <ErrorBox message={data.error || periods.error || 'Could not load terms'} onRetry={reloadAll} />;
   } else if (rowCount === 0 && pending) {
     body = <GradesSkeleton />;
   } else if (rowCount === 0 && sduFailed(sdu, 'grades', 'attendance')) {
-    body = <SduUnavailable what="grades and absences" onRetry={manual.run} busy={manual.syncing} />;
+    body = <SduUnavailable what="grades and absences" onRetry={sduUsable(sdu) ? manual.run : undefined} busy={manual.syncing} />;
+  } else if (rowCount === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')) {
+    body = <SduNotReady />;
   } else if (data.data) {
     body = <GradesTable grades={data.data[0].items} absences={data.data[1].items} />;
   }
@@ -488,6 +491,8 @@ export function StudentGrades() {
         actions={<FetchedAt value={data.data?.[0].fetchedAt} pending={sdu?.syncing || manual.syncing} />}
       />
 
+      <SduConnectionBanner status={sdu} />
+      {sdu && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
 
       <div className="max-w-[240px] mb-4">
@@ -578,7 +583,9 @@ export function StudentTranscript() {
   } else if (items.length === 0 && pending) {
     body = <LoadingBox headers={headers} label={`Loading your ${isTranscript ? 'transcript' : 'study plan'} from SDU...`} />;
   } else if (items.length === 0 && sduFailed(sdu, isTranscript ? 'transcript' : 'curriculum')) {
-    body = <SduUnavailable what={isTranscript ? 'your transcript' : 'your study plan'} onRetry={manual.run} busy={manual.syncing} />;
+    body = <SduUnavailable what={isTranscript ? 'your transcript' : 'your study plan'} onRetry={sduUsable(sdu) ? manual.run : undefined} busy={manual.syncing} />;
+  } else if (items.length === 0 && !sduDatasetReady(sdu, isTranscript ? 'transcript' : 'curriculum')) {
+    body = <SduNotReady />;
   } else if (isTranscript) {
     body = <TranscriptTable items={transcript.data?.items || []} />;
   } else if (items.length === 0) {
@@ -617,6 +624,8 @@ export function StudentTranscript() {
         description="Completed courses and your study plan"
         actions={<FetchedAt value={active.data?.fetchedAt} pending={sdu?.syncing || manual.syncing} />}
       />
+      <SduConnectionBanner status={sdu} />
+      {sdu && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
       <Tabs tabs={['Transcript', 'Study Plan']} active={tab} onChange={setTab} />
       {body}

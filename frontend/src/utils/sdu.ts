@@ -26,5 +26,29 @@ export function sduPending(status: SduStatus | null | undefined): boolean {
 
 /** The last sync could not refresh any of these datasets. */
 export function sduFailed(status: SduStatus | null | undefined, ...datasets: SduDataset[]): boolean {
-  return datasets.some(d => status?.failedDatasets?.includes(d));
+  return datasets.some(d => status?.failedDatasets?.includes(d) || status?.datasets?.some(s => s.name === d && s.failed));
+}
+
+export const datasetNames: Record<SduDataset, string> = {
+  profile: 'Profile', grades: 'Grades', attendance: 'Absences', schedule: 'Schedule',
+  transcript: 'Transcript', curriculum: 'Study plan',
+};
+
+export function datasetError(code: string | null): string {
+  const messages: Record<string, string> = {
+    timeout: 'SDU did not answer in time', sdu_unavailable: 'SDU is unavailable',
+    rate_limited: 'SDU asked us to try later', forbidden: 'Sign in again and allow access',
+    empty_response: 'SDU returned an incomplete response', deadline_exceeded: 'The sync time limit was reached',
+    internal: 'Could not update this data',
+  };
+  return messages[code || ''] || 'Could not update this data';
+}
+
+/** Empty rows are authoritative only after this dataset has succeeded. */
+export function sduDatasetReady(status: SduStatus | null | undefined, ...names: SduDataset[]): boolean {
+  return names.every(name => status?.datasets?.some(d => d.name === name && d.lastSuccessAt && !d.failed));
+}
+
+export function sduUsable(status: SduStatus | null | undefined): boolean {
+  return Boolean(status?.connected && status.status === 'CONNECTED');
 }

@@ -1,4 +1,4 @@
-import type { ApiRiskLevel, SduConnectionStatus, SyncStatus } from './student';
+import type { ApiRiskLevel, SduConnectionStatus, SyncStatus, SduDataset } from './student';
 
 export interface AdminOverviewStats {
   studentCount: number;
@@ -35,12 +35,15 @@ export interface AdminStudent {
   advisorId: string | null;
   advisorName: string | null;
   cumulativeGpa: number | null;
-  riskScore: number;
+  riskScore: number | null;
   riskLevel: ApiRiskLevel;
   isActive: boolean;
   sduStatus: SduConnectionStatus | null;
   lastSyncAt: string | null;
   lastSyncStatus: SyncStatus | null;
+  syncing: boolean;
+  lastSuccessAt: string | null;
+  failedDatasets: SduDataset[];
 }
 
 export interface AdminRiskConfig {
