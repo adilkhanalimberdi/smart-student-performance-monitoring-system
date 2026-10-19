@@ -4,6 +4,11 @@ on:
   push:
     branches: [ "master" ]
 
+# Не запускать два деплоя одновременно
+concurrency:
+  group: deploy-production-spms
+  cancel-in-progress: false
+
 jobs:
   test:
     name: Run Tests
@@ -51,6 +56,8 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
           tags: |
             ghcr.io/${{ github.repository }}/backend:latest
             ghcr.io/${{ github.repository }}/backend:${{ github.sha }}
@@ -61,6 +68,8 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
           tags: |
             ghcr.io/${{ github.repository }}/frontend:latest
             ghcr.io/${{ github.repository }}/frontend:${{ github.sha }}
@@ -72,19 +81,29 @@ jobs:
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
-        # дальше все как у тебя, без изменений
         env:
           TAG: ${{ github.sha }}
+          GHCR_USER: adilkhanalimberdi
+          GHCR_PAT: ${{ secrets.GHCR_PAT }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: TAG
+          envs: TAG,GHCR_USER,GHCR_PAT
           script: |
-            set -e
-            cd ~/projects
+            set -euo pipefail
+            cd ~/projects/spms
 
             echo "==> Deploying tag: $TAG"
+
+            echo "==> Logging in to GHCR"
+            if ! printf '%s' "$GHCR_PAT" | docker login ghcr.io -u "$GHCR_USER" --password-stdin; then
+              echo "!! GHCR login with GHCR_PAT failed, trying credentials already stored on the server"
+            fi
+
+            echo "==> Remembering current tag for rollback"
+            PREV_TAG="$(grep '^SPMS_TAG=' .env | cut -d= -f2- || true)"
+            echo "previous: ${PREV_TAG:-none}"
 
             echo "==> Updating SPMS_TAG in .env"
             if grep -q '^SPMS_TAG=' .env; then
@@ -100,10 +119,33 @@ jobs:
             echo "==> Restarting containers"
             docker compose up -d spms-backend spms-frontend
 
+            # У backend нет открытого health-эндпоинта (actuator отдаёт 404),
+            # поэтому считаем приложение живым, когда оно отвечает любым HTTP-кодом.
+            echo "==> Waiting for backend to answer"
+            ok=0
+            for i in $(seq 1 36); do
+              code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/v1/health || true)"
+              if [ "$code" != "000" ] && [ -n "$code" ]; then
+                echo "backend answered HTTP $code"
+                ok=1; break
+              fi
+              sleep 5
+            done
+
+            if [ "$ok" != "1" ]; then
+              echo "!! Backend did not start, rolling back to ${PREV_TAG:-none}"
+              docker compose logs --tail 80 spms-backend || true
+              if [ -n "$PREV_TAG" ]; then
+                sed -i "s/^SPMS_TAG=.*/SPMS_TAG=$PREV_TAG/" .env
+                docker compose up -d spms-backend spms-frontend
+              fi
+              exit 1
+            fi
+
             echo "==> Running images"
             docker inspect --format '{{.Name}} {{.Config.Image}}' spms_backend spms_frontend
 
-            echo "==> Cleaning old images"
-            docker image prune -af
+            echo "==> Cleaning unused images (older than 24h)"
+            docker image prune -af --filter "until=24h"
 
             echo "==> Done"
