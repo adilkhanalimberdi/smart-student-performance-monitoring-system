@@ -3,15 +3,18 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { ChevronRight, TrendingUp } from 'lucide-react';
 import {
   PageHeader, RiskIndicator, Tabs, Table, TR, TD, Divider, EmptyState, Select,
-  FetchedAt, LoadingBox, ErrorBox,
+  FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, RefreshButton,
+  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton,
 } from '../components';
 import type {
   Page, Period, StudentDashboard as Dashboard, Grade, Absence,
-  AcademicAlert, CourseStatus, RiskPoint, TranscriptRecord,
+  AcademicAlert, CourseStatus, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { studentService } from '../service';
-import { toRiskLevel, useLoad, fmtNum, fmtDate, fmtDateTime, termLabel } from '../utils';
+import {
+  toRiskLevel, useLoad, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed,
+} from '../utils';
 import { cn } from '../utils/cn';
 
 const riskCopy = {
@@ -22,42 +25,103 @@ const riskCopy = {
 
 // ---- Building blocks shared with the advisor's student view ----
 
+const STAT_LABELS = ['Risk Status', 'Cumulative GPA', 'Credits Earned'];
+const COURSE_HEADERS = ['Course', 'Grade', 'Letter', 'Credits', 'Absences', 'Risk'];
+const GRADE_HEADERS = ['Course', 'Term', 'Grade', 'Letter', 'Final', 'Credits', 'ECTS', 'Absences'];
+
+function StatLabel({ children }: { children: string }) {
+  return <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-2">{children}</div>;
+}
+
+function StatPlaceholder() {
+  return (
+    <>
+      <Skeleton className="h-7 w-20 mb-2.5 mt-1" />
+      <Skeleton className="h-2.5 w-36 max-w-full" />
+    </>
+  );
+}
+
+/**
+ * Risk, GPA and credits. A value SDU has not delivered yet is shown as a placeholder while a sync runs and as
+ * "—" afterwards, never as a made-up 0.
+ */
 export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
-  const level = toRiskLevel(dashboard.student.riskLevel);
+  const { student } = dashboard;
+  const pending = sduPending(dashboard.sdu);
+  const level = toRiskLevel(student.riskLevel);
+  const hasTranscript = student.totalCredits != null;
+  // The risk score needs this term's grades or absences, or at least the transcript
+  const riskKnown = dashboard.currentPeriod != null || hasTranscript;
+  const transcriptFailed = sduFailed(dashboard.sdu, 'transcript');
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
       <div className="p-5 sm:px-6 border-b sm:border-b-0 sm:border-r border-border">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-2">Risk Status</div>
-        <div className="flex items-center gap-3 mb-1.5">
-          <RiskIndicator level={level} />
-          <span className="text-xs text-fg-muted">score {fmtNum(dashboard.student.riskScore)}/100</span>
-        </div>
-        <div className="text-xs text-fg-muted">{riskCopy[level]}</div>
+        <StatLabel>Risk Status</StatLabel>
+        {riskKnown ? (
+          <div className="fade-in">
+            <div className="flex items-center gap-3 mb-1.5">
+              <RiskIndicator level={level} />
+              <span className="text-xs text-fg-muted">score {fmtNum(student.riskScore)}/100</span>
+            </div>
+            <div className="text-xs text-fg-muted">{riskCopy[level]}</div>
+          </div>
+        ) : pending ? <StatPlaceholder /> : (
+          <>
+            <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
+            <div className="text-xs text-fg-muted">Not enough data from SDU to assess risk yet.</div>
+          </>
+        )}
       </div>
       <div className="p-5 sm:px-6 border-b sm:border-b-0 sm:border-r border-border">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-2">Cumulative GPA</div>
-        <div className="text-[28px] font-semibold mb-1 text-fg">{fmtNum(dashboard.student.cumulativeGpa, 2)}</div>
-        <div className="text-xs text-fg-muted">From your SDU transcript</div>
+        <StatLabel>Cumulative GPA</StatLabel>
+        {student.cumulativeGpa != null ? (
+          <div className="fade-in">
+            <div className="text-[28px] font-semibold mb-1 text-fg">{fmtNum(student.cumulativeGpa, 2)}</div>
+            <div className="text-xs text-fg-muted">From your SDU transcript</div>
+          </div>
+        ) : pending ? <StatPlaceholder /> : (
+          <>
+            <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
+            <div className="text-xs text-fg-muted">
+              {transcriptFailed ? 'SDU did not return the transcript' : 'No graded courses in the transcript yet'}
+            </div>
+          </>
+        )}
       </div>
       <div className="p-5 sm:px-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-2">Credits Earned</div>
-        <div className="text-[28px] font-semibold mb-1 text-fg">{dashboard.student.totalCredits ?? '—'}</div>
-        <div className="text-xs text-fg-muted">
-          {dashboard.student.totalEcts != null ? `${dashboard.student.totalEcts} ECTS` : 'ECTS not available'}
-        </div>
+        <StatLabel>Credits Earned</StatLabel>
+        {hasTranscript ? (
+          <div className="fade-in">
+            <div className="text-[28px] font-semibold mb-1 text-fg">{student.totalCredits}</div>
+            <div className="text-xs text-fg-muted">
+              {student.totalEcts != null ? `${student.totalEcts} ECTS` : 'ECTS not available'}
+            </div>
+          </div>
+        ) : pending ? <StatPlaceholder /> : (
+          <>
+            <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
+            <div className="text-xs text-fg-muted">
+              {transcriptFailed ? 'SDU did not return the transcript' : 'No earned credits in the transcript yet'}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-export function RiskTrend({ points }: { points: RiskPoint[] }) {
+export function RiskTrend({ points, pending }: { points: RiskPoint[]; pending?: boolean }) {
   const data = points.map(p => ({ when: fmtDateTime(p.computedAt), score: Number(p.score) }));
   return (
     <div className="mb-6">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3 flex items-center gap-1.5">
         <TrendingUp size={12} /> Risk Score Trend
       </div>
-      {data.length < 2 ? (
+      {data.length === 0 && pending ? (
+        <Skeleton className="h-[100px] w-full" />
+      ) : data.length < 2 ? (
         <div className="h-[100px] border border-border rounded-[3px] bg-surface flex items-center justify-center text-xs text-fg-muted">
           The trend records changes in your risk score or risk level.
         </div>
@@ -93,10 +157,13 @@ export function AbsenceValue({ value }: { value: number | null }) {
   return <span className="font-medium text-fg">{fmtNum(value, 0)}%</span>;
 }
 
-export function CurrentCourses({ courses, period, fetchedAt }: {
+export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retrying }: {
   courses: CourseStatus[];
   period: Period | null;
   fetchedAt: string | null;
+  sdu?: SduStatus;
+  onRetry?: () => void;
+  retrying?: boolean;
 }) {
   return (
     <div className="mb-6">
@@ -104,15 +171,21 @@ export function CurrentCourses({ courses, period, fetchedAt }: {
         <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
           Current Courses{period ? ` · ${termLabel(period.year, period.term)}` : ''}
         </div>
-        <FetchedAt value={fetchedAt} />
+        <FetchedAt value={fetchedAt} pending={sdu?.syncing} />
       </div>
-      {courses.length === 0 ? (
+      {courses.length === 0 && sduPending(sdu) ? (
+        <div className="border border-border rounded-[3px] bg-surface">
+          <TableSkeleton headers={COURSE_HEADERS} rows={5} label="Loading current courses from SDU..." />
+        </div>
+      ) : courses.length === 0 && sduFailed(sdu, 'grades', 'attendance') ? (
+        <SduUnavailable what="grades and absences" onRetry={onRetry} busy={retrying} />
+      ) : courses.length === 0 ? (
         <EmptyState
-          title="No current courses yet"
-          description="Grades and absences appear here once SDU returns them for the current term."
+          title="No courses this term"
+          description="SDU returned no grades or absences for the current term."
         />
       ) : (
-        <Table headers={['Course', 'Grade', 'Letter', 'Credits', 'Absences', 'Risk']}>
+        <Table headers={COURSE_HEADERS} className="fade-in">
           {courses.map(course => (
             <TR key={course.lesson} riskLevel={toRiskLevel(course.riskLevel)}>
               <TD><span className="font-medium text-fg">{course.lesson}</span></TD>
@@ -169,36 +242,75 @@ export function AlertList({ alerts, onOpenStudent }: { alerts: AcademicAlert[]; 
 
 // Opening the dashboard refreshes data from SDU in the background when it is older than this
 const AUTO_SYNC_AFTER_MS = 30 * 60 * 1000;
-// While the very first sync after sign-in is running, re-check this often
-const FIRST_SYNC_POLL_MS = 8000;
+// While data is on its way from SDU, re-read saved data this often so it appears as soon as it lands
+const PENDING_POLL_MS = 2000;
+const IDLE_POLL_MS = 15000;
 
-export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void }) {
-  const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
+/** Re-reads saved data (never SDU itself) on an interval while the tab is visible. */
+function usePolling(reload: () => void, intervalMs: number) {
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reload();
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [reload, intervalMs]);
+}
+
+/** Runs a by-hand SDU sync, then reloads; failures stay quiet because the page shows what is missing. */
+function useManualSync(afterSync: () => void) {
   const [syncing, setSyncing] = useState(false);
-  const [syncFailed, setSyncFailed] = useState(false);
-  const autoSynced = useRef(false);
-
-  // Refreshing is quiet: no toasts, the page just picks up the new data. Problems show in the banner.
-  const handleSync = useCallback(async () => {
+  const [failed, setFailed] = useState(false);
+  const after = useRef(afterSync);
+  useEffect(() => {
+    after.current = afterSync;
+  });
+  const run = useCallback(async () => {
     setSyncing(true);
-    setSyncFailed(false);
+    setFailed(false);
     try {
       await studentService.sync();
     } catch {
-      setSyncFailed(true);
+      setFailed(true);
     } finally {
       setSyncing(false);
-      reload();
+      after.current();
     }
-  }, [reload]);
+  }, []);
+  return { run, syncing, failed };
+}
+
+function DashboardSkeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading your dashboard...</span>
+      <div className="mb-6">
+        <Skeleton className="h-5 w-32 mb-2" />
+        <Skeleton className="h-3 w-80 max-w-full" />
+      </div>
+      <StatsSkeleton labels={STAT_LABELS} />
+      <div className="mb-3"><Skeleton className="h-2.5 w-40" /></div>
+      <div className="border border-border rounded-[3px] bg-surface mb-6">
+        <TableSkeleton headers={COURSE_HEADERS} rows={5} />
+      </div>
+      <div className="mb-3"><Skeleton className="h-2.5 w-32" /></div>
+      <Skeleton className="h-[100px] w-full mb-6" />
+      <ListSkeleton rows={3} />
+    </div>
+  );
+}
+
+export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void }) {
+  const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
+  const manual = useManualSync(reload);
+  const autoSynced = useRef(false);
 
   const sdu = data?.sdu;
   const syncIfStale = useEffectEvent(() => {
     if (!sdu || autoSynced.current) return;
     autoSynced.current = true;
     const lastSync = sdu.lastSyncAt ? new Date(sdu.lastSyncAt).getTime() : 0;
-    if (sdu.connected && Date.now() - lastSync > AUTO_SYNC_AFTER_MS) {
-      void handleSync();
+    if (sdu.connected && !sdu.syncing && Date.now() - lastSync > AUTO_SYNC_AFTER_MS) {
+      void manual.run();
     }
   });
   useEffect(() => {
@@ -208,53 +320,43 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
     return () => window.clearTimeout(timer);
   }, [sdu]);
 
-  const waitingForFirstSync = Boolean(sdu?.connected && !sdu.lastSyncAt);
-  useEffect(() => {
-    if (!waitingForFirstSync) return;
-    const timer = window.setInterval(reload, FIRST_SYNC_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [waitingForFirstSync, reload]);
+  const pending = sduPending(sdu) || manual.syncing;
+  usePolling(reload, pending ? PENDING_POLL_MS : IDLE_POLL_MS);
 
-  // Read saved data only; polling must never trigger SDU sync or create risk snapshots.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') reload();
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
-
-  if (loading && !data) return <LoadingBox label="Loading your dashboard..." />;
+  if (loading && !data) return <DashboardSkeleton />;
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return null;
 
   const { student } = data;
   const status = data.sdu;
-  const neverSynced = !status.lastSyncAt && data.courses.length === 0;
+  const busy = manual.syncing || status.syncing;
 
   return (
-    <div>
+    <div className="fade-in">
       <PageHeader
         title="Dashboard"
         description={[student.fullName, student.sduStudentId, student.program].filter(Boolean).join(' · ')}
         actions={status.connected ? (
           <div className="flex items-center gap-3">
-            {syncFailed && !syncing && <span className="text-[11px] text-fg-subtle">SDU did not answer, showing saved data</span>}
-            <RefreshButton onClick={handleSync} busy={syncing} />
+            {manual.failed && !busy && <span className="text-[11px] text-fg-subtle">SDU did not answer, showing saved data</span>}
+            <RefreshButton onClick={manual.run} busy={busy} />
           </div>
         ) : undefined}
       />
 
       <SduConnectionBanner status={status} />
-
-      {neverSynced && status.connected && (
-        <div className="p-3 mb-5 border border-border bg-surface rounded-[3px] text-xs text-fg-muted">
-          We are loading your data from SDU for the first time. This can take a minute; the page updates by itself.
-        </div>
-      )}
+      {status.connected && !status.lastSyncAt && <FirstSyncNotice />}
 
       <RiskAndGpa dashboard={data} />
-      <CurrentCourses courses={data.courses} period={data.currentPeriod} fetchedAt={data.fetchedAt} />
-      <RiskTrend points={data.riskHistory} />
+      <CurrentCourses
+        courses={data.courses}
+        period={data.currentPeriod}
+        fetchedAt={data.fetchedAt}
+        sdu={status}
+        onRetry={manual.run}
+        retrying={busy}
+      />
+      <RiskTrend points={data.riskHistory} pending={sduPending(status)} />
 
       <div className="mb-6">
         <div className="flex items-baseline justify-between mb-3">
@@ -274,7 +376,7 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
           SDU: <span className={cn('font-medium', status.connected ? 'text-risk-low' : 'text-risk-high')}>
             {status.connected ? 'connected' : 'not connected'}
           </span>
-          {' · '}last sync {fmtDateTime(status.lastSyncAt)}
+          {' · '}{status.syncing ? 'syncing now' : `last sync ${fmtDateTime(status.lastSyncAt)}`}
         </span>
         <button
           onClick={() => onNavigate('settings')}
@@ -308,7 +410,7 @@ export function GradesTable({ grades, absences }: { grades: Grade[]; absences: A
     return <EmptyState title="No grades for this term" description="SDU has not returned any grades or absences for this term." />;
   }
   return (
-    <Table headers={['Course', 'Term', 'Grade', 'Letter', 'Final', 'Credits', 'ECTS', 'Absences']}>
+    <Table headers={GRADE_HEADERS} className="fade-in">
       {rows.map(row => (
         <TR key={`${row.year}-${row.term}-${row.lesson}`}>
           <TD><span className="font-medium text-fg">{row.lesson}</span></TD>
@@ -322,6 +424,14 @@ export function GradesTable({ grades, absences }: { grades: Grade[]; absences: A
         </TR>
       ))}
     </Table>
+  );
+}
+
+function GradesSkeleton({ label = 'Loading grades from SDU...' }: { label?: string }) {
+  return (
+    <div className="border border-border rounded-[3px] bg-surface">
+      <TableSkeleton headers={GRADE_HEADERS} rows={6} label={label} />
+    </div>
   );
 }
 
@@ -342,40 +452,69 @@ export function StudentGrades() {
     [period?.year, period?.term]
   );
 
+  const reloadAll = () => {
+    periods.reload();
+    data.reload();
+  };
+  const sdu = useSduStatus(reloadAll);
+  const manual = useManualSync(reloadAll);
+  const pending = sduPending(sdu) || manual.syncing;
+
   const options = [
     ...(periods.data || []).map(p => ({ value: `${p.year}-${p.term}`, label: termLabel(p.year, p.term) })),
     { value: 'all', label: 'All terms' },
   ];
+  const noTerms = (periods.data || []).length === 0;
+  const rowCount = data.data ? data.data[0].items.length + data.data[1].items.length : 0;
+
+  let body;
+  if ((data.loading && !data.data) || (periods.loading && !periods.data)) {
+    body = <GradesSkeleton label="Loading grades..." />;
+  } else if (data.error) {
+    body = <ErrorBox message={data.error} onRetry={data.reload} />;
+  } else if (rowCount === 0 && pending) {
+    body = <GradesSkeleton />;
+  } else if (rowCount === 0 && sduFailed(sdu, 'grades', 'attendance')) {
+    body = <SduUnavailable what="grades and absences" onRetry={manual.run} busy={manual.syncing} />;
+  } else if (data.data) {
+    body = <GradesTable grades={data.data[0].items} absences={data.data[1].items} />;
+  }
 
   return (
     <div>
       <PageHeader
         title="Grades & Absences"
         description="As reported by SDU for each course"
-        actions={<FetchedAt value={data.data?.[0].fetchedAt} />}
+        actions={<FetchedAt value={data.data?.[0].fetchedAt} pending={sdu?.syncing || manual.syncing} />}
       />
 
+      {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
+
       <div className="max-w-[240px] mb-4">
-        <Select
-          label="Term"
-          value={selected || options[0]?.value}
-          onChange={setSelected}
-          options={options}
-        />
+        {noTerms && (pending || (periods.loading && !periods.data)) ? (
+          <div aria-hidden>
+            <div className="text-xs font-medium text-fg-muted mb-1">Term</div>
+            <Skeleton className="h-[30px] w-full" />
+          </div>
+        ) : (
+          <Select
+            label="Term"
+            value={selected || options[0]?.value}
+            onChange={setSelected}
+            options={options}
+          />
+        )}
       </div>
 
-      {data.loading && !data.data ? (
-        <LoadingBox label="Loading grades..." />
-      ) : data.error ? (
-        <ErrorBox message={data.error} onRetry={data.reload} />
-      ) : data.data ? (
-        <GradesTable grades={data.data[0].items} absences={data.data[1].items} />
-      ) : null}
+      {body}
     </div>
   );
 }
 
 // ---- Transcript & Curriculum ----
+
+const TRANSCRIPT_HEADERS = ['Code', 'Course', 'Credits', 'ECTS', 'Grade', 'Letter', 'Points'];
+const CURRICULUM_HEADERS = ['Sem.', 'Code', 'Course', 'Credits', 'ECTS', 'Type', 'Status'];
 
 export function TranscriptTable({ items }: { items: TranscriptRecord[] }) {
   const bySemester = useMemo(() => {
@@ -388,14 +527,14 @@ export function TranscriptTable({ items }: { items: TranscriptRecord[] }) {
   }, [items]);
 
   if (items.length === 0) {
-    return <EmptyState title="No transcript records" description="Completed courses appear here after a full sync with SDU." />;
+    return <EmptyState title="No transcript records" description="SDU returned no completed courses for your transcript." />;
   }
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 fade-in">
       {bySemester.map(([semester, rows]) => (
         <div key={semester}>
           <Divider label={semester} />
-          <Table headers={['Code', 'Course', 'Credits', 'ECTS', 'Grade', 'Letter', 'Points']}>
+          <Table headers={TRANSCRIPT_HEADERS}>
             {rows.map(r => (
               <TR key={`${semester}-${r.courseCode}`}>
                 <TD mono>{r.courseCode}</TD>
@@ -418,45 +557,69 @@ export function StudentTranscript() {
   const [tab, setTab] = useState('Transcript');
   const transcript = useLoad(() => studentService.getTranscript());
   const curriculum = useLoad(() => studentService.getCurriculum());
-  const active = tab === 'Transcript' ? transcript : curriculum;
+  const isTranscript = tab === 'Transcript';
+  const active = isTranscript ? transcript : curriculum;
+
+  const reloadAll = () => {
+    transcript.reload();
+    curriculum.reload();
+  };
+  const sdu = useSduStatus(reloadAll);
+  const manual = useManualSync(reloadAll);
+  const pending = sduPending(sdu) || manual.syncing;
+  const items = active.data?.items || [];
+  const headers = isTranscript ? TRANSCRIPT_HEADERS : CURRICULUM_HEADERS;
+
+  let body;
+  if (active.loading && !active.data) {
+    body = <LoadingBox headers={headers} />;
+  } else if (active.error) {
+    body = <ErrorBox message={active.error} onRetry={active.reload} />;
+  } else if (items.length === 0 && pending) {
+    body = <LoadingBox headers={headers} label={`Loading your ${isTranscript ? 'transcript' : 'study plan'} from SDU...`} />;
+  } else if (items.length === 0 && sduFailed(sdu, isTranscript ? 'transcript' : 'curriculum')) {
+    body = <SduUnavailable what={isTranscript ? 'your transcript' : 'your study plan'} onRetry={manual.run} busy={manual.syncing} />;
+  } else if (isTranscript) {
+    body = <TranscriptTable items={transcript.data?.items || []} />;
+  } else if (items.length === 0) {
+    body = <EmptyState title="No study plan" description="SDU returned no courses for your curriculum." />;
+  } else {
+    body = (
+      <div className="fade-in">
+        <Table headers={CURRICULUM_HEADERS}>
+          {(curriculum.data?.items || []).map((c, i) => (
+            <TR key={`${c.semester}-${c.courseCode}-${i}`}>
+              <TD muted>{c.semester ?? '—'}</TD>
+              <TD mono>{c.courseCode}</TD>
+              <TD>{c.courseName || '—'}</TD>
+              <TD muted>{fmtNum(c.credits)}</TD>
+              <TD muted>{fmtNum(c.ects)}</TD>
+              <TD muted>{[c.courseType, c.electiveGroup].filter(Boolean).join(' · ') || '—'}</TD>
+              <TD>
+                {c.passed ? (
+                  <span className="text-xs font-medium text-risk-low">Passed</span>
+                ) : (
+                  <span className="text-xs text-fg-muted">{c.status || 'Not passed yet'}</span>
+                )}
+              </TD>
+            </TR>
+          ))}
+        </Table>
+        <p className="text-[11px] text-fg-subtle mt-2">“Not passed yet” includes courses planned for future semesters.</p>
+      </div>
+    );
+  }
 
   return (
     <div>
-      <PageHeader title="Transcript" description="Completed courses and your study plan" actions={<FetchedAt value={active.data?.fetchedAt} />} />
+      <PageHeader
+        title="Transcript"
+        description="Completed courses and your study plan"
+        actions={<FetchedAt value={active.data?.fetchedAt} pending={sdu?.syncing || manual.syncing} />}
+      />
+      {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
       <Tabs tabs={['Transcript', 'Study Plan']} active={tab} onChange={setTab} />
-
-      {active.loading && !active.data ? (
-        <LoadingBox />
-      ) : active.error ? (
-        <ErrorBox message={active.error} onRetry={active.reload} />
-      ) : tab === 'Transcript' ? (
-        <TranscriptTable items={transcript.data?.items || []} />
-      ) : (curriculum.data?.items || []).length === 0 ? (
-        <EmptyState title="No study plan" description="Your curriculum appears here after a full sync with SDU." />
-      ) : (
-        <>
-          <Table headers={['Sem.', 'Code', 'Course', 'Credits', 'ECTS', 'Type', 'Status']}>
-            {(curriculum.data?.items || []).map((c, i) => (
-              <TR key={`${c.semester}-${c.courseCode}-${i}`}>
-                <TD muted>{c.semester ?? '—'}</TD>
-                <TD mono>{c.courseCode}</TD>
-                <TD>{c.courseName || '—'}</TD>
-                <TD muted>{fmtNum(c.credits)}</TD>
-                <TD muted>{fmtNum(c.ects)}</TD>
-                <TD muted>{[c.courseType, c.electiveGroup].filter(Boolean).join(' · ') || '—'}</TD>
-                <TD>
-                  {c.passed ? (
-                    <span className="text-xs font-medium text-risk-low">Passed</span>
-                  ) : (
-                    <span className="text-xs text-fg-muted">{c.status || 'Not passed yet'}</span>
-                  )}
-                </TD>
-              </TR>
-            ))}
-          </Table>
-          <p className="text-[11px] text-fg-subtle mt-2">“Not passed yet” includes courses planned for future semesters.</p>
-        </>
-      )}
+      {body}
     </div>
   );
 }
@@ -468,7 +631,7 @@ export function StudentAlerts() {
   return (
     <div>
       <PageHeader title="Alerts" description="Changes in your risk level and reminders about your SDU connection" />
-      {alerts.loading && !alerts.data ? <LoadingBox /> : alerts.error
+      {alerts.loading && !alerts.data ? <ListSkeleton rows={4} /> : alerts.error
         ? <ErrorBox message={alerts.error} onRetry={alerts.reload} />
         : <AlertList alerts={alerts.data || []} />}
     </div>

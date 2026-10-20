@@ -55,6 +55,12 @@ public class SduConnection {
 	@Column(name = "last_sync_error", length = 1024)
 	private String lastSyncError;
 
+	/**
+	 * Comma-separated names of the datasets the last sync could not refresh.
+	 */
+	@Column(name = "last_sync_failed", length = 255)
+	private String lastSyncFailed;
+
 	public boolean isUsable(Instant now) {
 		return status == SduConnectionStatus.CONNECTED
 				&& accessTokenEnc != null

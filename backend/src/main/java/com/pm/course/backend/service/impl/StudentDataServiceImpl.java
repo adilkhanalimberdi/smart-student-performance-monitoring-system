@@ -5,6 +5,7 @@ import com.pm.course.backend.exception.ResourceNotFoundException;
 import com.pm.course.backend.model.entity.*;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.RiskService;
+import com.pm.course.backend.service.SduSyncService;
 import com.pm.course.backend.service.StudentDataService;
 import com.pm.course.backend.util.AcademicPeriod;
 import com.pm.course.backend.util.RiskEvaluator;
@@ -34,6 +35,7 @@ public class StudentDataServiceImpl implements StudentDataService {
 	private final RiskScoreSnapshotRepository riskScoreSnapshotRepository;
 	private final AcademicAlertRepository academicAlertRepository;
 	private final RiskService riskService;
+	private final SduSyncService sduSyncService;
 
 	@Override
 	public StudentDashboardResponse getDashboard(UUID studentId) {
@@ -127,8 +129,9 @@ public class StudentDataServiceImpl implements StudentDataService {
 		Instant now = Instant.now();
 		return sduConnectionRepository.findById(studentId)
 				.map(c -> new SduStatusResponse(c.isUsable(now), c.getStatus(), c.getExpiresAt(), c.getLastSyncAt(),
-						c.getLastSyncStatus(), c.getLastSyncError()))
-				.orElse(new SduStatusResponse(false, null, null, null, null, null));
+						c.getLastSyncStatus(), c.getLastSyncError(), sduSyncService.isSyncing(studentId),
+						c.getLastSyncFailed() == null ? List.of() : List.of(c.getLastSyncFailed().split(","))))
+				.orElse(new SduStatusResponse(false, null, null, null, null, null, false, List.of()));
 	}
 
 	@Override
@@ -153,7 +156,8 @@ public class StudentDataServiceImpl implements StudentDataService {
 				.sduAdvisorName(profile.getSduAdvisorName())
 				.grantType(profile.getGrantType())
 				.sduStatus(profile.getSduStatus())
-				.cumulativeGpa(profile.getCumulativeGpa())
+				// GPA and credits come from the transcript; until it is synced there is no GPA to show
+				.cumulativeGpa(profile.getTotalCredits() != null ? profile.getCumulativeGpa() : null)
 				.totalCredits(profile.getTotalCredits())
 				.totalEcts(profile.getTotalEcts())
 				.riskScore(profile.getCurrentRiskScore())

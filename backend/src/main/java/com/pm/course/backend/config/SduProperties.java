@@ -19,6 +19,7 @@ import java.time.Duration;
  * @param syncCron            schedule of the nightly sync of every connected student
  * @param syncZone            time zone of {@code syncCron}
  * @param manualSyncCooldown  minimum time between two syncs a student starts by hand
+ * @param syncConcurrency     SDU requests one student's sync may have in flight at once
  */
 @ConfigurationProperties(prefix = "app.sdu")
 public record SduProperties(
@@ -33,7 +34,8 @@ public record SduProperties(
 		boolean secureCookie,
 		String syncCron,
 		String syncZone,
-		Duration manualSyncCooldown
+		Duration manualSyncCooldown,
+		Integer syncConcurrency
 ) {
 
 	public SduProperties {
@@ -57,6 +59,9 @@ public record SduProperties(
 		}
 		if (manualSyncCooldown == null) {
 			manualSyncCooldown = Duration.ofMinutes(2);
+		}
+		if (syncConcurrency == null || syncConcurrency < 1) {
+			syncConcurrency = 4;
 		}
 	}
 
