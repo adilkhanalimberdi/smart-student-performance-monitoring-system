@@ -26,4 +26,9 @@ public interface SduSyncService {
 	 */
 	SyncResult syncOnDemand(UUID studentId);
 
+	/**
+	 * Whether a sync of this student is running right now.
+	 */
+	boolean isSyncing(UUID studentId);
+
 }

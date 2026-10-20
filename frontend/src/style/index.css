@@ -22,6 +22,8 @@
   --risk-medium-border: #fcd34d;
   --risk-high-border: #fca5a5;
   --row-hover: #f9f9f9;
+  --skeleton: #ececec;
+  --skeleton-shine: #f7f7f7;
 }
 
 .dark {
@@ -45,6 +47,8 @@
   --risk-medium-border: #92400e;
   --risk-high-border: #991b1b;
   --row-hover: #1c1c1c;
+  --skeleton: #1f1f1f;
+  --skeleton-shine: #2a2a2a;
 }
 
 @theme {
@@ -74,4 +78,33 @@ body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   background-color: var(--bg);
   color: var(--fg);
+}
+
+/* Placeholder blocks shown while data is on its way from SDU */
+.skeleton {
+  display: block;
+  border-radius: 3px;
+  background-color: var(--skeleton);
+  background-image: linear-gradient(90deg, var(--skeleton) 0%, var(--skeleton-shine) 50%, var(--skeleton) 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 150% 0; }
+  100% { background-position: -50% 0; }
+}
+
+.fade-in {
+  animation: fade-in 0.25s ease-out;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .fade-in { animation: none; }
 }

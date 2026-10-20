@@ -34,7 +34,7 @@ export interface AdminStudent {
   program: string | null;
   advisorId: string | null;
   advisorName: string | null;
-  cumulativeGpa: number;
+  cumulativeGpa: number | null;
   riskScore: number;
   riskLevel: ApiRiskLevel;
   isActive: boolean;

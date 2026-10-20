@@ -39,7 +39,7 @@ public class AdminMapper {
 				.program(profile.getProgram())
 				.advisorId(advisor != null ? advisor.getId() : null)
 				.advisorName(advisor != null ? advisor.getFullName() : null)
-				.cumulativeGpa(profile.getCumulativeGpa())
+				.cumulativeGpa(profile.getTotalCredits() != null ? profile.getCumulativeGpa() : null)
 				.riskScore(profile.getCurrentRiskScore())
 				.riskLevel(profile.getRiskLevel())
 				.isActive(user.isActive())

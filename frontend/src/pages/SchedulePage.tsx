@@ -1,9 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Clock, MapPin, Monitor, User } from 'lucide-react';
-import { PageHeader, EmptyState, FetchedAt, LoadingBox, ErrorBox, Table, TR, TD } from '../components';
+import {
+  PageHeader, EmptyState, FetchedAt, LoadingBox, ErrorBox, Table, TR, TD, FirstSyncNotice, SduUnavailable,
+} from '../components';
 import type { ScheduleEntry } from '../types';
 import { studentService } from '../service';
-import { useLoad } from '../utils';
+import { useLoad, useSduStatus, sduPending, sduFailed } from '../utils';
 import { cn } from '../utils/cn';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -126,6 +128,19 @@ function ClassCell({ entry }: { entry: ScheduleEntry }) {
 
 export function StudentSchedule() {
   const { data, error, loading, reload } = useLoad(() => studentService.getSchedule());
+  const sdu = useSduStatus(reload);
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    setRetrying(true);
+    try {
+      await studentService.sync();
+    } catch {
+      // The page keeps showing what is missing
+    } finally {
+      setRetrying(false);
+      reload();
+    }
+  }
   const entries = useMemo(() => data?.items || [], [data]);
   const timetable = useMemo(() => buildTimetable(entries), [entries]);
   const next = useMemo(() => nextClass(entries), [entries]);
@@ -148,12 +163,19 @@ export function StudentSchedule() {
 
   return (
     <div>
-      <PageHeader title="Schedule" description="Current academic term" actions={<FetchedAt value={data?.fetchedAt} />} />
+      <PageHeader
+        title="Schedule"
+        description="Current academic term"
+        actions={<FetchedAt value={data?.fetchedAt} pending={sdu?.syncing || retrying} />}
+      />
+      {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
 
-      {loading && !data ? (
-        <LoadingBox label="Loading schedule..." />
+      {(loading && !data) || (entries.length === 0 && (sduPending(sdu) || retrying)) ? (
+        <LoadingBox label="Loading schedule..." headers={['Course', 'Class Types', 'Per Week', 'Teacher']} />
       ) : error ? (
         <ErrorBox message={error} onRetry={reload} />
+      ) : entries.length === 0 && sduFailed(sdu, 'schedule') ? (
+        <SduUnavailable what="your schedule" onRetry={retry} busy={retrying} />
       ) : entries.length === 0 ? (
         <EmptyState title="No classes scheduled" description="SDU has not returned a schedule for the current term." />
       ) : (
