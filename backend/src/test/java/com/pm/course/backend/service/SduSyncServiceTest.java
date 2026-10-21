@@ -1,15 +1,13 @@
 package com.pm.course.backend.service;
 
+import com.pm.course.backend.config.SduProperties;
 import com.pm.course.backend.exception.SduConnectionException;
 import com.pm.course.backend.integration.sdu.SduApiClient;
 import com.pm.course.backend.integration.sdu.SduApiException;
 import com.pm.course.backend.integration.sdu.SduTestFixtures;
 import com.pm.course.backend.integration.sdu.TokenCipher;
 import com.pm.course.backend.integration.sdu.dto.*;
-import com.pm.course.backend.model.entity.SduConnection;
-import com.pm.course.backend.model.entity.StudentGrade;
-import com.pm.course.backend.model.entity.StudentProfile;
-import com.pm.course.backend.model.entity.User;
+import com.pm.course.backend.model.entity.*;
 import com.pm.course.backend.model.enums.SduConnectionStatus;
 import com.pm.course.backend.model.enums.SyncMode;
 import com.pm.course.backend.model.enums.SyncStatus;
@@ -27,6 +25,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +62,8 @@ class SduSyncServiceTest {
 	private CurriculumCourseRepository curriculumRepository;
 	@Mock
 	private TranscriptRecordRepository transcriptRepository;
+	@Mock
+	private SduSyncDatasetRepository datasetRepository;
 
 	private final TokenCipher tokenCipher = new TokenCipher(SduTestFixtures.properties());
 	private final UUID studentId = UUID.randomUUID();
@@ -71,9 +72,7 @@ class SduSyncServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new SduSyncServiceImpl(api, tokenCipher, SduTestFixtures.properties(), new TransactionTemplate(transactionManager),
-				riskService, advisorProvisioner, connectionRepository, studentProfileRepository, gradeRepository, attendanceRepository,
-				scheduleRepository, curriculumRepository, transcriptRepository);
+		service = newService(SduTestFixtures.properties());
 
 		connection = SduConnection.builder()
 				.userId(studentId)
@@ -83,6 +82,7 @@ class SduSyncServiceTest {
 				.connectedAt(Instant.now())
 				.build();
 		when(connectionRepository.findById(studentId)).thenReturn(Optional.of(connection));
+		when(datasetRepository.findByIdStudentId(studentId)).thenReturn(healthyDatasets());
 
 		when(api.getAcademicProfile("tok")).thenReturn(new SduAcademicProfile("CS", "Dr. Advisor", null, null, null));
 		when(api.getGradePeriods("tok")).thenReturn(new SduPeriodsResponse(
@@ -94,6 +94,34 @@ class SduSyncServiceTest {
 		when(api.getSchedule("tok")).thenReturn(new SduScheduleResponse(List.of(), null));
 		when(api.getTranscript("tok")).thenReturn(new SduCoursesResponse(List.of(), null));
 		when(api.getCurriculum("tok")).thenReturn(new SduCoursesResponse(List.of(), null));
+	}
+
+	private SduSyncServiceImpl newService(SduProperties properties) {
+		return new SduSyncServiceImpl(api, tokenCipher, properties, new TransactionTemplate(transactionManager),
+				riskService, advisorProvisioner, connectionRepository, studentProfileRepository, gradeRepository, attendanceRepository,
+				scheduleRepository, curriculumRepository, transcriptRepository, datasetRepository);
+	}
+
+	/**
+	 * Every dataset already succeeded in the past and nothing is currently failing - the baseline most
+	 * tests want, so a QUICK or partial-FULL run still leaves risk gating satisfied.
+	 */
+	private List<SduSyncDataset> healthyDatasets() {
+		Instant past = Instant.now().minusSeconds(3600);
+		return List.of("profile", "grades", "attendance", "transcript", "curriculum", "schedule").stream()
+				.map(name -> dataset(name, past, null, null))
+				.toList();
+	}
+
+	private SduSyncDataset dataset(String name, Instant lastSuccessAt, String errorCode, String failedPeriods) {
+		return SduSyncDataset.builder()
+				.id(new SduSyncDatasetId(studentId, name))
+				.lastAttemptAt(lastSuccessAt)
+				.lastSuccessAt(errorCode == null ? lastSuccessAt : null)
+				.errorCode(errorCode)
+				.failedPeriods(failedPeriods)
+				.consecutiveFailures(errorCode == null ? 0 : 1)
+				.build();
 	}
 
 	@Test
@@ -108,6 +136,7 @@ class SduSyncServiceTest {
 		verify(api, never()).getTranscript(any());
 		verify(riskService).recalculate(studentId);
 		assertThat(connection.getLastSyncStatus()).isEqualTo(SyncStatus.SUCCESS);
+		assertThat(connection.getLastSuccessAt()).isNotNull();
 	}
 
 	@SuppressWarnings("unchecked")
@@ -147,6 +176,14 @@ class SduSyncServiceTest {
 		verify(gradeRepository).deleteByStudentIdAndPeriod(studentId, 2026, 1);
 		verify(gradeRepository, never()).deleteByStudentIdAndPeriod(studentId, 2025, 2);
 		assertThat(connection.getLastSyncFailed()).isEqualTo("grades");
+
+		ArgumentCaptor<SduSyncDataset> saved = ArgumentCaptor.forClass(SduSyncDataset.class);
+		verify(datasetRepository, atLeastOnce()).save(saved.capture());
+		SduSyncDataset gradesRow = saved.getAllValues().stream()
+				.filter(d -> d.getId().getDataset().equals("grades"))
+				.reduce((a, b) -> b).orElseThrow();
+		assertThat(gradesRow.getErrorCode()).isEqualTo("timeout");
+		assertThat(gradesRow.getFailedPeriods()).isEqualTo("2025-2");
 	}
 
 	@Test
@@ -169,6 +206,19 @@ class SduSyncServiceTest {
 		assertThat(result.status()).isEqualTo(SyncStatus.FAILED);
 		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.EXPIRED);
 		verify(riskService, never()).recalculate(any());
+	}
+
+	@Test
+	void unauthorized_butTokenChangedMidRun_leavesTheNewConnectionUntouched() {
+		when(api.getAcademicProfile("tok")).thenAnswer(invocation -> {
+			// Simulates the student signing in again while this (now stale) run is still going
+			connection.setAccessTokenEnc(tokenCipher.encrypt("new-tok"));
+			throw new SduApiException(SduApiException.Reason.UNAUTHORIZED, 401, "unauthorized", "401");
+		});
+
+		service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.CONNECTED);
 	}
 
 	@Test
@@ -195,6 +245,79 @@ class SduSyncServiceTest {
 		assertThat(connection.getStatus()).isEqualTo(SduConnectionStatus.CONNECTED);
 		verify(riskService).recalculate(studentId);
 		assertThat(connection.getLastSyncFailed()).isEqualTo("schedule");
+	}
+
+	@Test
+	void emptyTranscriptResponse_whenRowsExist_keepsOldRows() {
+		when(transcriptRepository.existsByStudentId(studentId)).thenReturn(true);
+		when(api.getTranscript("tok")).thenReturn(new SduCoursesResponse(List.of(), null));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.FULL);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.PARTIAL);
+		verify(transcriptRepository, never()).deleteByStudentId(any());
+		verify(transcriptRepository, never()).saveAll(any());
+		assertThat(connection.getLastSyncFailed()).isEqualTo("transcript");
+	}
+
+	@Test
+	void retryFailed_onlyRefetchesTheFailedDatasetAndItsFailedPeriods() {
+		when(datasetRepository.findByIdStudentId(studentId)).thenReturn(List.of(
+				dataset("profile", Instant.now(), null, null),
+				dataset("grades", null, "timeout", "2025-2"),
+				dataset("attendance", Instant.now(), null, null),
+				dataset("transcript", Instant.now(), null, null),
+				dataset("curriculum", Instant.now(), null, null),
+				dataset("schedule", Instant.now(), null, null)));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.RETRY_FAILED);
+
+		verify(api).getGradePeriods("tok");
+		verify(api).getGrades("tok", 2025, 2);
+		verify(api, never()).getGrades("tok", 2026, 1);
+		verify(api, never()).getAttendance(any(), any(), any());
+		verify(api, never()).getAcademicProfile(any());
+		verify(api, never()).getSchedule(any());
+		verify(api, never()).getTranscript(any());
+		verify(api, never()).getCurriculum(any());
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+	}
+
+	@Test
+	void runDeadlineAlreadyExceeded_failsEveryDataset_withoutCallingSdu() {
+		SduProperties expired = new SduProperties(SduTestFixtures.BASE_URL, SduTestFixtures.CLIENT_ID,
+				SduTestFixtures.REDIRECT_URI, null, SduTestFixtures.FRONTEND_URL, SduTestFixtures.KEY,
+				Duration.ofMinutes(10), Duration.ofSeconds(60), false, null, null, Duration.ofMinutes(2), 4,
+				Duration.ofSeconds(-1));
+		SduSyncServiceImpl deadlineService = newService(expired);
+
+		SduSyncService.SyncResult result = deadlineService.sync(studentId, SyncMode.FULL);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.FAILED);
+		verifyNoInteractions(api);
+		verify(riskService, never()).recalculate(any());
+
+		ArgumentCaptor<SduSyncDataset> saved = ArgumentCaptor.forClass(SduSyncDataset.class);
+		verify(datasetRepository, atLeastOnce()).save(saved.capture());
+		assertThat(saved.getAllValues()).extracting(SduSyncDataset::getErrorCode).contains("deadline_exceeded");
+	}
+
+	@Test
+	void riskIsNotRecalculated_whenAnInputIsFailing_andRecalculatedAfterItRecovers() {
+		when(datasetRepository.findByIdStudentId(studentId)).thenReturn(List.of(
+				dataset("profile", Instant.now(), null, null),
+				dataset("grades", Instant.now(), null, null),
+				dataset("attendance", Instant.now(), null, null),
+				dataset("transcript", null, "sdu_unavailable", null),
+				dataset("curriculum", Instant.now(), null, null),
+				dataset("schedule", Instant.now(), null, null)));
+
+		service.sync(studentId, SyncMode.QUICK);
+		verify(riskService, never()).recalculate(any());
+
+		when(datasetRepository.findByIdStudentId(studentId)).thenReturn(healthyDatasets());
+		service.sync(studentId, SyncMode.FULL);
+		verify(riskService).recalculate(studentId);
 	}
 
 	@Test
@@ -259,6 +382,26 @@ class SduSyncServiceTest {
 
 		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
 		verify(api).getGradePeriods("tok");
+	}
+
+	@Test
+	void manualSync_whenADatasetIsFailing_retriesOnlyThatDataset() {
+		connection.setLastSyncAt(Instant.now().minusSeconds(600));
+		connection.setLastSyncStatus(SyncStatus.PARTIAL);
+		connection.setLastSuccessAt(Instant.now().minusSeconds(600));
+		when(datasetRepository.findByIdStudentId(studentId)).thenReturn(List.of(
+				dataset("profile", Instant.now(), null, null),
+				dataset("grades", Instant.now(), null, null),
+				dataset("attendance", Instant.now(), null, null),
+				dataset("transcript", null, "sdu_unavailable", null),
+				dataset("curriculum", Instant.now(), null, null),
+				dataset("schedule", Instant.now(), null, null)));
+
+		service.syncOnDemand(studentId);
+
+		verify(api).getTranscript("tok");
+		verify(api, never()).getAcademicProfile(any());
+		verify(api, never()).getSchedule(any());
 	}
 
 }
