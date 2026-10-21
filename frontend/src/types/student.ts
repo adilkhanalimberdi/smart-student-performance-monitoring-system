@@ -160,3 +160,43 @@ export interface AdvisorStudent {
   sduStatus: SduConnectionStatus | null;
   lastSyncAt: string | null;
 }
+
+export type AbsenceStatus = 'OK' | 'WARNING' | 'CRITICAL';
+
+export interface AbsenceLimitCourse {
+  lesson: string;
+  absencePercent: number;
+  status: AbsenceStatus;
+  /** Percentage points left before the critical limit. */
+  remainingPercent: number;
+  /** Share of the critical limit already used, 0..100. */
+  usedPercent: number;
+}
+
+export interface AbsenceLimits {
+  warnPercent: number;
+  criticalPercent: number;
+  period: Period | null;
+  courses: AbsenceLimitCourse[];
+  fetchedAt: string | null;
+}
+
+export interface CourseDetail {
+  lesson: string;
+  year: number;
+  term: number;
+  grade: Grade | null;
+  absencePercent: number | null;
+  absenceStatus: AbsenceStatus | null;
+  absenceLimitPercent: number;
+  riskLevel: ApiRiskLevel;
+  schedule: ScheduleEntry[];
+  studyPlan: CurriculumCourse | null;
+  fetchedAt: string | null;
+}
+
+export interface CourseRef {
+  lesson: string;
+  year?: number;
+  term?: number;
+}

@@ -24,6 +24,10 @@ public interface StudentDataService {
 
 	DatasetResponse<CurriculumCourseResponse> getCurriculum(UUID studentId);
 
+	AbsenceLimitResponse getAbsenceLimits(UUID studentId);
+
+	CourseDetailResponse getCourseDetail(UUID studentId, String lesson, Integer year, Integer term);
+
 	SduStatusResponse getSduStatus(UUID studentId);
 
 	List<AlertResponse> getAlerts(UUID userId);

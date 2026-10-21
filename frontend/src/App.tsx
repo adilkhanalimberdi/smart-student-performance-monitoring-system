@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { Role, Page } from './types';
+import type { Role, Page, CourseRef } from './types';
 import { Shell } from './components/Shell';
 import { Login } from './pages/Login';
 import { SduComplete } from './pages/SduComplete';
@@ -12,6 +12,7 @@ import {
   StudentDashboard, StudentGrades,
   StudentTranscript, StudentAlerts
 } from './pages/StudentPages';
+import { CourseDetailPage, AbsenceTracker } from './pages/CoursePages';
 import { StudentSchedule } from './pages/SchedulePage';
 import { SettingsPage } from './pages/SettingsPage';
 import {
@@ -38,6 +39,7 @@ function AppContent() {
   const activePage: Page = role && page === 'login' ? defaultPages[role] : page;
 
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [selectedCourse, setSelectedCourse] = useState<CourseRef | null>(null);
   const [completingSdu, setCompletingSdu] = useState(() => window.location.pathname === SDU_COMPLETE_PATH);
   const [loginError, setLoginError] = useState<string | null>(null);
 
@@ -65,6 +67,11 @@ function AppContent() {
 
   function navigate(p: Page) {
     setPage(p);
+  }
+
+  function openCourse(ref: CourseRef) {
+    setSelectedCourse(ref);
+    setPage('student-course');
   }
 
   function openStudent(id: string) {
@@ -103,6 +110,8 @@ function AppContent() {
         onNavigate={navigate}
         selectedStudentId={selectedStudentId}
         onOpenStudent={openStudent}
+        selectedCourse={selectedCourse}
+        onOpenCourse={openCourse}
       />
     </Shell>
   );
@@ -114,17 +123,24 @@ function PageContent({
   onNavigate,
   selectedStudentId,
   onOpenStudent,
+  selectedCourse,
+  onOpenCourse,
 }: {
   page: Page;
   role: Role;
   onNavigate: (p: Page) => void;
   selectedStudentId: string | null;
   onOpenStudent: (id: string) => void;
+  selectedCourse: CourseRef | null;
+  onOpenCourse: (ref: CourseRef) => void;
 }) {
   switch (page) {
     // Student
-    case 'student-dashboard': return <StudentDashboard onNavigate={onNavigate} />;
-    case 'student-grades': return <StudentGrades />;
+    case 'student-dashboard': return <StudentDashboard onNavigate={onNavigate} onOpenCourse={onOpenCourse} />;
+    case 'student-grades': return <StudentGrades onOpenCourse={onOpenCourse} />;
+    case 'student-absences': return <AbsenceTracker onOpenCourse={onOpenCourse} />;
+    case 'student-course':
+      return <CourseDetailPage course={selectedCourse} onNavigate={onNavigate} onBack={() => onNavigate('student-grades')} />;
     case 'student-schedule': return <StudentSchedule />;
     case 'student-transcript': return <StudentTranscript />;
     case 'student-alerts': return <StudentAlerts />;

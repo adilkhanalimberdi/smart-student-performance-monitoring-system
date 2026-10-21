@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
@@ -122,6 +124,103 @@ public class StudentDataServiceImpl implements StudentDataService {
 				CurriculumCourse::getFetchedAt,
 				c -> new CurriculumCourseResponse(c.getSemester(), c.getCourseCode(), c.getCourseName(), c.getCredits(),
 						c.getEcts(), c.getPassed(), c.getCourseType(), c.getElectiveGroup(), c.getRequisites(), c.getStatus()));
+	}
+
+	@Override
+	public AbsenceLimitResponse getAbsenceLimits(UUID studentId) {
+		List<StudentGrade> grades = studentGradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		List<StudentAttendance> absences = studentAttendanceRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		RiskEvaluator.Config config = riskService.loadConfig();
+		Optional<AcademicPeriod> current = RiskServiceImpl.currentPeriod(grades, absences);
+
+		List<AbsenceLimitResponse.Course> courses = current
+				.map(p -> absences.stream()
+						.filter(a -> a.getYear() == p.year() && a.getTerm() == p.term())
+						.filter(a -> a.getAbsencePercent() != null)
+						.map(a -> toLimitCourse(a, config))
+						.sorted(Comparator.comparing(AbsenceLimitResponse.Course::absencePercent).reversed()
+								.thenComparing(AbsenceLimitResponse.Course::lesson))
+						.toList())
+				.orElse(List.of());
+
+		return new AbsenceLimitResponse(config.absenceWarn(), config.absenceCrit(),
+				current.map(p -> new PeriodResponse(p.year(), p.term())).orElse(null), courses,
+				latest(absences.stream().map(StudentAttendance::getFetchedAt)));
+	}
+
+	@Override
+	public CourseDetailResponse getCourseDetail(UUID studentId, String lesson, Integer year, Integer term) {
+		List<StudentGrade> grades = studentGradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		List<StudentAttendance> absences = studentAttendanceRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
+		String wanted = key(lesson);
+		boolean inPeriod = year != null && term != null;
+
+		// Without an explicit period, the most recent term in which the course appears
+		StudentGrade grade = grades.stream()
+				.filter(g -> key(g.getLesson()).equals(wanted))
+				.filter(g -> !inPeriod || (g.getYear() == year && g.getTerm() == term))
+				.findFirst().orElse(null);
+		StudentAttendance absence = absences.stream()
+				.filter(a -> key(a.getLesson()).equals(wanted))
+				.filter(a -> !inPeriod || (a.getYear() == year && a.getTerm() == term))
+				.findFirst().orElse(null);
+		if (grade == null && absence == null) {
+			throw new ResourceNotFoundException("Course not found: " + lesson);
+		}
+
+		String name = grade != null ? grade.getLesson() : absence.getLesson();
+		int courseYear = grade != null ? grade.getYear() : absence.getYear();
+		int courseTerm = grade != null ? grade.getTerm() : absence.getTerm();
+		RiskEvaluator.Config config = riskService.loadConfig();
+		var gradeValue = grade != null ? grade.getGrade() : null;
+		var absenceValue = absence != null ? absence.getAbsencePercent() : null;
+
+		List<ScheduleEntryResponse> schedule = scheduleEntryRepository.findByStudentIdOrderByCourseCodeAsc(studentId).stream()
+				.filter(s -> s.getCourseName() != null && key(s.getCourseName()).equals(wanted))
+				.map(s -> new ScheduleEntryResponse(s.getCourseCode(), s.getCourseName(), s.getSection(), s.getLessonType(),
+						s.getDayOfWeek(), s.getStartTime(), s.getEndTime(), s.getRoom(), s.getBuilding(), s.getTeacher(),
+						s.getIsOnline()))
+				.toList();
+
+		// The timetable carries the course code, which links the course to its study-plan entry
+		Set<String> codes = new HashSet<>();
+		schedule.forEach(s -> {
+			if (s.courseCode() != null) {
+				codes.add(key(s.courseCode()));
+			}
+		});
+		CurriculumCourseResponse studyPlan = curriculumCourseRepository.findByStudentIdOrderBySemesterAscCourseCodeAsc(studentId).stream()
+				.filter(c -> (c.getCourseName() != null && key(c.getCourseName()).equals(wanted))
+						|| (c.getCourseCode() != null && codes.contains(key(c.getCourseCode()))))
+				.findFirst()
+				.map(c -> new CurriculumCourseResponse(c.getSemester(), c.getCourseCode(), c.getCourseName(), c.getCredits(),
+						c.getEcts(), c.getPassed(), c.getCourseType(), c.getElectiveGroup(), c.getRequisites(), c.getStatus()))
+				.orElse(null);
+
+		GradeResponse gradeResponse = grade == null ? null : new GradeResponse(grade.getYear(), grade.getTerm(), grade.getLesson(),
+				grade.getGrade(), grade.getLetterGrade(), grade.getCredits(), grade.getEcts(), grade.getPfGrade(), grade.getFinGrade());
+
+		return new CourseDetailResponse(name, courseYear, courseTerm, gradeResponse, absenceValue,
+				absenceValue == null ? null : absenceStatus(absenceValue, config), config.absenceCrit(),
+				RiskEvaluator.courseLevel(absenceValue, gradeValue, config), schedule, studyPlan,
+				latest(Stream.of(grade != null ? grade.getFetchedAt() : null, absence != null ? absence.getFetchedAt() : null)));
+	}
+
+	private static AbsenceLimitResponse.Course toLimitCourse(StudentAttendance a, RiskEvaluator.Config config) {
+		BigDecimal percent = a.getAbsencePercent();
+		BigDecimal crit = config.absenceCrit();
+		BigDecimal hundred = new BigDecimal("100");
+		BigDecimal remaining = crit.subtract(percent).max(BigDecimal.ZERO);
+		BigDecimal used = crit.signum() <= 0 ? hundred
+				: percent.multiply(hundred).divide(crit, 0, RoundingMode.HALF_UP).min(hundred);
+		return new AbsenceLimitResponse.Course(a.getLesson(), percent, absenceStatus(percent, config), remaining, used);
+	}
+
+	private static String absenceStatus(BigDecimal percent, RiskEvaluator.Config config) {
+		if (percent.compareTo(config.absenceCrit()) >= 0) {
+			return "CRITICAL";
+		}
+		return percent.compareTo(config.absenceWarn()) >= 0 ? "WARNING" : "OK";
 	}
 
 	@Override
