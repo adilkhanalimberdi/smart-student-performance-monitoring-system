@@ -130,6 +130,10 @@ public class SduApiClient {
 		return get(accessToken, API + "/grades/periods", SduPeriodsResponse.class);
 	}
 
+	public SduPeriodsResponse getAttendancePeriods(String accessToken) {
+		return get(accessToken, API + "/attendance/periods", SduPeriodsResponse.class);
+	}
+
 	/**
 	 * Grades of one period, or of every period SDU offers when year and term are null.
 	 */
