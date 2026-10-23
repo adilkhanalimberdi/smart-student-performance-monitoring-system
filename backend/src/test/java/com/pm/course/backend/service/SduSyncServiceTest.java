@@ -7,6 +7,7 @@ import com.pm.course.backend.integration.sdu.SduTestFixtures;
 import com.pm.course.backend.integration.sdu.TokenCipher;
 import com.pm.course.backend.integration.sdu.dto.*;
 import com.pm.course.backend.model.entity.SduConnection;
+import com.pm.course.backend.model.entity.StudentAttendance;
 import com.pm.course.backend.model.entity.StudentGrade;
 import com.pm.course.backend.model.entity.StudentProfile;
 import com.pm.course.backend.model.entity.User;
@@ -212,6 +213,52 @@ class SduSyncServiceTest {
 		verify(api).getAttendance("tok", 2026, 1);
 		// Saved terms are not proof of what SDU offers, so nothing is deleted
 		verify(gradeRepository, never()).deleteByStudentIdAndPeriod(studentId, 2025, 2);
+	}
+
+	@SuppressWarnings("unchecked")
+	@Test
+	void termRowsLabelledDifferentlyOrNotAtAll_areKeptUnderTheTermAskedFor() {
+		when(api.getGrades("tok", 2026, 1)).thenReturn(new SduGradesResponse(
+				List.of(new SduGrade("INF 202", 2027, 1, 80, "B", 5, 5, null, null)), null));
+		when(api.getAttendance("tok", 2026, 1)).thenReturn(new SduAttendanceResponse(
+				List.of(new SduAttendance("INF 202", null, null, 10)), null));
+
+		service.sync(studentId, SyncMode.QUICK);
+
+		ArgumentCaptor<List<StudentGrade>> grades = ArgumentCaptor.forClass(List.class);
+		verify(gradeRepository).saveAll(grades.capture());
+		assertThat(grades.getValue()).singleElement()
+				.satisfies(g -> assertThat(new int[]{g.getYear(), g.getTerm()}).containsExactly(2026, 1));
+		ArgumentCaptor<List<StudentAttendance>> absences = ArgumentCaptor.forClass(List.class);
+		verify(attendanceRepository).saveAll(absences.capture());
+		assertThat(absences.getValue()).singleElement()
+				.satisfies(a -> assertThat(new int[]{a.getYear(), a.getTerm()}).containsExactly(2026, 1));
+	}
+
+	@Test
+	void termAnswerWithRowsOfSeveralOtherTerms_keepsSavedData() {
+		when(api.getGrades("tok", 2026, 1)).thenReturn(new SduGradesResponse(List.of(
+				new SduGrade("INF 202", 2024, 1, 80, "B", 5, 5, null, null),
+				new SduGrade("MAT 101", 2024, 2, 70, "C", 5, 5, null, null)), null));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.PARTIAL);
+		verify(gradeRepository, never()).deleteByStudentIdAndPeriod(studentId, 2026, 1);
+	}
+
+	@Test
+	void fullSync_everyTermEmpty_readsAllTermsAtOnce() {
+		when(api.getGrades("tok", 2026, 1)).thenReturn(new SduGradesResponse(List.of(), null));
+		when(api.getGrades("tok", 2025, 2)).thenReturn(new SduGradesResponse(List.of(), null));
+		when(api.getGrades("tok", null, null)).thenReturn(new SduGradesResponse(
+				List.of(new SduGrade("INF 202", 2026, 1, 80, "B", 5, 5, null, null)), null));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.FULL);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+		verify(api).getGrades("tok", null, null);
+		verify(api, never()).getAttendance("tok", null, null);
 	}
 
 	@Test

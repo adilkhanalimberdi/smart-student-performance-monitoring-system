@@ -20,13 +20,20 @@ public final class SduDataMapper {
 	}
 
 	public static List<StudentGrade> grades(UUID studentId, SduGradesResponse response) {
+		return grades(studentId, response, null, null);
+	}
+
+	/**
+	 * Rows without a year or term take the given ones: a one-term response may leave them out.
+	 */
+	public static List<StudentGrade> grades(UUID studentId, SduGradesResponse response, Integer year, Integer term) {
 		Instant fetchedAt = instantOrNow(response.fetchedAt());
 		return nullToEmpty(response.grades()).stream()
-				.filter(g -> text(g.lesson()) != null && g.year() != null && g.term() != null)
+				.filter(g -> text(g.lesson()) != null && orElse(g.year(), year) != null && orElse(g.term(), term) != null)
 				.map(g -> StudentGrade.builder()
 						.studentId(studentId)
-						.year(g.year())
-						.term(g.term())
+						.year(orElse(g.year(), year))
+						.term(orElse(g.term(), term))
 						.lesson(text(g.lesson(), 255))
 						.grade(decimal(g.grade()))
 						.letterGrade(text(g.letterGrade(), 8))
@@ -40,13 +47,20 @@ public final class SduDataMapper {
 	}
 
 	public static List<StudentAttendance> attendance(UUID studentId, SduAttendanceResponse response) {
+		return attendance(studentId, response, null, null);
+	}
+
+	/**
+	 * Rows without a year or term take the given ones: a one-term response may leave them out.
+	 */
+	public static List<StudentAttendance> attendance(UUID studentId, SduAttendanceResponse response, Integer year, Integer term) {
 		Instant fetchedAt = instantOrNow(response.fetchedAt());
 		return nullToEmpty(response.attendance()).stream()
-				.filter(a -> text(a.lesson()) != null && a.year() != null && a.term() != null)
+				.filter(a -> text(a.lesson()) != null && orElse(a.year(), year) != null && orElse(a.term(), term) != null)
 				.map(a -> StudentAttendance.builder()
 						.studentId(studentId)
-						.year(a.year())
-						.term(a.term())
+						.year(orElse(a.year(), year))
+						.term(orElse(a.term(), term))
 						.lesson(text(a.lesson(), 255))
 						.absencePercent(decimal(a.absencePercent()))
 						.fetchedAt(fetchedAt)
@@ -126,6 +140,10 @@ public final class SduDataMapper {
 		profile.setSduAdvisorName(text(academic.advisor(), 255));
 		profile.setGrantType(text(academic.grantType(), 255));
 		profile.setSduStatus(text(academic.sduStatus(), 255));
+	}
+
+	private static Integer orElse(Integer value, Integer fallback) {
+		return value != null ? value : fallback;
 	}
 
 	private static <T> List<T> nullToEmpty(List<T> list) {
