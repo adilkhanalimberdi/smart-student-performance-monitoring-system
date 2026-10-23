@@ -182,6 +182,39 @@ class SduSyncServiceTest {
 	}
 
 	@Test
+	void gradePeriodsDown_usesAttendancePeriodsAndStillSyncsData() {
+		when(api.getGradePeriods("tok")).thenThrow(
+				new SduApiException(SduApiException.Reason.UPSTREAM, 502, "upstream_unavailable", "502"));
+		when(api.getAttendancePeriods("tok")).thenReturn(new SduPeriodsResponse(
+				List.of(new SduPeriod(2025, 2), new SduPeriod(2026, 1)), null));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.QUICK);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+		verify(api).getGrades("tok", 2026, 1);
+		verify(api).getAttendance("tok", 2026, 1);
+		verify(gradeRepository).saveAll(anyList());
+	}
+
+	@Test
+	void bothPeriodListsDown_usesSavedTerms() {
+		when(api.getGradePeriods("tok")).thenThrow(
+				new SduApiException(SduApiException.Reason.UPSTREAM, 502, "upstream_unavailable", "502"));
+		when(api.getAttendancePeriods("tok")).thenThrow(
+				new SduApiException(SduApiException.Reason.UPSTREAM, 502, "upstream_unavailable", "502"));
+		when(gradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId)).thenReturn(List.of(
+				StudentGrade.builder().studentId(studentId).year(2026).term(1).lesson("INF 202").build()));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.FULL);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+		verify(api).getGrades("tok", 2026, 1);
+		verify(api).getAttendance("tok", 2026, 1);
+		// Saved terms are not proof of what SDU offers, so nothing is deleted
+		verify(gradeRepository, never()).deleteByStudentIdAndPeriod(studentId, 2025, 2);
+	}
+
+	@Test
 	void failedDataset_keepsOldData_andOthersStillSync() {
 		when(api.getSchedule("tok")).thenThrow(
 				new SduApiException(SduApiException.Reason.UPSTREAM, 504, "upstream_timeout", "504"));
