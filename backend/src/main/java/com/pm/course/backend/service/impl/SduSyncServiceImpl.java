@@ -132,8 +132,8 @@ public class SduSyncServiceImpl implements SduSyncService {
 	}
 
 	/**
-	 * Datasets are read from SDU in parallel, and grades and absences one period at a time: asking SDU for every
-	 * period in one request is slow and runs into its 90 second budget for students with many terms.
+	 * Grades and absences are read first, one period and one request at a time, with nothing else in flight: SDU
+	 * answers 502 to them while other requests of the same student are running. The other datasets follow in parallel.
 	 */
 	private SyncResult doSync(UUID studentId, SyncMode mode) {
 		SduConnection connection = sduConnectionRepository.findById(studentId)
@@ -151,9 +151,8 @@ public class SduSyncServiceImpl implements SduSyncService {
 		long started = System.nanoTime();
 
 		log.info("SDU {} sync started for student {}", mode, studentId);
+		syncTerms(run, mode);
 		List<Runnable> tasks = new ArrayList<>();
-		// Terms first: the current term is what the dashboard shows
-		tasks.add(() -> syncTerms(run, mode));
 		tasks.add(() -> run.dataset(PROFILE, () -> syncAcademicProfile(run)));
 		tasks.add(() -> run.dataset(SCHEDULE, () -> syncSchedule(run)));
 		if (mode == SyncMode.FULL) {
@@ -242,9 +241,8 @@ public class SduSyncServiceImpl implements SduSyncService {
 			if (listError != null) {
 				// No term list and nothing saved: ask SDU for every term at once, which needs no list
 				log.warn("SDU sync of terms for student {} falls back to reading all terms at once", run.studentId);
-				parallel(List.of(
-						() -> run.dataset(GRADES, () -> syncAllGrades(run)),
-						() -> run.dataset(ATTENDANCE, () -> syncAllAttendance(run))));
+				run.dataset(GRADES, () -> syncAllGrades(run));
+				run.dataset(ATTENDANCE, () -> syncAllAttendance(run));
 			}
 			return;
 		}
@@ -255,28 +253,26 @@ public class SduSyncServiceImpl implements SduSyncService {
 
 		List<AcademicPeriod> wantedGrades = mode == SyncMode.FULL ? periods : periods.subList(0, 1);
 		List<AcademicPeriod> wantedAttendance = mode == SyncMode.FULL ? attendancePeriods : attendancePeriods.subList(0, 1);
-		List<Runnable> tasks = new ArrayList<>();
 		for (AcademicPeriod period : wantedGrades) {
-			tasks.add(() -> run.dataset(GRADES, () -> syncGrades(run, period)));
+			run.dataset(GRADES, () -> syncGrades(run, period));
 		}
 		for (AcademicPeriod period : wantedAttendance) {
-			tasks.add(() -> run.dataset(ATTENDANCE, () -> syncAttendance(run, period)));
+			run.dataset(ATTENDANCE, () -> syncAttendance(run, period));
 		}
-		parallel(tasks);
 
 		// Every term read one at a time came back empty: ask SDU for every term at once before showing nothing
 		if (mode == SyncMode.FULL && run.fatal.get() == null) {
-			List<Runnable> fallbacks = new ArrayList<>();
-			if (run.gradeRows.get() == 0 && !run.failures.containsKey(GRADES)) {
-				fallbacks.add(() -> run.dataset(GRADES, () -> syncAllGrades(run)));
-			}
-			if (run.attendanceRows.get() == 0 && !run.failures.containsKey(ATTENDANCE)) {
-				fallbacks.add(() -> run.dataset(ATTENDANCE, () -> syncAllAttendance(run)));
-			}
-			if (!fallbacks.isEmpty()) {
+			boolean gradesEmpty = run.gradeRows.get() == 0 && !run.failures.containsKey(GRADES);
+			boolean attendanceEmpty = run.attendanceRows.get() == 0 && !run.failures.containsKey(ATTENDANCE);
+			if (gradesEmpty || attendanceEmpty) {
 				log.warn("SDU terms read one at a time for student {} were empty ({} grades, {} absences), reading all terms at once",
 						run.studentId, run.gradeRows.get(), run.attendanceRows.get());
-				parallel(fallbacks);
+				if (gradesEmpty) {
+					run.dataset(GRADES, () -> syncAllGrades(run));
+				}
+				if (attendanceEmpty) {
+					run.dataset(ATTENDANCE, () -> syncAllAttendance(run));
+				}
 				return;
 			}
 		}

@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.mockito.stubbing.Answer;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -32,6 +33,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -259,6 +263,49 @@ class SduSyncServiceTest {
 		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
 		verify(api).getGrades("tok", null, null);
 		verify(api, never()).getAttendance("tok", null, null);
+	}
+
+	@Test
+	void gradesAndAbsences_areReadOneRequestAtATime_withNothingElseInFlight() {
+		AtomicInteger inFlight = new AtomicInteger();
+		AtomicInteger termCalls = new AtomicInteger();
+		AtomicBoolean overlapped = new AtomicBoolean();
+		Function<Object, Answer<Object>> termCall = value -> invocation -> {
+			termCalls.incrementAndGet();
+			if (inFlight.incrementAndGet() > 1) {
+				overlapped.set(true);
+			}
+			Thread.sleep(20);
+			inFlight.decrementAndGet();
+			termCalls.decrementAndGet();
+			return value;
+		};
+		Function<Object, Answer<Object>> otherCall = value -> invocation -> {
+			if (termCalls.get() > 0) {
+				overlapped.set(true);
+			}
+			inFlight.incrementAndGet();
+			Thread.sleep(20);
+			inFlight.decrementAndGet();
+			return value;
+		};
+		SduPeriodsResponse periods = new SduPeriodsResponse(List.of(new SduPeriod(2025, 2), new SduPeriod(2026, 1)), null);
+		when(api.getGradePeriods("tok")).thenAnswer(termCall.apply(periods));
+		when(api.getAttendancePeriods("tok")).thenAnswer(termCall.apply(periods));
+		when(api.getGrades(eq("tok"), any(), any())).thenAnswer(termCall.apply(new SduGradesResponse(
+				List.of(new SduGrade("INF 202", 2026, 1, 80, "B", 5, 5, null, null)), null)));
+		when(api.getAttendance(eq("tok"), any(), any())).thenAnswer(termCall.apply(new SduAttendanceResponse(
+				List.of(new SduAttendance("INF 202", 2026, 1, 10)), null)));
+		when(api.getAcademicProfile("tok")).thenAnswer(otherCall.apply(new SduAcademicProfile("CS", "Dr. Advisor", null, null, null)));
+		when(api.getSchedule("tok")).thenAnswer(otherCall.apply(new SduScheduleResponse(List.of(), null)));
+		when(api.getTranscript("tok")).thenAnswer(otherCall.apply(new SduCoursesResponse(List.of(), null)));
+		when(api.getCurriculum("tok")).thenAnswer(otherCall.apply(new SduCoursesResponse(List.of(), null)));
+
+		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.FULL);
+
+		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
+		assertThat(overlapped).isFalse();
+		verify(api, times(2)).getGrades(eq("tok"), any(), any());
 	}
 
 	@Test
