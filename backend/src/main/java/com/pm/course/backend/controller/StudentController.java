@@ -55,6 +55,21 @@ public class StudentController {
 		return ResponseEntity.ok(ApiResponse.success(studentDataService.getAbsences(me.getId(), year, term)));
 	}
 
+	@GetMapping("/absence-limits")
+	public ResponseEntity<ApiResponse<AbsenceLimitResponse>> getAbsenceLimits(@AuthenticationPrincipal CustomUserDetails me) {
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getAbsenceLimits(me.getId())));
+	}
+
+	@GetMapping("/course")
+	public ResponseEntity<ApiResponse<CourseDetailResponse>> getCourseDetail(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@RequestParam String lesson,
+			@RequestParam(required = false) Integer year,
+			@RequestParam(required = false) Integer term
+	) {
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getCourseDetail(me.getId(), lesson, year, term)));
+	}
+
 	@GetMapping("/schedule")
 	public ResponseEntity<ApiResponse<DatasetResponse<ScheduleEntryResponse>>> getSchedule(@AuthenticationPrincipal CustomUserDetails me) {
 		return ResponseEntity.ok(ApiResponse.success(studentDataService.getSchedule(me.getId())));

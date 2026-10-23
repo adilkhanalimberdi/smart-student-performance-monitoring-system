@@ -2,6 +2,9 @@ import apiClient from './api';
 import type {
   ApiResponse,
   Absence,
+  AbsenceLimits,
+  CourseDetail,
+  CourseRef,
   AcademicAlert,
   CurriculumCourse,
   Dataset,
@@ -27,6 +30,8 @@ export const studentService = {
   getPeriods: () => get<Period[]>('/student/periods'),
   getGrades: (period?: Period) => get<Dataset<Grade>>('/student/grades', period ? { ...period } : undefined),
   getAbsences: (period?: Period) => get<Dataset<Absence>>('/student/absences', period ? { ...period } : undefined),
+  getAbsenceLimits: () => get<AbsenceLimits>('/student/absence-limits'),
+  getCourse: (ref: CourseRef) => get<CourseDetail>('/student/course', { ...ref }),
   getSchedule: () => get<Dataset<ScheduleEntry>>('/student/schedule'),
   getTranscript: () => get<Dataset<TranscriptRecord>>('/student/transcript'),
   getCurriculum: () => get<Dataset<CurriculumCourse>>('/student/curriculum'),

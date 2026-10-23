@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChevronRight, TrendingUp } from 'lucide-react';
 import {
@@ -9,11 +9,11 @@ import {
 } from '../components';
 import type {
   Page, Period, StudentDashboard as Dashboard, Grade, Absence,
-  AcademicAlert, CourseStatus, RiskPoint, SduStatus, TranscriptRecord,
+  AcademicAlert, CourseRef, CourseStatus, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed,
 } from '../utils';
 import { cn } from '../utils/cn';
 
@@ -157,13 +157,14 @@ export function AbsenceValue({ value }: { value: number | null }) {
   return <span className="font-medium text-fg">{fmtNum(value, 0)}%</span>;
 }
 
-export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retrying }: {
+export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retrying, onOpenCourse }: {
   courses: CourseStatus[];
   period: Period | null;
   fetchedAt: string | null;
   sdu?: SduStatus;
   onRetry?: () => void;
   retrying?: boolean;
+  onOpenCourse?: (ref: CourseRef) => void;
 }) {
   return (
     <div className="mb-6">
@@ -187,7 +188,11 @@ export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retry
       ) : (
         <Table headers={COURSE_HEADERS} className="fade-in">
           {courses.map(course => (
-            <TR key={course.lesson} riskLevel={toRiskLevel(course.riskLevel)}>
+            <TR
+              key={course.lesson}
+              riskLevel={toRiskLevel(course.riskLevel)}
+              onClick={onOpenCourse ? () => onOpenCourse({ lesson: course.lesson }) : undefined}
+            >
               <TD><span className="font-medium text-fg">{course.lesson}</span></TD>
               <TD mono>{fmtNum(course.grade, 1)}</TD>
               <TD muted>{course.letterGrade || '—'}</TD>
@@ -256,29 +261,6 @@ function usePolling(reload: () => void, intervalMs: number) {
   }, [reload, intervalMs]);
 }
 
-/** Runs a by-hand SDU sync, then reloads; failures stay quiet because the page shows what is missing. */
-function useManualSync(afterSync: () => void) {
-  const [syncing, setSyncing] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const after = useRef(afterSync);
-  useEffect(() => {
-    after.current = afterSync;
-  });
-  const run = useCallback(async () => {
-    setSyncing(true);
-    setFailed(false);
-    try {
-      await studentService.sync();
-    } catch {
-      setFailed(true);
-    } finally {
-      setSyncing(false);
-      after.current();
-    }
-  }, []);
-  return { run, syncing, failed };
-}
-
 function DashboardSkeleton() {
   return (
     <div role="status" aria-live="polite">
@@ -299,7 +281,7 @@ function DashboardSkeleton() {
   );
 }
 
-export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void }) {
+export function StudentDashboard({ onNavigate, onOpenCourse }: { onNavigate: (p: Page) => void; onOpenCourse: (ref: CourseRef) => void }) {
   const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
   const manual = useManualSync(reload);
   const autoSynced = useRef(false);
@@ -355,6 +337,7 @@ export function StudentDashboard({ onNavigate }: { onNavigate: (p: Page) => void
         sdu={status}
         onRetry={manual.run}
         retrying={busy}
+        onOpenCourse={onOpenCourse}
       />
       <RiskTrend points={data.riskHistory} pending={sduPending(status)} />
 
@@ -404,7 +387,9 @@ function mergeGradesAndAbsences(grades: Grade[], absences: Absence[]) {
   return [...rows.values()].sort((a, b) => b.year - a.year || b.term - a.term || a.lesson.localeCompare(b.lesson));
 }
 
-export function GradesTable({ grades, absences }: { grades: Grade[]; absences: Absence[] }) {
+export function GradesTable({ grades, absences, onOpenCourse }: {
+  grades: Grade[]; absences: Absence[]; onOpenCourse?: (ref: CourseRef) => void;
+}) {
   const rows = mergeGradesAndAbsences(grades, absences);
   if (rows.length === 0) {
     return <EmptyState title="No grades for this term" description="SDU has not returned any grades or absences for this term." />;
@@ -412,7 +397,10 @@ export function GradesTable({ grades, absences }: { grades: Grade[]; absences: A
   return (
     <Table headers={GRADE_HEADERS} className="fade-in">
       {rows.map(row => (
-        <TR key={`${row.year}-${row.term}-${row.lesson}`}>
+        <TR
+          key={`${row.year}-${row.term}-${row.lesson}`}
+          onClick={onOpenCourse ? () => onOpenCourse({ lesson: row.lesson, year: row.year, term: row.term }) : undefined}
+        >
           <TD><span className="font-medium text-fg">{row.lesson}</span></TD>
           <TD muted>{termLabel(row.year, row.term)}</TD>
           <TD mono>{fmtNum(row.grade?.grade, 1)}</TD>
@@ -435,7 +423,7 @@ function GradesSkeleton({ label = 'Loading grades from SDU...' }: { label?: stri
   );
 }
 
-export function StudentGrades() {
+export function StudentGrades({ onOpenCourse }: { onOpenCourse: (ref: CourseRef) => void }) {
   const periods = useLoad(() => studentService.getPeriods());
   const [selected, setSelected] = useState<string>('');
 
@@ -477,7 +465,7 @@ export function StudentGrades() {
   } else if (rowCount === 0 && sduFailed(sdu, 'grades', 'attendance')) {
     body = <SduUnavailable what="grades and absences" onRetry={manual.run} busy={manual.syncing} />;
   } else if (data.data) {
-    body = <GradesTable grades={data.data[0].items} absences={data.data[1].items} />;
+    body = <GradesTable grades={data.data[0].items} absences={data.data[1].items} onOpenCourse={onOpenCourse} />;
   }
 
   return (
