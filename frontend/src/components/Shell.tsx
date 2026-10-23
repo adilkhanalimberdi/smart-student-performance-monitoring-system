@@ -5,7 +5,7 @@ import { cn } from '../utils/cn';
 import { useMediaQuery } from '../utils/useMediaQuery';
 import {
   LayoutDashboard, ClipboardList, FileText, Bell, CalendarDays,
-  Users, Settings, LogOut, ChevronDown,
+  Users, Settings, LogOut, ChevronDown, AlertTriangle,
   Sun, Moon, PanelLeftClose, PanelLeftOpen,
   GraduationCap, BarChart2, Sliders,
 } from 'lucide-react';
@@ -16,6 +16,7 @@ const navByRole: Record<Role, NavItem[]> = {
   student: [
     { label: 'Dashboard', page: 'student-dashboard', icon: <LayoutDashboard size={15} /> },
     { label: 'Grades & Absences', page: 'student-grades', icon: <ClipboardList size={15} /> },
+    { label: 'Absence Limits', page: 'student-absences', icon: <AlertTriangle size={15} /> },
     { label: 'Schedule', page: 'student-schedule', icon: <CalendarDays size={15} /> },
     { label: 'Transcript', page: 'student-transcript', icon: <FileText size={15} /> },
     { label: 'Alerts', page: 'student-alerts', icon: <Bell size={15} /> },
