@@ -199,14 +199,7 @@ public class SduSyncServiceImpl implements SduSyncService {
 	private void syncTerms(Run run, SyncMode mode) {
 		List<AcademicPeriod> periods;
 		try {
-			SduPeriodsResponse response = run.call(sduApiClient::getGradePeriods);
-			periods = Optional.ofNullable(response.periods()).orElse(List.of()).stream()
-					.filter(Objects::nonNull)
-					.filter(p -> p.year() != null && p.term() != null)
-					.map(p -> new AcademicPeriod(p.year(), p.term()))
-					.distinct()
-					.sorted(Comparator.reverseOrder())
-					.toList();
+			periods = periodsOf(run.call(sduApiClient::getGradePeriods));
 		} catch (RuntimeException e) {
 			run.fail(GRADES, e);
 			run.fail(ATTENDANCE, e);
@@ -216,16 +209,36 @@ public class SduSyncServiceImpl implements SduSyncService {
 			return;
 		}
 
-		List<AcademicPeriod> wanted = mode == SyncMode.FULL ? periods : periods.subList(0, 1);
+		// SDU lists the terms it has absences for separately from the terms it has grades for; asking for an
+		// absence term that is not offered there is slow or fails. If that list is unavailable, use the grade terms.
+		List<AcademicPeriod> attendancePeriods = periods;
+		try {
+			List<AcademicPeriod> offered = periodsOf(run.call(sduApiClient::getAttendancePeriods));
+			if (!offered.isEmpty()) {
+				attendancePeriods = offered;
+			}
+		} catch (RuntimeException e) {
+			if (e instanceof AbortedException || (e instanceof SduApiException api && api.getReason() == SduApiException.Reason.UNAUTHORIZED)) {
+				run.fail(ATTENDANCE, e);
+				return;
+			}
+			log.warn("SDU attendance periods for student {} unavailable, using grade periods: {}", run.studentId, e.getMessage());
+		}
+
+		List<AcademicPeriod> wantedGrades = mode == SyncMode.FULL ? periods : periods.subList(0, 1);
+		List<AcademicPeriod> wantedAttendance = mode == SyncMode.FULL ? attendancePeriods : attendancePeriods.subList(0, 1);
 		List<Runnable> tasks = new ArrayList<>();
-		for (AcademicPeriod period : wanted) {
+		for (AcademicPeriod period : wantedGrades) {
 			tasks.add(() -> run.dataset(GRADES, () -> syncGrades(run, period)));
+		}
+		for (AcademicPeriod period : wantedAttendance) {
 			tasks.add(() -> run.dataset(ATTENDANCE, () -> syncAttendance(run, period)));
 		}
 		parallel(tasks);
 
 		if (mode == SyncMode.FULL && run.fatal.get() == null) {
 			Set<AcademicPeriod> offered = Set.copyOf(periods);
+			Set<AcademicPeriod> offeredAttendance = Set.copyOf(attendancePeriods);
 			if (!run.failures.containsKey(GRADES)) {
 				transactionTemplate.executeWithoutResult(tx -> studentGradeRepository
 						.findByStudentIdOrderByYearDescTermDescLessonAsc(run.studentId).stream()
@@ -238,11 +251,24 @@ public class SduSyncServiceImpl implements SduSyncService {
 				transactionTemplate.executeWithoutResult(tx -> studentAttendanceRepository
 						.findByStudentIdOrderByYearDescTermDescLessonAsc(run.studentId).stream()
 						.map(a -> new AcademicPeriod(a.getYear(), a.getTerm()))
-						.filter(p -> !offered.contains(p))
+						.filter(p -> !offeredAttendance.contains(p))
 						.distinct()
 						.forEach(p -> studentAttendanceRepository.deleteByStudentIdAndPeriod(run.studentId, p.year(), p.term())));
 			}
 		}
+	}
+
+	private static List<AcademicPeriod> periodsOf(SduPeriodsResponse response) {
+		if (response == null || response.periods() == null) {
+			return List.of();
+		}
+		return response.periods().stream()
+				.filter(Objects::nonNull)
+				.filter(p -> p.year() != null && p.term() != null)
+				.map(p -> new AcademicPeriod(p.year(), p.term()))
+				.distinct()
+				.sorted(Comparator.reverseOrder())
+				.toList();
 	}
 
 	private void syncGrades(Run run, AcademicPeriod period) {
