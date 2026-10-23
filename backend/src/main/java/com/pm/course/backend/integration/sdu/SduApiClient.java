@@ -16,8 +16,11 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +36,7 @@ public class SduApiClient {
 	private static final String API = "/api/integrations/v1";
 	private static final int MAX_ATTEMPTS = 3;
 	private static final Duration MAX_RETRY_DELAY = Duration.ofSeconds(15);
+	private static final double JITTER_RATIO = 0.2;
 	private static final Pattern OAUTH_ERROR = Pattern.compile("\"error\"\\s*:\\s*\"([a-z_]+)\"");
 
 	private final SduProperties properties;
@@ -178,7 +182,7 @@ public class SduApiClient {
 	}
 
 	/**
-	 * Bounded retries for 429/502/503/504 and network failures only.
+	 * Bounded retries for 429/5xx and network failures only.
 	 */
 	private <T> T withRetry(String operation, Supplier<T> action) {
 		for (int attempt = 1; ; attempt++) {
@@ -188,15 +192,27 @@ public class SduApiClient {
 				if (attempt >= MAX_ATTEMPTS) {
 					throw e.getCause();
 				}
-				Duration delay = e.retryAfter != null ? e.retryAfter : Duration.ofSeconds(2L * attempt);
+				Duration delay = e.retryAfter != null ? e.retryAfter : jitter(exponentialBackoff(attempt));
 				if (delay.compareTo(MAX_RETRY_DELAY) > 0) {
 					delay = MAX_RETRY_DELAY;
 				}
-				log.warn("SDU {} failed with status {}, retrying in {}s (attempt {}/{})",
-						operation, e.getCause().getStatus(), delay.toSeconds(), attempt, MAX_ATTEMPTS);
+				log.warn("SDU {} failed with status {}, retrying in {}ms (attempt {}/{})",
+						operation, e.getCause().getStatus(), delay.toMillis(), attempt, MAX_ATTEMPTS);
 				sleep(delay);
 			}
 		}
+	}
+
+	private static Duration exponentialBackoff(int attempt) {
+		return Duration.ofSeconds(2L << (attempt - 1));
+	}
+
+	/**
+	 * +/-20% jitter so students retrying at the same time don't all hit SDU again together.
+	 */
+	protected Duration jitter(Duration base) {
+		double factor = 1 + ThreadLocalRandom.current().nextDouble(-JITTER_RATIO, JITTER_RATIO);
+		return Duration.ofMillis(Math.round(base.toMillis() * factor));
 	}
 
 	protected void sleep(Duration delay) {
@@ -214,7 +230,8 @@ public class SduApiClient {
 		} catch (RestClientResponseException e) {
 			throw translate(operation, e);
 		} catch (ResourceAccessException e) {
-			throw new SduRetryableException(new SduApiException(SduApiException.Reason.UPSTREAM, 0, "network_error",
+			String code = isTimeout(e) ? "timeout" : "sdu_unavailable";
+			throw new SduRetryableException(new SduApiException(SduApiException.Reason.UPSTREAM, 0, code,
 					"SDU " + operation + " is unreachable: " + e.getMessage(), e), null);
 		} catch (RestClientException e) {
 			throw new SduApiException(SduApiException.Reason.UPSTREAM, 0, "invalid_response",
@@ -242,19 +259,31 @@ public class SduApiClient {
 				yield new SduApiException(SduApiException.Reason.RECONNECT_REQUIRED, status, code, message);
 			}
 			case 422 -> new SduApiException(SduApiException.Reason.INVALID_REQUEST, status, "invalid_parameters", message);
-			case 429, 502, 503, 504 -> new SduRetryableException(
+			case 429, 500, 502, 503, 504 -> new SduRetryableException(
 					new SduApiException(SduApiException.Reason.UPSTREAM, status, upstreamCode(status), message),
 					retryAfter(e.getResponseHeaders()));
 			default -> new SduApiException(SduApiException.Reason.UPSTREAM, status, "upstream_error", message);
 		};
 	}
 
+	/**
+	 * The final, stable failure code the sync stores once retries are exhausted.
+	 */
 	private static String upstreamCode(int status) {
 		return switch (status) {
 			case 429 -> "rate_limited";
-			case 504 -> "upstream_timeout";
-			default -> "upstream_unavailable";
+			case 504 -> "timeout";
+			default -> "sdu_unavailable";
 		};
+	}
+
+	private static boolean isTimeout(Throwable e) {
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static String oauthError(String body) {
