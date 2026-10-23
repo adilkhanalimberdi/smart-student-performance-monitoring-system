@@ -36,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
@@ -263,6 +264,25 @@ public class SduSyncServiceImpl implements SduSyncService {
 		}
 		parallel(tasks);
 
+		// Every term read one at a time came back empty: ask SDU for every term at once before showing nothing
+		if (mode == SyncMode.FULL && run.fatal.get() == null) {
+			List<Runnable> fallbacks = new ArrayList<>();
+			if (run.gradeRows.get() == 0 && !run.failures.containsKey(GRADES)) {
+				fallbacks.add(() -> run.dataset(GRADES, () -> syncAllGrades(run)));
+			}
+			if (run.attendanceRows.get() == 0 && !run.failures.containsKey(ATTENDANCE)) {
+				fallbacks.add(() -> run.dataset(ATTENDANCE, () -> syncAllAttendance(run)));
+			}
+			if (!fallbacks.isEmpty()) {
+				log.warn("SDU terms read one at a time for student {} were empty ({} grades, {} absences), reading all terms at once",
+						run.studentId, run.gradeRows.get(), run.attendanceRows.get());
+				parallel(fallbacks);
+				return;
+			}
+		}
+		log.info("SDU sync of terms for student {} saved {} grades and {} absences over {} terms",
+				run.studentId, run.gradeRows.get(), run.attendanceRows.get(), wantedGrades.size());
+
 		if (mode == SyncMode.FULL && run.fatal.get() == null) {
 			Set<AcademicPeriod> offered = Set.copyOf(periods);
 			Set<AcademicPeriod> offeredAttendance = Set.copyOf(attendancePeriods);
@@ -323,13 +343,40 @@ public class SduSyncServiceImpl implements SduSyncService {
 
 	private void syncGrades(Run run, AcademicPeriod period) {
 		SduGradesResponse response = run.call(token -> sduApiClient.getGrades(token, period.year(), period.term()));
-		List<StudentGrade> grades = SduDataMapper.grades(run.studentId, response).stream()
-				.filter(g -> g.getYear() == period.year() && g.getTerm() == period.term())
-				.toList();
+		List<StudentGrade> grades = inPeriod(run, GRADES, period,
+				SduDataMapper.grades(run.studentId, response, period.year(), period.term()),
+				g -> new AcademicPeriod(g.getYear(), g.getTerm()),
+				g -> {
+					g.setYear(period.year());
+					g.setTerm(period.term());
+				});
 		transactionTemplate.executeWithoutResult(tx -> {
 			studentGradeRepository.deleteByStudentIdAndPeriod(run.studentId, period.year(), period.term());
 			studentGradeRepository.saveAll(grades);
 		});
+		run.gradeRows.addAndGet(grades.size());
+	}
+
+	/**
+	 * The rows of a one-term answer that belong to that term. When none carry the term asked for but all carry one
+	 * other term, SDU labels terms in its data differently from its term list: the rows are the term asked for and
+	 * are kept. Rows of several other terms mean SDU ignored the term, so the term keeps its saved data.
+	 */
+	private static <T> List<T> inPeriod(Run run, String dataset, AcademicPeriod period, List<T> rows,
+										Function<T, AcademicPeriod> periodOf, java.util.function.Consumer<T> relabel) {
+		List<T> matching = rows.stream().filter(r -> periodOf.apply(r).equals(period)).toList();
+		if (!matching.isEmpty() || rows.isEmpty()) {
+			return matching;
+		}
+		Set<AcademicPeriod> labels = rows.stream().map(periodOf).collect(java.util.stream.Collectors.toSet());
+		if (labels.size() == 1) {
+			log.warn("SDU {} for student {} asked for {} came back labelled {}; keeping them under {}",
+					dataset, run.studentId, period, labels.iterator().next(), period);
+			rows.forEach(relabel);
+			return rows;
+		}
+		throw new SduApiException(SduApiException.Reason.INVALID_REQUEST, 200, "unexpected_terms",
+				"SDU " + dataset + " asked for " + period + " returned rows of " + labels);
 	}
 
 	private void syncAllGrades(Run run) {
@@ -354,13 +401,18 @@ public class SduSyncServiceImpl implements SduSyncService {
 
 	private void syncAttendance(Run run, AcademicPeriod period) {
 		SduAttendanceResponse response = run.call(token -> sduApiClient.getAttendance(token, period.year(), period.term()));
-		List<StudentAttendance> attendance = SduDataMapper.attendance(run.studentId, response).stream()
-				.filter(a -> a.getYear() == period.year() && a.getTerm() == period.term())
-				.toList();
+		List<StudentAttendance> attendance = inPeriod(run, ATTENDANCE, period,
+				SduDataMapper.attendance(run.studentId, response, period.year(), period.term()),
+				a -> new AcademicPeriod(a.getYear(), a.getTerm()),
+				a -> {
+					a.setYear(period.year());
+					a.setTerm(period.term());
+				});
 		transactionTemplate.executeWithoutResult(tx -> {
 			studentAttendanceRepository.deleteByStudentIdAndPeriod(run.studentId, period.year(), period.term());
 			studentAttendanceRepository.saveAll(attendance);
 		});
+		run.attendanceRows.addAndGet(attendance.size());
 	}
 
 	private void syncTranscript(Run run) {
@@ -428,6 +480,8 @@ public class SduSyncServiceImpl implements SduSyncService {
 		private final Semaphore permits;
 		private final AtomicReference<FatalSyncException> fatal = new AtomicReference<>();
 		private final Map<String, String> failures = new ConcurrentHashMap<>();
+		private final AtomicInteger gradeRows = new AtomicInteger();
+		private final AtomicInteger attendanceRows = new AtomicInteger();
 
 		private Run(UUID studentId, String token, Semaphore permits) {
 			this.studentId = studentId;
