@@ -239,8 +239,11 @@ public class SduSyncServiceImpl implements SduSyncService {
 		}
 		if (periods.isEmpty()) {
 			if (listError != null) {
-				run.fail(GRADES, listError);
-				run.fail(ATTENDANCE, listError);
+				// No term list and nothing saved: ask SDU for every term at once, which needs no list
+				log.warn("SDU sync of terms for student {} falls back to reading all terms at once", run.studentId);
+				parallel(List.of(
+						() -> run.dataset(GRADES, () -> syncAllGrades(run)),
+						() -> run.dataset(ATTENDANCE, () -> syncAllAttendance(run))));
 			}
 			return;
 		}
@@ -326,6 +329,26 @@ public class SduSyncServiceImpl implements SduSyncService {
 		transactionTemplate.executeWithoutResult(tx -> {
 			studentGradeRepository.deleteByStudentIdAndPeriod(run.studentId, period.year(), period.term());
 			studentGradeRepository.saveAll(grades);
+		});
+	}
+
+	private void syncAllGrades(Run run) {
+		SduGradesResponse response = run.call(token -> sduApiClient.getGrades(token, null, null));
+		List<StudentGrade> grades = SduDataMapper.grades(run.studentId, response);
+		transactionTemplate.executeWithoutResult(tx -> {
+			grades.stream().map(g -> new AcademicPeriod(g.getYear(), g.getTerm())).distinct()
+					.forEach(p -> studentGradeRepository.deleteByStudentIdAndPeriod(run.studentId, p.year(), p.term()));
+			studentGradeRepository.saveAll(grades);
+		});
+	}
+
+	private void syncAllAttendance(Run run) {
+		SduAttendanceResponse response = run.call(token -> sduApiClient.getAttendance(token, null, null));
+		List<StudentAttendance> attendance = SduDataMapper.attendance(run.studentId, response);
+		transactionTemplate.executeWithoutResult(tx -> {
+			attendance.stream().map(a -> new AcademicPeriod(a.getYear(), a.getTerm())).distinct()
+					.forEach(p -> studentAttendanceRepository.deleteByStudentIdAndPeriod(run.studentId, p.year(), p.term()));
+			studentAttendanceRepository.saveAll(attendance);
 		});
 	}
 
