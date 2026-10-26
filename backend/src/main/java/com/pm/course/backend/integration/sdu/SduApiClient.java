@@ -260,7 +260,7 @@ public class SduApiClient {
 			}
 			case 422 -> new SduApiException(SduApiException.Reason.INVALID_REQUEST, status, "invalid_parameters", message);
 			case 429, 500, 502, 503, 504 -> new SduRetryableException(
-					new SduApiException(SduApiException.Reason.UPSTREAM, status, upstreamCode(status), message),
+					new SduApiException(SduApiException.Reason.UPSTREAM, status, upstreamCode(status), message + bodyExcerpt(body)),
 					retryAfter(e.getResponseHeaders()));
 			default -> new SduApiException(SduApiException.Reason.UPSTREAM, status, "upstream_error", message);
 		};
@@ -275,6 +275,17 @@ public class SduApiClient {
 			case 504 -> "timeout";
 			default -> "sdu_unavailable";
 		};
+	}
+
+	/**
+	 * The start of SDU's error body, which says why it failed; error bodies never carry tokens.
+	 */
+	private static String bodyExcerpt(String body) {
+		if (body == null || body.isBlank()) {
+			return "";
+		}
+		String text = body.strip().replaceAll("\\s+", " ");
+		return ": " + (text.length() > 300 ? text.substring(0, 300) + "..." : text);
 	}
 
 	private static boolean isTimeout(Throwable e) {
