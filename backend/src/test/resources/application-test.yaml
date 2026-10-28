@@ -1,0 +1,21 @@
+spring:
+  ai:
+    openai:
+      api-key: test-key
+      chat:
+        model: test-model
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+app:
+  jwt:
+    secret-key: test-only-signing-key-not-for-production-use-0123456789
+    expiration:
+      access-minutes: 30
+      refresh-minutes: 43200
+  sdu:
+    client-id: test-client
+    token-encryption-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

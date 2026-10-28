@@ -11,7 +11,6 @@ import com.pm.course.backend.integration.sdu.dto.SduTokenResponse;
 import com.pm.course.backend.model.entity.*;
 import com.pm.course.backend.model.enums.SduConnectionStatus;
 import com.pm.course.backend.model.enums.SyncMode;
-import com.pm.course.backend.model.enums.SyncStatus;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.impl.JwtService;
@@ -30,6 +29,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -66,6 +66,8 @@ class SduAuthServiceTest {
 	private RefreshTokenService refreshTokenService;
 	@Mock
 	private SduSyncService sduSyncService;
+	@Mock
+	private SduSyncDatasetRepository sduSyncDatasetRepository;
 
 	private final TokenCipher tokenCipher = new TokenCipher(SduTestFixtures.properties());
 	private final Map<String, SduAuthAttempt> attempts = new HashMap<>();
@@ -80,7 +82,9 @@ class SduAuthServiceTest {
 	void setUp() {
 		service = new SduAuthServiceImpl(SduTestFixtures.properties(), sduApiClient, tokenCipher,
 				new TransactionTemplate(transactionManager), attemptRepository, loginCodeRepository, connectionRepository,
-				userRepository, studentProfileRepository, jwtService, refreshTokenService, sduSyncService);
+				userRepository, studentProfileRepository, jwtService, refreshTokenService, sduSyncService, sduSyncDatasetRepository);
+
+		when(sduSyncDatasetRepository.findByIdStudentId(any())).thenReturn(List.of());
 
 		when(sduApiClient.buildAuthorizeUrl(anyString(), anyString()))
 				.thenAnswer(inv -> SduTestFixtures.BASE_URL + "/oauth/authorize?state=" + inv.getArgument(0)
@@ -269,8 +273,7 @@ class SduAuthServiceTest {
 		Started first = start();
 		service.handleCallback(first.state(), "code-1", null, first.binding());
 		User student = usersByStudentId.get("240000001");
-		connections.get(student.getId()).setLastSyncAt(Instant.now());
-		connections.get(student.getId()).setLastSyncStatus(SyncStatus.SUCCESS);
+		connections.get(student.getId()).setLastSuccessAt(Instant.now());
 
 		provider("code-2", "token-2", "240000001", "Example Student");
 		Started second = start();
