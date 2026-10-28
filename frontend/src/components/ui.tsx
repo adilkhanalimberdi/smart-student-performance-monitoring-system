@@ -33,7 +33,7 @@ export function RiskDot({ level }: { level: RiskLevel }) {
 }
 
 // ---- Primary button ----
-export function Btn({ children, onClick, variant = 'primary', size = 'md', disabled, type = 'button', className }: {
+export function Btn({ children, onClick, variant = 'primary', size = 'md', disabled, type = 'button', className, title }: {
   children: React.ReactNode;
   onClick?: () => void;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -41,6 +41,7 @@ export function Btn({ children, onClick, variant = 'primary', size = 'md', disab
   disabled?: boolean;
   type?: 'button' | 'submit';
   className?: string;
+  title?: string;
 }) {
   const base = 'inline-flex items-center justify-center gap-1.5 rounded-[3px] font-medium transition-colors leading-normal whitespace-nowrap border cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 font-inherit';
   const sizeClass = size === 'sm' ? 'text-xs px-2.5 py-1' : 'text-[13px] px-3.5 py-1.5';
@@ -56,6 +57,7 @@ export function Btn({ children, onClick, variant = 'primary', size = 'md', disab
       type={type}
       onClick={onClick}
       disabled={disabled}
+      title={title}
       className={cn(base, sizeClass, variantClass, className)}
     >
       {children}

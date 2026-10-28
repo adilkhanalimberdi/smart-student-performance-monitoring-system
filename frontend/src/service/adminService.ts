@@ -1,6 +1,7 @@
 import apiClient from './api';
 import type {
   ApiResponse,
+  SduStatus,
   AdminOverviewStats,
   AdminUser,
   AdminUserRole,
@@ -12,6 +13,10 @@ import type {
 } from '../types';
 
 export const adminService = {
+  async getStudentSdu(studentId: string): Promise<SduStatus> {
+    const response = await apiClient.get<ApiResponse<SduStatus>>(`/admin/students/${studentId}/sdu`);
+    return response.data.data;
+  },
   async getOverviewStats(): Promise<AdminOverviewStats> {
     const response = await apiClient.get<ApiResponse<AdminOverviewStats>>('/admin/overview');
     return response.data.data;

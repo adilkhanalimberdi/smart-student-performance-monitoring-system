@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {
   PageHeader, RiskIndicator, Tabs, Table, TR, TD, Btn, EmptyState,
-  FetchedAt, LoadingBox, ErrorBox,
+  FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable,
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
-import { toRiskLevel, useLoad, fmtNum, fmtDateTime, sduPending } from '../utils';
+import { toRiskLevel, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady } from '../utils';
 import { cn } from '../utils/cn';
 import {
   RiskAndGpa, CurrentCourses, RiskTrend, AlertList, GradesTable, TranscriptTable,
@@ -22,7 +22,20 @@ export function SduStatusLabel({ status }: { status: SduConnectionStatus | null 
 // ---- Advisor caseload ----
 export function AdvisorDashboard({ onOpenStudent }: { onOpenStudent: (id: string) => void }) {
   const [filter, setFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
-  const { data, error, loading, reload } = useLoad(() => advisorService.getStudents());
+  const { data, error, loading, reload } = useLoad(async () => {
+    const students = await advisorService.getStudents();
+    // The list API has no risk freshness flag. Verify scores against the existing detail contract.
+    return Promise.all(students.map(async student => {
+      if (student.riskScore == null || Number(student.riskScore) > 0) return student;
+      try {
+        const detail = await advisorService.getStudent(student.id);
+        const known = detail.sdu.riskUpToDate || detail.sdu.lastSuccessAt || detail.riskHistory.length > 0;
+        return { ...student, riskScore: known ? detail.student.riskScore : null };
+      } catch {
+        return { ...student, riskScore: null };
+      }
+    }));
+  });
 
   const students = data || [];
   const filtered = filter === 'all' ? students : students.filter(s => toRiskLevel(s.riskLevel) === filter);
@@ -61,17 +74,17 @@ export function AdvisorDashboard({ onOpenStudent }: { onOpenStudent: (id: string
           description={students.length === 0 ? 'An administrator assigns students to advisors.' : undefined}
         />
       ) : (
-        <Table headers={['Student', 'Program', 'GPA', 'Risk Score', 'Risk Level', 'SDU', 'Last Sync', '']}>
+        <Table headers={['Student', 'Program', 'GPA', 'Risk Score', 'Risk Level', 'SDU', 'Last attempt', '']}>
           {filtered.map(student => (
-            <TR key={student.id} riskLevel={toRiskLevel(student.riskLevel)} onClick={() => onOpenStudent(student.id)}>
+            <TR key={student.id} riskLevel={student.riskScore != null ? toRiskLevel(student.riskLevel) : undefined}>
               <TD>
-                <div className="font-medium text-fg">{student.fullName}</div>
+                <button type="button" className="font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-accent cursor-pointer" onClick={() => onOpenStudent(student.id)}>{student.fullName}</button>
                 <div className="text-xs text-fg-muted">{student.sduStudentId || '—'}</div>
               </TD>
               <TD muted>{student.program || '—'}</TD>
               <TD mono>{fmtNum(student.cumulativeGpa, 2)}</TD>
               <TD mono>{fmtNum(student.riskScore)}</TD>
-              <TD><RiskIndicator level={toRiskLevel(student.riskLevel)} /></TD>
+              <TD>{student.riskScore != null ? <RiskIndicator level={toRiskLevel(student.riskLevel)} /> : '—'}</TD>
               <TD><SduStatusLabel status={student.sduStatus} /></TD>
               <TD muted>{fmtDateTime(student.lastSyncAt)}</TD>
               <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
@@ -111,6 +124,18 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
     [studentId]
   );
   const transcript = useLoad(() => advisorService.getTranscript(studentId), [studentId]);
+  const reloadDashboard = dashboard.reload;
+  const reloadGrades = grades.reload;
+  const reloadTranscript = transcript.reload;
+  const syncing = dashboard.data?.sdu.syncing;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        reloadDashboard(); reloadGrades(); reloadTranscript();
+      }
+    }, syncing ? 2000 : 30000);
+    return () => window.clearInterval(timer);
+  }, [syncing, reloadDashboard, reloadGrades, reloadTranscript]);
 
   if (dashboard.loading && !dashboard.data) return <LoadingBox label="Loading student..." />;
   if (dashboard.error && !dashboard.data) return <ErrorBox message={dashboard.error} onRetry={dashboard.reload} />;
@@ -134,10 +159,11 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
       {!sdu.connected && (
         <div className="p-3 mb-5 border border-risk-medium/40 bg-risk-medium/5 rounded-[3px] text-xs text-fg">
           This student's SDU connection is not active, so the data below may be out of date
-          (last sync {fmtDateTime(sdu.lastSyncAt)}). Ask them to sign in with SDU again.
+          (last synced {fmtDateTime(sdu.lastSuccessAt)}). Ask them to sign in with SDU again.
         </div>
       )}
 
+      <SduSyncSummary status={sdu} />
       <Tabs tabs={['Overview', 'Grades & Absences', 'Transcript']} active={tab} onChange={onTab} />
 
       {tab === 'Overview' && (
@@ -152,6 +178,8 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
 
       {tab === 'Grades & Absences' && (
         grades.loading && !grades.data ? <LoadingBox headers={['Course', 'Term', 'Grade', 'Letter', 'Final', 'Credits', 'ECTS', 'Absences']} /> : grades.error ? <ErrorBox message={grades.error} onRetry={grades.reload} />
+          : grades.data && grades.data[0].items.length + grades.data[1].items.length === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')
+            ? sduPending(sdu) ? <LoadingBox label="Syncing grades and absences..." /> : sduFailed(sdu, 'grades', 'attendance') ? <SduUnavailable what="grades and absences" /> : <SduNotReady />
           : grades.data && (
             <>
               <div className="mb-3"><FetchedAt value={grades.data[0].fetchedAt} /></div>
@@ -163,6 +191,8 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
       {tab === 'Transcript' && (
         transcript.loading && !transcript.data ? <LoadingBox /> : transcript.error
           ? <ErrorBox message={transcript.error} onRetry={transcript.reload} />
+          : !transcript.data?.items.length && !sduDatasetReady(sdu, 'transcript')
+            ? sduPending(sdu) ? <LoadingBox label="Syncing transcript..." /> : sduFailed(sdu, 'transcript') ? <SduUnavailable what="transcript" /> : <SduNotReady />
           : <TranscriptTable items={transcript.data?.items || []} />
       )}
     </div>

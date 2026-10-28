@@ -20,6 +20,7 @@ export function useSduStatus(onUpdate?: () => void) {
     let cancelled = false;
     let timer: number | undefined;
     let wasPending = false;
+    let lastRevision: string | undefined;
 
     const check = async () => {
       try {
@@ -27,7 +28,9 @@ export function useSduStatus(onUpdate?: () => void) {
         if (cancelled) return;
         setStatus(next);
         const pending = sduPending(next);
-        if (pending || wasPending) notify();
+        const revision = JSON.stringify([next.lastSyncAt, next.datasets]);
+        if (pending || wasPending || (lastRevision !== undefined && revision !== lastRevision)) notify();
+        lastRevision = revision;
         wasPending = pending;
         timer = window.setTimeout(check, pending ? PENDING_POLL_MS : IDLE_POLL_MS);
       } catch {
