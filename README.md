@@ -120,6 +120,7 @@ All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "dat
 | Auth | `POST /auth/login` (staff), `POST /auth/refresh`, `GET /auth/sdu/authorize`, `GET /auth/sdu/callback`, `POST /auth/sdu/exchange` |
 | Student (own data) | `GET /student/dashboard`, `/periods`, `/grades?year&term`, `/absences?year&term`, `/absence-limits`, `/course?lesson&year&term`, `/schedule`, `/transcript`, `/curriculum`, `/alerts`, `/sdu`; `POST /student/sdu/sync`, `POST /student/sdu/disconnect` |
 | Advisor (assigned students only) | `GET /advisor/students`, `/advisor/alerts`, `/advisor/students/{id}`, `.../grades`, `.../absences`, `.../transcript` |
+| Student, advisor | `GET /alerts/unread-count`, `PATCH /alerts/{id}/read`, `POST /alerts/read-all` (own alerts only) |
 | Admin | `GET /admin/overview`, `GET/POST /admin/users`, `PATCH /admin/users/{id}/toggle-status`, `POST /admin/users/{id}/reset-password`, `GET /admin/students`, `PATCH /admin/students/{id}/advisor`, `GET /admin/students/{id}/sdu`, `POST /admin/students/{id}/sync`, `GET/PUT /admin/risk-config` |
 | Users | `GET /users/me`, `POST /users/me/password` (staff), `GET /users/{id}` (admin) |
 

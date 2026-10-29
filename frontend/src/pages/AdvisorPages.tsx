@@ -9,7 +9,7 @@ import { advisorService } from '../service';
 import { toRiskLevel, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady } from '../utils';
 import { cn } from '../utils/cn';
 import {
-  RiskAndGpa, CurrentCourses, RiskTrend, AlertList, GradesTable, TranscriptTable,
+  RiskAndGpa, CurrentCourses, RiskTrend, AlertList, MarkAllReadButton, GradesTable, TranscriptTable,
 } from './StudentPages';
 
 export function SduStatusLabel({ status }: { status: SduConnectionStatus | null }) {
@@ -205,7 +205,11 @@ export function AdvisorAlerts({ onOpenStudent }: { onOpenStudent: (id: string) =
 
   return (
     <div>
-      <PageHeader title="Alerts" description="Risk changes of your students" />
+      <PageHeader
+        title="Alerts"
+        description="Risk changes and absence limits of your students"
+        actions={<MarkAllReadButton alerts={data} onDone={reload} />}
+      />
       {loading && !data ? <LoadingBox /> : error ? <ErrorBox message={error} onRetry={reload} />
         : <AlertList alerts={data || []} onOpenStudent={onOpenStudent} />}
     </div>
