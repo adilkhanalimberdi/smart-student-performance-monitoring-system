@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Clock, MapPin, Monitor, User } from 'lucide-react';
 import {
-  PageHeader, EmptyState, FetchedAt, LoadingBox, ErrorBox, Table, TR, TD, FirstSyncNotice, SduUnavailable,
+  PageHeader, EmptyState, FetchedAt, LoadingBox, ErrorBox, Table, TR, TD, FirstSyncNotice, SduUnavailable, SduNotReady, SduConnectionBanner, SduSyncSummary,
 } from '../components';
 import type { ScheduleEntry } from '../types';
 import { studentService } from '../service';
-import { useLoad, useSduStatus, sduPending, sduFailed } from '../utils';
+import { useLoad, useSduStatus, sduPending, sduFailed, sduDatasetReady, sduUsable } from '../utils';
 import { cn } from '../utils/cn';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -168,6 +168,8 @@ export function StudentSchedule() {
         description="Current academic term"
         actions={<FetchedAt value={data?.fetchedAt} pending={sdu?.syncing || retrying} />}
       />
+      <SduConnectionBanner status={sdu} />
+      {sdu && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
 
       {(loading && !data) || (entries.length === 0 && (sduPending(sdu) || retrying)) ? (
@@ -175,7 +177,9 @@ export function StudentSchedule() {
       ) : error ? (
         <ErrorBox message={error} onRetry={reload} />
       ) : entries.length === 0 && sduFailed(sdu, 'schedule') ? (
-        <SduUnavailable what="your schedule" onRetry={retry} busy={retrying} />
+        <SduUnavailable what="your schedule" onRetry={sduUsable(sdu) ? retry : undefined} busy={retrying} />
+      ) : entries.length === 0 && !sduDatasetReady(sdu, 'schedule') ? (
+        <SduNotReady />
       ) : entries.length === 0 ? (
         <EmptyState title="No classes scheduled" description="SDU has not returned a schedule for the current term." />
       ) : (

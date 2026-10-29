@@ -1,8 +1,9 @@
 # Database schema
 
-PostgreSQL, managed by Flyway (`backend/src/main/resources/db/migration`, V1–V5). This diagram matches the
+PostgreSQL, managed by Flyway (`backend/src/main/resources/db/migration`, V1–V7). This diagram matches the
 schema after `V4__sdu_integration.sql`, which replaced the manual teacher gradebook with data synced from
-SDU Platform, and `V5__drop_moodle_deadlines.sql`, which removed Moodle deadlines.
+SDU Platform, `V5__drop_moodle_deadlines.sql`, which removed Moodle deadlines, `V6__sdu_sync_failed_datasets.sql`
+and `V7__sdu_sync_dataset_state.sql`, which record the sync state of every SDU dataset.
 
 ```mermaid
 erDiagram
@@ -10,6 +11,7 @@ erDiagram
     users ||--o| student_profiles : "student"
     users ||--o{ student_profiles : "advises"
     users ||--o| sdu_connections : "SDU token"
+    users ||--o{ sdu_sync_datasets : "sync state"
     users ||--o{ sdu_login_codes : "one-time codes"
     users ||--o{ student_grades : ""
     users ||--o{ student_attendance : ""
@@ -54,6 +56,18 @@ erDiagram
         timestamptz last_sync_at
         varchar last_sync_status
         varchar last_sync_error
+        varchar last_sync_failed "datasets failing now, comma-separated"
+        timestamptz last_success_at "last sync with every dataset current"
+    }
+    sdu_sync_datasets {
+        uuid student_id PK,FK
+        varchar dataset PK "profile | grades | attendance | schedule | transcript | curriculum"
+        timestamptz last_attempt_at
+        timestamptz last_success_at
+        varchar error_code "null when the last attempt succeeded"
+        varchar error_message
+        varchar failed_periods "grades/attendance, e.g. 2024-2,2025-1"
+        int consecutive_failures
     }
     sdu_auth_attempts {
         varchar state_hash PK
@@ -172,4 +186,7 @@ erDiagram
   so stale data is never presented as current.
 - Synced tables are replaced per student (and per term for the quick sync) inside one transaction; if SDU
   fails for one dataset, the previous rows stay.
+- `sdu_sync_datasets` drives the retry: the next sync reads only datasets with an `error_code` and, for
+  grades and absences, only the terms in `failed_periods`. `sdu_connections.last_sync_failed` is the derived
+  summary kept for the admin roster.
 - `interventions` and `ai_insights` exist in the schema for Sprints 6–7 and have no application code yet.
