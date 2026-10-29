@@ -1,7 +1,7 @@
 # Roadmap - Sprints 3 to 7
 
 Source: `docs/SSPMS_user_stories.xlsx` (re-planned 09.10.26 for SDU Platform data). Owners and estimates
-follow the workbook. Status reflects the code on branch `feat/admin-pages` on 09.10.26.
+follow the workbook. Status reflects the code on `master` on 29.10.26.
 
 ## Schedule and load
 
@@ -25,7 +25,7 @@ tests and the remaining gaps listed below.
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
 | US7 Grades & absences by term | Asset Kozhan | 5 | Done | QA pass against real SDU data (letter grades, P/F courses) |
-| US8 Background sync & token lifecycle | Adilkhan Kerimshe | 8 | Done | Verify nightly job on the server; log sync duration |
+| US8 Background sync & token lifecycle | Adilkhan Kerimshe | 8 | Done | Nightly job hardened, 5xx retried with backoff, sync duration logged; per-dataset sync state with retry of only what failed |
 | US9 Weekly timetable | Nursat Manarbekuly | 3 | Done | Check weekday/time formats SDU actually sends |
 
 ## Sprint 4 - Transcript, Course Detail & Absence Limits (30.10.26)
@@ -33,15 +33,15 @@ tests and the remaining gaps listed below.
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
 | US10 Transcript & study plan | Nartay Zhaksybay | 3 | Done | GPA per semester row |
-| US11 Course detail view | Adilkhan Kerimshe | 5 | Planned | One page per course: grades across terms, absences vs. the limit, its timetable slots and study-plan info (credits, type, requisites) |
-| US12 Absence limit tracker | Asset Kozhan | 3 | Partial | Show distance to the critical absence cutoff per course and a progress bar; alert at the warning cutoff |
+| US11 Course detail view | Adilkhan Kerimshe | 5 | Done | QA pass against real SDU data |
+| US12 Absence limit tracker | Asset Kozhan | 3 | Done | Distance to the critical cutoff and a progress bar per course are shown; an alert when a course crosses the warning cutoff is not sent yet (alerts fire only on a rising risk level) |
 
 ## Sprint 5 - Risk Engine (13.11.26)
 
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
 | US13 Admin configures risk thresholds | Nursat Manarbekuly | 5 | Done | Recalculate every student right after the settings change (today: on each student's next sync) |
-| US14 Automatic risk calculation | Adilkhan Kerimshe | 13 | Done | Calibrate defaults on real data; confirm what SDU `grade` means |
+| US14 Automatic risk calculation | Adilkhan Kerimshe | 13 | Done | Recalculated only when grades, absences and transcript are all current. Calibrate defaults on real data; confirm what SDU `grade` means |
 | US15 Student dashboard: trend & risk | Nartay Zhaksybay | 5 | Done | Explain which component drives the risk ("absences in INF 202") |
 
 ## Sprint 6 - Advisor Dashboard, Alerts & AI Insights (27.11.26)
@@ -57,7 +57,7 @@ tests and the remaining gaps listed below.
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
 | US19 Advisor intervention log | Nartay Zhaksybay | 3 | Planned | Entity/service/controller on the existing `interventions` table, create/list/resolve, UI in student detail |
-| US20 SDU sync monitoring for admins | Asset Kozhan | 5 | Partial | Overview counters and per-student status exist; add a list of connections expiring soon and of failed syncs with their error |
+| US20 SDU sync monitoring for admins | Asset Kozhan | 5 | Partial | Overview counters, per-student status, failed datasets and a per-dataset detail panel with errors and Sync now exist; add a list of connections expiring soon |
 | US21 Integration, regression, docs & demo | Adilkhan Kerimshe | 8 | Planned | End-to-end run with a real SDU account, frontend tests in CI, final docs, defense rehearsal |
 
 ## Dependencies
@@ -75,5 +75,5 @@ US8 (sync lifecycle) -> US20 (monitoring)
 
 - Keep [docs/ERD.md](../docs/ERD.md) in sync with every migration.
 - Replace the `useState` page switch with real routes (react-router is installed) for deep links.
-- Frontend tests in CI (currently only backend tests run).
+- Frontend lint, build and unit tests run in CI; the browser checks (`npm run test:ui`) still run locally only.
 - Never add mock data: the system shows only what SDU returns, with its `fetched_at`.
