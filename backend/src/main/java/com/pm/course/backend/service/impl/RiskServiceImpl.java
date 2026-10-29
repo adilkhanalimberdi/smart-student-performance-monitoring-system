@@ -91,6 +91,9 @@ public class RiskServiceImpl implements RiskService {
 		if (raiseAlerts && previousLevel != null && result.level().compareTo(previousLevel) > 0) {
 			raiseRiskAlerts(saved, previousLevel, result, now);
 		}
+		if (raiseAlerts) {
+			currentPeriod(grades, attendance).ifPresent(period -> raiseAbsenceAlerts(saved, period, attendance, config, now));
+		}
 
 		log.debug("Risk for student {} recalculated: score={}, level={}", studentId, result.score(), result.level());
 		return saved;
@@ -166,6 +169,58 @@ public class RiskServiceImpl implements RiskService {
 		return values.stream()
 				.reduce(BigDecimal.ZERO, BigDecimal::add)
 				.divide(BigDecimal.valueOf(values.size()), 2, RoundingMode.HALF_UP);
+	}
+
+	/**
+	 * Once per course, term and cutoff: tells the student (and their advisor) that a course's absences reached the
+	 * warning or the critical cutoff (US12). A course already past the critical cutoff gets only the critical alert.
+	 */
+	private void raiseAbsenceAlerts(StudentProfile profile, AcademicPeriod period, List<StudentAttendance> attendance,
+									RiskEvaluator.Config config, Instant now) {
+		for (StudentAttendance a : attendance) {
+			BigDecimal percent = a.getAbsencePercent();
+			if (a.getYear() != period.year() || a.getTerm() != period.term() || percent == null
+					|| percent.compareTo(config.absenceWarn()) < 0) {
+				continue;
+			}
+			boolean critical = percent.compareTo(config.absenceCrit()) >= 0;
+			String key = (critical ? "ABSENCE_CRIT:" : "ABSENCE_WARN:") + period.year() + "-" + period.term() + ":" + a.getLesson();
+			String shown = percent.stripTrailingZeros().toPlainString() + "%";
+			String limits = "the warning limit is " + config.absenceWarn().stripTrailingZeros().toPlainString()
+					+ "% and the critical limit is " + config.absenceCrit().stripTrailingZeros().toPlainString() + "%";
+			String severity = critical ? "CRITICAL" : "WARNING";
+			saveOnce(AcademicAlert.builder()
+					.userId(profile.getUserId())
+					.relatedStudentId(profile.getUserId())
+					.title("Absences in " + a.getLesson() + (critical ? " reached the critical limit" : " passed the warning limit"))
+					.message("You have missed " + shown + " of " + a.getLesson() + " classes this term; " + limits + ". "
+							+ (critical ? "Talk to your advisor and the instructor as soon as possible."
+							: "Try not to miss more classes in this course."))
+					.alertType("ABSENCE_LIMIT")
+					.severity(severity)
+					.createdAt(now)
+					.dedupeKey(key)
+					.build());
+			if (profile.getAdvisor() != null) {
+				saveOnce(AcademicAlert.builder()
+						.userId(profile.getAdvisor().getId())
+						.relatedStudentId(profile.getUserId())
+						.title(profile.getUser().getFullName() + ": absences in " + a.getLesson() + " at " + shown)
+						.message(profile.getUser().getFullName() + " has missed " + shown + " of " + a.getLesson()
+								+ " classes this term; " + limits + ".")
+						.alertType("ABSENCE_LIMIT")
+						.severity(severity)
+						.createdAt(now)
+						.dedupeKey(key + ":" + profile.getUserId())
+						.build());
+			}
+		}
+	}
+
+	private void saveOnce(AcademicAlert alert) {
+		if (!academicAlertRepository.existsByUserIdAndDedupeKey(alert.getUserId(), alert.getDedupeKey())) {
+			academicAlertRepository.save(alert);
+		}
 	}
 
 	private void raiseRiskAlerts(StudentProfile profile, RiskLevel previousLevel, RiskEvaluator.Result result, Instant now) {

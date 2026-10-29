@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -85,6 +86,63 @@ class RiskServiceTest {
                 RiskScoreSnapshot.builder().score(BigDecimal.ZERO).level(RiskLevel.MEDIUM).build()));
         service.recalculate(id);
         verify(snapshots).save(any());
+        verifyNoInteractions(alerts);
+    }
+
+    /** Current-term absences; the profile starts unscored so only absence alerts (not "risk rose") can appear. */
+    private void absences(String... lessonAndPercent) {
+        profile.setRiskLevel(null);
+        List<StudentAttendance> rows = new ArrayList<>();
+        for (int i = 0; i < lessonAndPercent.length; i += 2) {
+            rows.add(StudentAttendance.builder().year(2026).term(1).lesson(lessonAndPercent[i])
+                    .absencePercent(new BigDecimal(lessonAndPercent[i + 1])).build());
+        }
+        when(attendance.findByStudentIdOrderByYearDescTermDescLessonAsc(id)).thenReturn(rows);
+    }
+
+    @Test void absencePastWarningCutoff_alertsStudentAndAdvisorOncePerCourseAndTerm() {
+        UUID advisorId = UUID.randomUUID();
+        profile.setAdvisor(User.builder().id(advisorId).build());
+        absences("INF 202", "17", "CSS 216", "5");
+        Set<String> sent = new HashSet<>();
+        when(alerts.existsByUserIdAndDedupeKey(any(), any())).thenAnswer(i -> sent.contains(i.getArgument(0) + "|" + i.getArgument(1)));
+        when(alerts.save(any())).thenAnswer(i -> {
+            AcademicAlert a = i.getArgument(0);
+            sent.add(a.getUserId() + "|" + a.getDedupeKey());
+            return a;
+        });
+
+        service.recalculate(id);
+        service.recalculate(id);
+
+        org.mockito.ArgumentCaptor<AcademicAlert> saved = org.mockito.ArgumentCaptor.forClass(AcademicAlert.class);
+        verify(alerts, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(AcademicAlert::getUserId).containsExactlyInAnyOrder(id, advisorId);
+        assertThat(saved.getAllValues()).allSatisfy(a -> {
+            assertThat(a.getAlertType()).isEqualTo("ABSENCE_LIMIT");
+            assertThat(a.getSeverity()).isEqualTo("WARNING");
+            assertThat(a.getDedupeKey()).startsWith("ABSENCE_WARN:2026-1:INF 202");
+        });
+        assertThat(saved.getAllValues().get(0).getMessage()).contains("17%").contains("15%").contains("25%");
+    }
+
+    @Test void absencePastCriticalCutoff_sendsTheCriticalAlertOnly() {
+        absences("INF 202", "30");
+        when(alerts.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        service.recalculate(id);
+
+        org.mockito.ArgumentCaptor<AcademicAlert> saved = org.mockito.ArgumentCaptor.forClass(AcademicAlert.class);
+        verify(alerts).save(saved.capture());
+        assertThat(saved.getValue().getSeverity()).isEqualTo("CRITICAL");
+        assertThat(saved.getValue().getDedupeKey()).isEqualTo("ABSENCE_CRIT:2026-1:INF 202");
+    }
+
+    @Test void absencesBelowWarning_orRescoreAfterFormulaChange_sendNoAbsenceAlerts() {
+        absences("INF 202", "14.99");
+        service.recalculate(id);
+        absences("INF 202", "40");
+        service.recalculate(id, false);
         verifyNoInteractions(alerts);
     }
 }

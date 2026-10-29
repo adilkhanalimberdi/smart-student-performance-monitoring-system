@@ -34,7 +34,7 @@ tests and the remaining gaps listed below.
 |---|---|---|---|---|
 | US10 Transcript & study plan | Nartay Zhaksybay | 3 | Done | GPA per semester row |
 | US11 Course detail view | Adilkhan Kerimshe | 5 | Done | QA pass against real SDU data |
-| US12 Absence limit tracker | Asset Kozhan | 3 | Done | Distance to the critical cutoff and a progress bar per course are shown; an alert when a course crosses the warning cutoff is not sent yet (alerts fire only on a rising risk level) |
+| US12 Absence limit tracker | Asset Kozhan | 3 | Done | - (crossing the warning or critical absence cutoff in a course sends the student and advisor one alert per course and term) |
 
 ## Sprint 5 - Risk Engine (13.11.26)
 
