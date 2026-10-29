@@ -69,6 +69,21 @@ export interface CourseStatus {
   riskLevel: ApiRiskLevel;
 }
 
+/** One part of the risk score, largest first. */
+export interface RiskDriver {
+  metric: 'ABSENCE' | 'CURRENT_GRADE' | 'GPA';
+  level: ApiRiskLevel;
+  /** Points of the 0..100 risk score that come from this part */
+  points: number;
+  /** Highest absence %, this term's average grade, or the cumulative GPA */
+  value: number;
+  /** The course behind it (most absences / lowest grade); null for GPA */
+  course: string | null;
+  courseValue: number | null;
+  warn: number;
+  crit: number;
+}
+
 export interface RiskPoint {
   computedAt: string;
   score: number;
@@ -94,6 +109,7 @@ export interface StudentDashboard {
   riskHistory: RiskPoint[];
   alerts: AcademicAlert[];
   fetchedAt: string | null;
+  riskDrivers: RiskDriver[];
 }
 
 export interface Grade {

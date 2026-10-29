@@ -10,5 +10,6 @@ public record StudentDashboardResponse(
 		List<CourseStatusResponse> courses,
 		List<RiskPointResponse> riskHistory,
 		List<AlertResponse> alerts,
-		Instant fetchedAt
+		Instant fetchedAt,
+		List<RiskDriverResponse> riskDrivers
 ) {}

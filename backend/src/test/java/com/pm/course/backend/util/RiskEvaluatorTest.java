@@ -86,4 +86,29 @@ class RiskEvaluatorTest {
 		assertThat(RiskEvaluator.levelOf(new BigDecimal("25"), config)).isEqualTo(RiskLevel.LOW);
 	}
 
+	@Test
+	void explain_partsAddUpToTheScore_largestFirst() {
+		RiskEvaluator.Inputs inputs = new RiskEvaluator.Inputs(new BigDecimal("20"), new BigDecimal("80"), new BigDecimal("3.00"));
+
+		List<RiskEvaluator.Contribution> parts = RiskEvaluator.explain(inputs, config);
+		BigDecimal sum = parts.stream().map(RiskEvaluator.Contribution::points).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+		assertThat(parts).extracting(RiskEvaluator.Contribution::metric)
+				.containsExactly(RiskEvaluator.ABSENCE, RiskEvaluator.CURRENT_GRADE, RiskEvaluator.GPA);
+		assertThat(sum).isCloseTo(RiskEvaluator.evaluate(inputs, config).score(), org.assertj.core.data.Offset.offset(new BigDecimal("0.02")));
+		assertThat(RiskEvaluator.levelOfSubScore(parts.get(0).subScore())).isEqualTo(RiskLevel.MEDIUM);
+	}
+
+	@Test
+	void explain_leavesOutMetricsWithoutData() {
+		assertThat(RiskEvaluator.explain(new RiskEvaluator.Inputs(null, new BigDecimal("40"), null), config))
+				.singleElement()
+				.satisfies(c -> {
+					assertThat(c.metric()).isEqualTo(RiskEvaluator.CURRENT_GRADE);
+					assertThat(c.points()).isEqualByComparingTo("100.00");
+					assertThat(RiskEvaluator.levelOfSubScore(c.subScore())).isEqualTo(RiskLevel.HIGH);
+				});
+		assertThat(RiskEvaluator.explain(new RiskEvaluator.Inputs(null, null, null), config)).isEmpty();
+	}
+
 }
