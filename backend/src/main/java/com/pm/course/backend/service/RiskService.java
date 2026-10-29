@@ -13,9 +13,7 @@ public interface RiskService {
 	 * Recomputes GPA, credits and risk from stored data, records a snapshot only when score or level changes, and raises alerts
 	 * when the risk level gets worse.
 	 */
-	default StudentProfile recalculate(UUID studentId) {
-		return recalculate(studentId, true);
-	}
+	StudentProfile recalculate(UUID studentId);
 
 	/**
 	 * As {@link #recalculate(UUID)}; {@code raiseAlerts = false} when the change comes from the admin's formula settings rather
