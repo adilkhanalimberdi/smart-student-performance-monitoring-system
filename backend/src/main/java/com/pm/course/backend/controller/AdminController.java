@@ -74,6 +74,11 @@ public class AdminController {
 		return ResponseEntity.ok(ApiResponse.success(adminService.assignAdvisor(studentId, request)));
 	}
 
+	@GetMapping("/students/{studentId}/sdu")
+	public ResponseEntity<ApiResponse<SduStatusResponse>> getStudentSdu(@PathVariable UUID studentId) {
+		return ResponseEntity.ok(ApiResponse.success(adminService.getStudentSdu(studentId)));
+	}
+
 	@PostMapping("/students/{studentId}/sync")
 	public ResponseEntity<ApiResponse<Map<String, String>>> syncStudent(@PathVariable UUID studentId) {
 		adminService.requestStudentSync(studentId);
