@@ -16,11 +16,12 @@ schedule, transcript and study plan from **SDU Platform** and keeps them up to d
 From that data it computes a transparent, formula-based **risk score** (no machine learning) and shows:
 
 - **Students:** a dashboard with risk status, GPA, current-term courses (grade and absences), risk trend,
-  weekly timetable, grades by term, transcript and study plan, and alerts.
+  weekly timetable, grades by term, a page per course, absence limits per course, transcript and study plan,
+  and alerts.
 - **Academic advisors:** their assigned students sorted by risk, each student's full picture, and alerts when
   a student's risk level rises.
-- **Administrators:** the student roster with SDU connection state, advisor assignment, staff accounts and
-  the risk formula settings.
+- **Administrators:** the student roster with SDU connection state and per-dataset sync details, advisor
+  assignment, staff accounts and the risk formula settings.
 
 No academic data is typed in by hand. Earlier sprints planned a manual teacher gradebook; that model was
 replaced in October 2026 when SDU Platform's API became available (see [sprints/README.md](sprints/README.md)).
@@ -38,9 +39,16 @@ university. SSPMS is registered there as a public client and uses Authorization 
 4. The SDU access token is stored **encrypted (AES-256-GCM) on the server only**. The browser receives a
    one-time code and trades it for SSPMS's own JWT pair.
 5. Data is synced into our database: in the background after sign-in, when the dashboard is opened with
-   stale data, and nightly at 03:00 (Asia/Almaty) for every student with a live token. A failed dataset
-   keeps its previous data; 401 marks the connection expired, 409 asks the student to sign in again.
-6. SDU tokens last 30 days and cannot be refreshed; students are warned three days before expiry.
+   stale data, and nightly at 03:00 (Asia/Almaty) for every student with a live token. Grades and absences
+   are read one term and one request at a time (SDU answers 502 to parallel requests of one student); the
+   other datasets follow in parallel. A failed dataset keeps its previous data; 401 marks the connection
+   expired, 409 asks the student to sign in again.
+6. Each of the six datasets (profile, grades, attendance, schedule, transcript, curriculum) has its own sync
+   state: last attempt, last success, error code and, for grades and absences, the terms that failed. The
+   next sync retries only what failed, and risk is recalculated only once grades, absences and transcript
+   are all current, so a half-synced student never gets an invented score. One sync stops starting new
+   requests after 8 minutes (`app.sdu.sync-deadline`).
+7. SDU tokens last 30 days and cannot be refreshed; students are warned three days before expiry.
 
 Staff (advisors and administrators) are not SDU students and sign in with a username and password.
 
@@ -76,7 +84,8 @@ rise in level creates alerts for the student and their advisor.
 ## Tech stack
 
 - **Backend:** Java 21, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL 16,
-  MapStruct, Lombok, Spring `RestClient` for SDU Platform.
+  MapStruct, Lombok, Spring `RestClient` for SDU Platform, Spring AI (OpenAI-compatible API via OpenRouter)
+  for the AI risk insights planned in Sprint 6.
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, axios, recharts, lucide-react.
 - **Delivery:** Docker images built and pushed to GHCR by GitHub Actions on `master`, deployed over SSH.
 
@@ -86,9 +95,9 @@ rise in level creates alerts for the student and their advisor.
 backend/                Spring Boot API (context path /api/v1)
   .../integration/sdu   SDU Platform client, PKCE, token encryption, response mapping
   .../service/impl      sign-in, sync, risk, student/advisor/admin services, nightly scheduler
-  .../resources/db/migration   Flyway migrations V1-V5
+  .../resources/db/migration   Flyway migrations V1-V7
 frontend/               React single-page app
-docs/                   ERD and user stories workbook
+docs/                   ERD, user stories workbook, QA notes
 sprints/                sprint plans and status
 ```
 
@@ -101,9 +110,9 @@ All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "dat
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/login` (staff), `POST /auth/refresh`, `GET /auth/sdu/authorize`, `GET /auth/sdu/callback`, `POST /auth/sdu/exchange` |
-| Student (own data) | `GET /student/dashboard`, `/periods`, `/grades?year&term`, `/absences?year&term`, `/schedule`, `/transcript`, `/curriculum`, `/alerts`, `/sdu`; `POST /student/sdu/sync`, `POST /student/sdu/disconnect` |
+| Student (own data) | `GET /student/dashboard`, `/periods`, `/grades?year&term`, `/absences?year&term`, `/absence-limits`, `/course?lesson&year&term`, `/schedule`, `/transcript`, `/curriculum`, `/alerts`, `/sdu`; `POST /student/sdu/sync`, `POST /student/sdu/disconnect` |
 | Advisor (assigned students only) | `GET /advisor/students`, `/advisor/alerts`, `/advisor/students/{id}`, `.../grades`, `.../absences`, `.../transcript` |
-| Admin | `GET /admin/overview`, `GET/POST /admin/users`, `PATCH /admin/users/{id}/toggle-status`, `POST /admin/users/{id}/reset-password`, `GET /admin/students`, `PATCH /admin/students/{id}/advisor`, `POST /admin/students/{id}/sync`, `GET/PUT /admin/risk-config` |
+| Admin | `GET /admin/overview`, `GET/POST /admin/users`, `PATCH /admin/users/{id}/toggle-status`, `POST /admin/users/{id}/reset-password`, `GET /admin/students`, `PATCH /admin/students/{id}/advisor`, `GET /admin/students/{id}/sdu`, `POST /admin/students/{id}/sync`, `GET/PUT /admin/risk-config` |
 | Users | `GET /users/me`, `POST /users/me/password` (staff), `GET /users/{id}` (admin) |
 
 ## Running locally
@@ -153,4 +162,8 @@ new registration and students must sign in again.
 - Backend: `cd backend && mvn test`. SDU Platform is mocked (MockRestServiceServer / Mockito); no real
   credentials are used. Covers the OAuth flow (denied consent, wrong/replayed/expired state, wrong PKCE
   verifier, two students isolated), sync failure handling, the risk formula and admin rules.
-- Frontend: `cd frontend && npm run lint && npm run build`.
+  `SduSyncIntegrationTest` runs the sync against a real PostgreSQL in Testcontainers and needs a running
+  Docker engine.
+- Frontend: `cd frontend && npm run lint && npm run build && npm test`. `npm run test:ui` runs browser
+  checks of the SDU sync states against the production build with stubbed API responses (needs Chrome; set
+  `CHROME_PATH` if it is not in the default location). See [docs/qa/QUL-6-ui-verification.md](docs/qa/QUL-6-ui-verification.md).
