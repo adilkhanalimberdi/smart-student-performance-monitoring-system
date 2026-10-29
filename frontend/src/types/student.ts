@@ -24,6 +24,18 @@ export interface SduStatus {
   syncing: boolean;
   /** Datasets the last sync could not refresh: profile, grades, attendance, transcript, curriculum, schedule. */
   failedDatasets: SduDataset[];
+  lastSuccessAt: string | null;
+  riskUpToDate: boolean;
+  expiresSoon: boolean;
+  datasets: DatasetSyncState[];
+}
+
+export interface DatasetSyncState {
+  name: SduDataset;
+  lastSuccessAt: string | null;
+  lastAttemptAt: string | null;
+  failed: boolean;
+  errorCode: string | null;
 }
 
 export type SduDataset = 'profile' | 'grades' | 'attendance' | 'transcript' | 'curriculum' | 'schedule';
@@ -43,7 +55,7 @@ export interface StudentSummary {
   cumulativeGpa: number | null;
   totalCredits: number | null;
   totalEcts: number | null;
-  riskScore: number;
+  riskScore: number | null;
   riskLevel: ApiRiskLevel;
 }
 
@@ -155,7 +167,7 @@ export interface AdvisorStudent {
   sduStudentId: string | null;
   program: string | null;
   cumulativeGpa: number | null;
-  riskScore: number;
+  riskScore: number | null;
   riskLevel: ApiRiskLevel;
   sduStatus: SduConnectionStatus | null;
   lastSyncAt: string | null;

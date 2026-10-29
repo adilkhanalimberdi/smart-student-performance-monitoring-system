@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import {
   PageHeader, StatRow, Table, TR, TD, Divider, Btn, Input, Select, EmptyState, RiskIndicator,
-  LoadingBox, ErrorBox,
+  LoadingBox, ErrorBox, SduSyncSummary,
 } from '../components';
 import type {
   AdminOverviewStats,
@@ -27,9 +27,8 @@ import type {
   UpdateRiskConfigPayload,
 } from '../types';
 import { adminService } from '../service';
-import { toRiskLevel, useLoad, fmtNum, fmtDateTime } from '../utils';
+import { toRiskLevel, useLoad, fmtNum, fmtDateTime, datasetNames, datasetError, sduUsable } from '../utils';
 import { cn } from '../utils/cn';
-import { SduStatusLabel } from './AdvisorPages';
 
 // ==========================================
 // Create staff account modal
@@ -443,8 +442,44 @@ function ToggleActiveButton({ active, onClick }: { active: boolean; onClick: () 
 // ==========================================
 // 3. Students: advisors, SDU state, sync
 // ==========================================
-// A full sync usually finishes within this time; the list reloads to show the result
-const SYNC_REFRESH_DELAY_MS = 20_000;
+function AdminSyncBadge({ student }: { student: AdminStudent }) {
+  const label = student.sduStatus === 'EXPIRED' || student.sduStatus === 'RECONNECT_REQUIRED' ? 'Expired'
+    : student.sduStatus !== 'CONNECTED' ? 'Not connected' : student.syncing ? 'Syncing'
+    : student.lastSyncStatus === 'PARTIAL' ? 'Partial' : student.lastSyncStatus === 'FAILED' ? 'Failed'
+    : student.lastSyncStatus === 'SUCCESS' ? 'OK' : 'Not synced';
+  return <span className={cn('text-xs font-medium', label === 'OK' ? 'text-risk-low' : 'text-fg-muted')}>{label}</span>;
+}
+
+function AdminSyncDetail({ student, onClose, onSync, submitting }: {
+  student: AdminStudent; onClose: () => void; onSync: () => void; submitting: boolean;
+}) {
+  const { data, loading, error, reload } = useLoad(() => adminService.getStudentSdu(student.id), [student.id]);
+  useEffect(() => {
+    const timer = window.setInterval(reload, data?.syncing ? 2000 : 15000);
+    return () => window.clearInterval(timer);
+  }, [data?.syncing, reload]);
+  const reason = !data ? 'Sync status is unavailable' : !sduUsable(data) ? 'The student must sign in with SDU again'
+    : data.syncing || submitting ? 'Sync is already running' : null;
+  return <section aria-labelledby="sync-detail-title" className="mb-5 p-4 border border-border rounded bg-surface">
+    <div className="flex flex-wrap justify-between gap-3 mb-3">
+      <h2 id="sync-detail-title" className="text-sm font-semibold">SDU sync — {student.fullName}</h2>
+      <Btn variant="secondary" size="sm" onClick={onClose}>Close sync details</Btn>
+    </div>
+    {loading && !data ? <LoadingBox label="Loading sync details..." /> : error ? <ErrorBox message={error} onRetry={reload} /> : data && <>
+      <SduSyncSummary status={data} />
+      {data.datasets?.length ? <Table headers={['Dataset', 'Last success', 'Last attempt', 'Error']}>
+        {data.datasets.map(d => <TR key={d.name}>
+          <TD>{datasetNames[d.name]}</TD><TD>{fmtDateTime(d.lastSuccessAt)}</TD><TD>{fmtDateTime(d.lastAttemptAt)}</TD>
+          <TD>{d.failed ? datasetError(d.errorCode) : d.lastSuccessAt ? '—' : 'Not synced yet'}</TD>
+        </TR>)}
+      </Table> : <p className="text-xs text-fg-muted">No datasets synced yet.</p>}
+    </>}
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <Btn size="sm" disabled={Boolean(reason) || Boolean(error)} onClick={onSync}>Sync now</Btn>
+      {reason && <p className="text-xs text-fg-muted">{reason}</p>}
+    </div>
+  </section>;
+}
 
 export function StudentManagement() {
   const students = useLoad(() => adminService.getStudents());
@@ -452,6 +487,15 @@ export function StudentManagement() {
   const [rows, setRows] = useState<AdminStudent[] | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [syncingIds, setSyncingIds] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<AdminStudent | null>(null);
+  const [detailVersion, setDetailVersion] = useState(0);
+  const reloadStudents = students.reload;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') { setRows(null); reloadStudents(); }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [reloadStudents]);
 
   const list = rows ?? students.data ?? [];
   const replaceRow = (updated: AdminStudent) => setRows(list.map(s => (s.id === updated.id ? updated : s)));
@@ -470,22 +514,13 @@ export function StudentManagement() {
     setSyncingIds(ids => new Set(ids).add(student.id));
     try {
       await adminService.syncStudent(student.id);
-      window.setTimeout(() => {
-        setSyncingIds(ids => {
-          const next = new Set(ids);
-          next.delete(student.id);
-          return next;
-        });
-        setRows(null);
-        students.reload();
-      }, SYNC_REFRESH_DELAY_MS);
+      setRows(null);
+      students.reload();
+      setDetailVersion(v => v + 1);
     } catch (err) {
-      setSyncingIds(ids => {
-        const next = new Set(ids);
-        next.delete(student.id);
-        return next;
-      });
       toast.error(err instanceof Error ? err.message : 'Could not start sync');
+    } finally {
+      setSyncingIds(ids => { const next = new Set(ids); next.delete(student.id); return next; });
     }
   }
 
@@ -533,6 +568,8 @@ export function StudentManagement() {
         />
       </div>
 
+      {selected && <AdminSyncDetail key={`${selected.id}-${detailVersion}`} student={selected} onClose={() => setSelected(null)} onSync={() => handleSync(selected)} submitting={syncingIds.has(selected.id)} />}
+
       {students.loading && !students.data ? (
         <LoadingBox label="Loading students..." />
       ) : students.error ? (
@@ -540,9 +577,9 @@ export function StudentManagement() {
       ) : filtered.length === 0 ? (
         <EmptyState title="No students yet" description="Students appear here after their first sign-in with SDU." />
       ) : (
-        <Table headers={['Student', 'GPA', 'Risk', 'Advisor', 'SDU', 'Last Sync', 'Actions']}>
+        <Table headers={['Student', 'GPA', 'Risk', 'Advisor', 'Sync status', 'Last success', 'Actions']}>
           {filtered.map(s => (
-            <TR key={s.id} riskLevel={toRiskLevel(s.riskLevel)} className={cn(!s.isActive && 'opacity-60')}>
+            <TR key={s.id} riskLevel={s.riskScore != null && (s.lastSuccessAt || Number(s.riskScore) > 0) ? toRiskLevel(s.riskLevel) : undefined} className={cn(!s.isActive && 'opacity-60')}>
               <TD>
                 <div className="font-medium text-fg">{s.fullName}</div>
                 <div className="text-xs text-fg-muted">{[s.sduStudentId, s.program].filter(Boolean).join(' · ') || '—'}</div>
@@ -550,8 +587,7 @@ export function StudentManagement() {
               <TD mono>{fmtNum(s.cumulativeGpa, 2)}</TD>
               <TD>
                 <div className="flex items-center gap-2">
-                  <RiskIndicator level={toRiskLevel(s.riskLevel)} />
-                  <span className="text-xs text-fg-muted">{fmtNum(s.riskScore)}</span>
+                  {s.riskScore != null && (s.lastSuccessAt || Number(s.riskScore) > 0) ? <><RiskIndicator level={toRiskLevel(s.riskLevel)} /><span className="text-xs text-fg-muted">{fmtNum(s.riskScore)}</span></> : <span title="Risk has not been calculated from complete data">—</span>}
                 </div>
               </TD>
               <TD>
@@ -562,23 +598,27 @@ export function StudentManagement() {
                   className="min-w-[150px] py-1 text-xs"
                 />
               </TD>
-              <TD><SduStatusLabel status={s.sduStatus} /></TD>
+              <TD><AdminSyncBadge student={s} />
+                {Boolean(s.failedDatasets?.length) && <details className="text-xs mt-1"><summary title={s.failedDatasets.map(d => datasetNames[d]).join(', ')}>{s.failedDatasets.length} failed datasets</summary><span>{s.failedDatasets.map(d => datasetNames[d]).join(', ')}</span></details>}
+              </TD>
               <TD muted>
-                <div className="text-xs">{fmtDateTime(s.lastSyncAt)}</div>
+                <div className="text-xs">{fmtDateTime(s.lastSuccessAt)}</div>
                 {s.lastSyncStatus && s.lastSyncStatus !== 'SUCCESS' && (
                   <div className="text-[11px] text-risk-medium">{s.lastSyncStatus.toLowerCase()}</div>
                 )}
               </TD>
               <TD>
                 <div className="flex gap-1">
+                  <Btn variant="ghost" size="sm" onClick={() => setSelected(s)}>Sync details</Btn>
                   <Btn
                     variant="ghost"
                     size="sm"
                     onClick={() => handleSync(s)}
-                    disabled={syncingIds.has(s.id) || s.sduStatus !== 'CONNECTED'}
+                    disabled={s.syncing || syncingIds.has(s.id) || s.sduStatus !== 'CONNECTED'}
+                    title={s.sduStatus !== 'CONNECTED' ? 'The student must sign in with SDU again' : s.syncing ? 'Sync is already running' : 'Sync now'}
                   >
                     <RefreshCw size={12} className={cn(syncingIds.has(s.id) && 'animate-spin')} />
-                    {syncingIds.has(s.id) ? 'Syncing' : 'Sync'}
+                    {s.syncing || syncingIds.has(s.id) ? 'Syncing' : 'Sync'}
                   </Btn>
                   <ToggleActiveButton active={s.isActive} onClick={() => handleToggle(s)} />
                 </div>

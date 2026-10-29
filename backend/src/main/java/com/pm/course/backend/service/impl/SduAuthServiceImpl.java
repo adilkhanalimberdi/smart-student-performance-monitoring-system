@@ -50,6 +50,7 @@ public class SduAuthServiceImpl implements SduAuthService {
 	private final JwtService jwtService;
 	private final RefreshTokenService refreshTokenService;
 	private final SduSyncService sduSyncService;
+	private final SduSyncDatasetRepository sduSyncDatasetRepository;
 
 	@Override
 	public AuthorizationStart startAuthorization() {
@@ -230,7 +231,9 @@ public class SduAuthServiceImpl implements SduAuthService {
 		connection.setConnectedAt(now);
 		sduConnectionRepository.save(connection);
 
-		SyncMode mode = SyncMode.next(connection.getLastSyncAt(), connection.getLastSyncStatus(), now);
+		boolean anyDatasetFailed = sduSyncDatasetRepository.findByIdStudentId(user.getId()).stream()
+				.anyMatch(d -> d.getErrorCode() != null);
+		SyncMode mode = SyncMode.next(connection.getLastSuccessAt(), anyDatasetFailed, now);
 
 		String loginCode = PkceUtil.randomToken();
 		sduLoginCodeRepository.save(SduLoginCode.builder()

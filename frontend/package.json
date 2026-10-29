@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "node --experimental-strip-types --test scripts/sdu-state.test.mjs",
+    "test:ui": "node scripts/sdu-ui-check.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

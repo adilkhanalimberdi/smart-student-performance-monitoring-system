@@ -14,6 +14,8 @@ public interface CurriculumCourseRepository extends JpaRepository<CurriculumCour
 
 	List<CurriculumCourse> findByStudentIdOrderBySemesterAscCourseCodeAsc(UUID studentId);
 
+	boolean existsByStudentId(UUID studentId);
+
 	@Modifying
 	@Query("delete from CurriculumCourse e where e.studentId = :studentId")
 	void deleteByStudentId(UUID studentId);

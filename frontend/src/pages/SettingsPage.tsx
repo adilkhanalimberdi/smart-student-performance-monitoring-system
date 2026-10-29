@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Sun, Moon, Unplug, Link2, KeyRound } from 'lucide-react';
-import { PageHeader, Divider, Btn, Input, LoadingBox, ErrorBox, RefreshButton } from '../components';
+import { Sun, Moon, Unplug, KeyRound } from 'lucide-react';
+import { PageHeader, Divider, Btn, Input, LoadingBox, ErrorBox, RefreshButton, SduConnectionBanner, SduSyncSummary } from '../components';
 import type { Role } from '../types';
-import { studentService, userService, authService } from '../service';
+import { studentService, userService } from '../service';
 import { TokenRepository } from '../repository';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
-import { useLoad, fmtDate, fmtDateTime } from '../utils';
+import { useLoad, fmtDate, fmtDateTime, sduUsable } from '../utils';
 import { cn } from '../utils/cn';
 
 const roleLabels: Record<Role, string> = {
@@ -128,26 +128,25 @@ function StudentSettings() {
       <p className="mt-2 text-[11px] text-fg-subtle">Your profile comes from the SDU portal and is updated with every sync.</p>
 
       <Divider label="SDU Connection" />
+      <SduConnectionBanner status={sdu} />
+      <SduSyncSummary status={sdu} />
       <Card>
         <Field label="Status" value={sdu.status ? statusLabels[sdu.status] : 'Not connected'} />
         <Field label="Access valid until" value={sdu.connected ? fmtDate(sdu.expiresAt) : null} />
-        <Field label="Last sync" value={sdu.lastSyncAt ? fmtDateTime(sdu.lastSyncAt) : null} />
+        <Field label="Last synced" value={sdu.lastSuccessAt ? fmtDateTime(sdu.lastSuccessAt) : null} />
+        <Field label="Last attempt finished" value={sdu.lastSyncAt ? fmtDateTime(sdu.lastSyncAt) : null} />
         <Field label="Last sync result" value={sdu.lastSyncStatus ? syncLabels[sdu.lastSyncStatus] : null} />
       </Card>
       <div className="flex flex-wrap gap-2 mt-3">
-        {sdu.connected ? (
+        {sduUsable(sdu) ? (
           <>
-            <RefreshButton onClick={handleSync} busy={syncing} />
+            <RefreshButton onClick={handleSync} busy={syncing || sdu.syncing} />
             <Btn variant="danger" size="sm" onClick={handleDisconnect} disabled={disconnecting}>
               <Unplug size={13} />
               {disconnecting ? 'Disconnecting...' : 'Disconnect SDU'}
             </Btn>
           </>
-        ) : (
-          <Btn variant="primary" size="sm" onClick={() => window.location.assign(authService.sduAuthorizeUrl())}>
-            <Link2 size={13} /> Connect SDU
-          </Btn>
-        )}
+        ) : null}
       </div>
       <p className="mt-2 text-[11px] text-fg-subtle">
         SSPMS only reads your data and never sees your SDU password. SDU access lasts 30 days; after that,

@@ -8,6 +8,7 @@ import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
 import com.pm.course.backend.dto.response.AdminRiskConfigResponse;
 import com.pm.course.backend.dto.response.AdminStudentResponse;
 import com.pm.course.backend.dto.response.AdminUserResponse;
+import com.pm.course.backend.dto.response.SduStatusResponse;
 import com.pm.course.backend.exception.ResourceNotFoundException;
 import com.pm.course.backend.exception.SduConnectionException;
 import com.pm.course.backend.mapper.AdminMapper;
@@ -149,7 +150,7 @@ public class AdminServiceImpl implements AdminService {
 		Map<UUID, SduConnection> connections = sduConnectionRepository.findAll().stream()
 				.collect(Collectors.toMap(SduConnection::getUserId, Function.identity()));
 		return profiles.stream()
-				.map(p -> adminMapper.toStudentResponse(p, connections.get(p.getUserId())))
+				.map(p -> adminMapper.toStudentResponse(p, connections.get(p.getUserId()), sduSyncService.isSyncing(p.getUserId())))
 				.toList();
 	}
 
@@ -171,7 +172,8 @@ public class AdminServiceImpl implements AdminService {
 		profile.setAdvisor(advisor);
 		StudentProfile saved = studentProfileRepository.save(profile);
 		log.info("Assigned advisor {} to student {}", advisor != null ? advisor.getUsername() : "none", studentId);
-		return adminMapper.toStudentResponse(saved, sduConnectionRepository.findById(studentId).orElse(null));
+		return adminMapper.toStudentResponse(saved, sduConnectionRepository.findById(studentId).orElse(null),
+				sduSyncService.isSyncing(studentId));
 	}
 
 	@Override
@@ -184,6 +186,14 @@ public class AdminServiceImpl implements AdminService {
 					"The student's SDU connection has expired; they have to sign in with SDU again");
 		}
 		sduSyncService.syncAsync(studentId, SyncMode.FULL);
+	}
+
+	@Override
+	public SduStatusResponse getStudentSdu(UUID studentId) {
+		if (!studentProfileRepository.existsById(studentId)) {
+			throw new ResourceNotFoundException("Student not found with id: " + studentId);
+		}
+		return sduSyncService.getStatus(studentId);
 	}
 
 	@Override
