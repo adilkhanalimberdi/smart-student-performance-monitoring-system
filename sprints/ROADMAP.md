@@ -57,7 +57,7 @@ tests and the remaining gaps listed below.
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
 | US19 Advisor intervention log | Nartay Zhaksybay | 3 | Planned | Entity/service/controller on the existing `interventions` table, create/list/resolve, UI in student detail |
-| US20 SDU sync monitoring for admins | Asset Kozhan | 5 | Partial | Overview counters, per-student status, failed datasets and a per-dataset detail panel with errors and Sync now exist; add a list of connections expiring soon |
+| US20 SDU sync monitoring for admins | Asset Kozhan | 5 | Done | - (overview counters incl. access ending within 3 days, per-student status, expiry date, failed datasets, per-dataset detail with Sync now) |
 | US21 Integration, regression, docs & demo | Adilkhan Kerimshe | 8 | Planned | End-to-end run with a real SDU account, frontend tests in CI, final docs, defense rehearsal |
 
 ## Dependencies

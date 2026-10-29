@@ -28,5 +28,8 @@ public record AdminStudentResponse(
 		SyncStatus lastSyncStatus,
 		boolean syncing,
 		Instant lastSuccessAt,
-		List<String> failedDatasets
+		List<String> failedDatasets,
+		Instant sduExpiresAt,
+		/* Connected, but SDU access ends within SduConnection.EXPIRES_SOON_WINDOW */
+		boolean sduExpiresSoon
 ) {}

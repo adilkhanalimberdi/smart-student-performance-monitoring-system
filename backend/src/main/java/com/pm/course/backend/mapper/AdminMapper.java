@@ -50,6 +50,8 @@ public class AdminMapper {
 				.syncing(syncing)
 				.lastSuccessAt(connection != null ? connection.getLastSuccessAt() : null)
 				.failedDatasets(failedDatasets(connection))
+				.sduExpiresAt(connection != null ? connection.getExpiresAt() : null)
+				.sduExpiresSoon(connection != null && connection.expiresSoon(Instant.now()))
 				.build();
 	}
 

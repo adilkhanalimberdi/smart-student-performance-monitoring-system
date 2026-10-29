@@ -192,6 +192,7 @@ export function AdminOverview() {
             <Divider label="SDU & Risk" />
             <StatRow label="Connected to SDU" value={stats.sduConnectedCount} sub={`of ${stats.studentCount}`} />
             <StatRow label="Need to reconnect SDU" value={stats.sduReconnectNeededCount} />
+            <StatRow label="SDU access ends within 3 days" value={stats.sduExpiringSoonCount} />
             <StatRow label="Last sync failed" value={stats.syncFailedCount} />
             <StatRow label="Students at HIGH risk" value={stats.highRiskStudentsCount} />
             <StatRow label="Students at MEDIUM risk" value={stats.mediumRiskStudentsCount} />
@@ -599,6 +600,11 @@ export function StudentManagement() {
                 />
               </TD>
               <TD><AdminSyncBadge student={s} />
+                {s.sduExpiresSoon && (
+                  <div className="text-[11px] text-risk-medium mt-1" title="The student should sign in with SDU again before then, or syncs stop">
+                    Access ends {fmtDateTime(s.sduExpiresAt)}
+                  </div>
+                )}
                 {Boolean(s.failedDatasets?.length) && <details className="text-xs mt-1"><summary title={s.failedDatasets.map(d => datasetNames[d]).join(', ')}>{s.failedDatasets.length} failed datasets</summary><span>{s.failedDatasets.map(d => datasetNames[d]).join(', ')}</span></details>}
               </TD>
               <TD muted>
