@@ -8,6 +8,7 @@ import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
 import com.pm.course.backend.dto.response.AdminRiskConfigResponse;
 import com.pm.course.backend.dto.response.AdminStudentResponse;
 import com.pm.course.backend.dto.response.AdminUserResponse;
+import com.pm.course.backend.dto.response.SduStatusResponse;
 import com.pm.course.backend.model.enums.UserRole;
 
 import java.util.List;
@@ -30,6 +31,8 @@ public interface AdminService {
 	AdminStudentResponse assignAdvisor(UUID studentId, AdminAssignAdvisorRequest request);
 
 	void requestStudentSync(UUID studentId);
+
+	SduStatusResponse getStudentSdu(UUID studentId);
 
 	AdminRiskConfigResponse getRiskConfig();
 

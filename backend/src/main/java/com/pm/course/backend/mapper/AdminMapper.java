@@ -11,6 +11,7 @@ import com.pm.course.backend.util.RiskEvaluator;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 @Component
@@ -28,7 +29,7 @@ public class AdminMapper {
 				.build();
 	}
 
-	public AdminStudentResponse toStudentResponse(StudentProfile profile, SduConnection connection) {
+	public AdminStudentResponse toStudentResponse(StudentProfile profile, SduConnection connection, boolean syncing) {
 		User user = profile.getUser();
 		User advisor = profile.getAdvisor();
 		return AdminStudentResponse.builder()
@@ -46,7 +47,23 @@ public class AdminMapper {
 				.sduStatus(connection != null ? connection.getStatus() : null)
 				.lastSyncAt(connection != null ? connection.getLastSyncAt() : null)
 				.lastSyncStatus(connection != null ? connection.getLastSyncStatus() : null)
+				.syncing(syncing)
+				.lastSuccessAt(connection != null ? connection.getLastSuccessAt() : null)
+				.failedDatasets(failedDatasets(connection))
 				.build();
+	}
+
+	/**
+	 * The datasets failing right now, from the summary the sync keeps on the connection.
+	 */
+	private static List<String> failedDatasets(SduConnection connection) {
+		if (connection == null || connection.getLastSyncFailed() == null || connection.getLastSyncFailed().isBlank()) {
+			return List.of();
+		}
+		return Arrays.stream(connection.getLastSyncFailed().split(","))
+				.map(String::trim)
+				.filter(s -> !s.isEmpty())
+				.toList();
 	}
 
 	public AdminRiskConfigResponse toRiskConfigResponse(List<RiskThreshold> thresholds) {

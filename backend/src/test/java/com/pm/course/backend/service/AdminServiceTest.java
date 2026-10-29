@@ -8,6 +8,7 @@ import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
 import com.pm.course.backend.dto.response.AdminStudentResponse;
 import com.pm.course.backend.dto.response.AdminUserResponse;
 import com.pm.course.backend.exception.SduConnectionException;
+import com.pm.course.backend.exception.ResourceNotFoundException;
 import com.pm.course.backend.mapper.AdminMapper;
 import com.pm.course.backend.model.entity.RiskThreshold;
 import com.pm.course.backend.model.entity.SduConnection;
@@ -211,17 +212,30 @@ class AdminServiceTest {
 		SduConnection connection = SduConnection.builder()
 				.userId(student.getId())
 				.status(SduConnectionStatus.CONNECTED)
-				.lastSyncStatus(SyncStatus.SUCCESS)
+				.lastSyncStatus(SyncStatus.PARTIAL)
+				.lastSyncFailed("grades,transcript")
 				.connectedAt(Instant.now())
 				.build();
 		when(studentProfileRepository.findAllByOrderByCurrentRiskScoreDesc()).thenReturn(List.of(profile));
 		when(sduConnectionRepository.findAll()).thenReturn(List.of(connection));
+		when(sduSyncService.isSyncing(student.getId())).thenReturn(true);
 
 		List<AdminStudentResponse> students = adminService.getStudents();
 
 		assertThat(students).hasSize(1);
 		assertThat(students.getFirst().sduStudentId()).isEqualTo("200000001");
 		assertThat(students.getFirst().sduStatus()).isEqualTo(SduConnectionStatus.CONNECTED);
+		assertThat(students.getFirst().syncing()).isTrue();
+		assertThat(students.getFirst().failedDatasets()).containsExactly("grades", "transcript");
+	}
+
+	@Test
+	void getStudentSdu_unknownStudent_throwsNotFound() {
+		when(studentProfileRepository.existsById(student.getId())).thenReturn(false);
+
+		assertThatThrownBy(() -> adminService.getStudentSdu(student.getId()))
+				.isInstanceOf(ResourceNotFoundException.class);
+		verifyNoInteractions(sduSyncService);
 	}
 
 	@Test
