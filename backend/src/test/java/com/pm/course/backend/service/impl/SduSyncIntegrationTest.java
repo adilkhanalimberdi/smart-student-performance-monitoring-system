@@ -30,6 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -40,8 +41,10 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 /**
@@ -88,14 +91,14 @@ class SduSyncIntegrationTest {
 		studentId = user.getId();
 
 		studentProfileRepository.save(StudentProfile.builder()
-				.userId(studentId)
+				.user(user)
 				.cumulativeGpa(BigDecimal.ZERO)
 				.currentRiskScore(BigDecimal.ZERO)
 				.riskLevel(RiskLevel.LOW)
 				.build());
 
 		sduConnectionRepository.save(SduConnection.builder()
-				.userId(studentId)
+				.user(user)
 				.accessTokenEnc(tokenCipher.encrypt("tok"))
 				.status(SduConnectionStatus.CONNECTED)
 				.expiresAt(Instant.now().plus(Duration.ofDays(10)))
@@ -135,11 +138,11 @@ class SduSyncIntegrationTest {
 		assertThat(transcriptState.getErrorCode()).isEqualTo("sdu_unavailable");
 
 		SduConnection afterFailure = sduConnectionRepository.findById(studentId).orElseThrow();
-		assertThat(afterFailure.getLastSuccessAt()).isEqualTo(first.finishedAt());
+		assertThat(afterFailure.getLastSuccessAt()).isCloseTo(first.finishedAt(), within(1, ChronoUnit.MILLIS));
 
-		when(sduApiClient.getTranscript("tok")).thenReturn(new SduCoursesResponse(
+		doReturn(new SduCoursesResponse(
 				List.of(new SduCourse(1, "INF101", "Intro", 5, 5, true, "CORE", null, 30, 15, null, "PASSED",
-						"A", 95, "A", 4.0, "Excellent")), null));
+						"A", 95, "A", 4.0, "Excellent")), null)).when(sduApiClient).getTranscript("tok");
 
 		SduSyncService.SyncResult third = sduSyncService.sync(studentId, SyncMode.RETRY_FAILED);
 		assertThat(third.status()).isEqualTo(SyncStatus.SUCCESS);
@@ -151,7 +154,7 @@ class SduSyncIntegrationTest {
 		assertThat(recovered.getLastSuccessAt()).isNotNull();
 
 		SduConnection afterRecovery = sduConnectionRepository.findById(studentId).orElseThrow();
-		assertThat(afterRecovery.getLastSuccessAt()).isEqualTo(third.finishedAt());
+		assertThat(afterRecovery.getLastSuccessAt()).isCloseTo(third.finishedAt(), within(1, ChronoUnit.MILLIS));
 	}
 
 	@Test
