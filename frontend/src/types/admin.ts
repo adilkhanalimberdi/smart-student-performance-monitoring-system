@@ -60,6 +60,8 @@ export interface AdminRiskConfig {
   gpaCrit: number;
   updatedAt: string | null;
   updatedBy: string;
+  /** Students rescored with the new formula; only in the answer to a save */
+  recalculatedStudents?: number | null;
 }
 
 /** Staff accounts only; students sign in with SDU. */
