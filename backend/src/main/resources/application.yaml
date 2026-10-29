@@ -49,6 +49,7 @@ app:
     sync-zone: Asia/Almaty
     manual-sync-cooldown: 2m
     sync-concurrency: ${SDU_SYNC_CONCURRENCY:4}
+    sync-deadline: 8m
   bootstrap-admin:
     # Creates the first administrator on startup when no ADMIN account exists yet; leave empty to skip
     username: ${APP_ADMIN_USERNAME:}

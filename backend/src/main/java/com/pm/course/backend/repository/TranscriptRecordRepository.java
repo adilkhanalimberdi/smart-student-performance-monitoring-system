@@ -14,6 +14,8 @@ public interface TranscriptRecordRepository extends JpaRepository<TranscriptReco
 
 	List<TranscriptRecord> findByStudentIdOrderBySemesterAscCourseCodeAsc(UUID studentId);
 
+	boolean existsByStudentId(UUID studentId);
+
 	@Modifying
 	@Query("delete from TranscriptRecord e where e.studentId = :studentId")
 	void deleteByStudentId(UUID studentId);

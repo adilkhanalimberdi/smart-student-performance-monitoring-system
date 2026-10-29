@@ -48,6 +48,13 @@ public class SduConnection {
 	@Column(name = "last_sync_at")
 	private Instant lastSyncAt;
 
+	/**
+	 * The last time a run finished with no dataset left failing. Unlike {@link #lastSyncAt}, a run that
+	 * leaves something broken never moves this forward.
+	 */
+	@Column(name = "last_success_at")
+	private Instant lastSuccessAt;
+
 	@Enumerated(EnumType.STRING)
 	@Column(name = "last_sync_status", length = 32)
 	private SyncStatus lastSyncStatus;

@@ -1,5 +1,6 @@
 package com.pm.course.backend.service;
 
+import com.pm.course.backend.dto.response.SduStatusResponse;
 import com.pm.course.backend.model.enums.SyncMode;
 import com.pm.course.backend.model.enums.SyncStatus;
 
@@ -30,5 +31,11 @@ public interface SduSyncService {
 	 * Whether a sync of this student is running right now.
 	 */
 	boolean isSyncing(UUID studentId);
+
+	/**
+	 * Assembles the connection and per-dataset state into the one response shape served to the student and,
+	 * eventually, the admin API, so both read the exact same picture of what succeeded and what didn't.
+	 */
+	SduStatusResponse getStatus(UUID studentId);
 
 }

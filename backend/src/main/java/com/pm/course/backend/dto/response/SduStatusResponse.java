@@ -8,8 +8,13 @@ import java.util.List;
 
 /**
  * @param syncing        a sync with SDU is running right now
- * @param failedDatasets datasets the last sync could not refresh (profile, grades, attendance, transcript,
- *                       curriculum, schedule); their previous data, if any, is kept
+ * @param failedDatasets datasets that are currently failing (derived from {@code datasets}); their
+ *                       previous data, if any, is kept
+ * @param lastSuccessAt  the last time a run finished with no dataset left failing
+ * @param riskUpToDate   grades, attendance and transcript have all succeeded at least once and none of
+ *                       them is currently failing; false means the risk score may be stale or missing
+ * @param expiresSoon    connected and {@code expiresAt} is within 3 days
+ * @param datasets       all six datasets, always present even when never synced
  */
 public record SduStatusResponse(
 		boolean connected,
@@ -19,5 +24,18 @@ public record SduStatusResponse(
 		SyncStatus lastSyncStatus,
 		String lastSyncError,
 		boolean syncing,
-		List<String> failedDatasets
-) {}
+		List<String> failedDatasets,
+		Instant lastSuccessAt,
+		boolean riskUpToDate,
+		boolean expiresSoon,
+		List<DatasetSyncState> datasets
+) {
+
+	public record DatasetSyncState(
+			String name,
+			Instant lastSuccessAt,
+			Instant lastAttemptAt,
+			boolean failed,
+			String errorCode
+	) {}
+}
