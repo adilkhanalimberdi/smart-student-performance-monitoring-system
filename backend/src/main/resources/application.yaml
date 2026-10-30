@@ -36,7 +36,7 @@ app:
       access-minutes: ${JWT_EXPIRATION_ACCESS_MINUTES}
       refresh-minutes: ${JWT_EXPIRATION_REFRESH_MINUTES}
   sdu:
-    base-url: ${SDU_BASE_URL:https://api-sdu.javazhan.tech}
+    base-url: ${SDU_BASE_URL:https://api-sdu.alimberdi.tech}
     client-id: ${SDU_CLIENT_ID}
     redirect-uri: ${SDU_REDIRECT_URI:http://localhost:8080/api/v1/auth/sdu/callback}
     scopes: "profile:read schedule:read grades-attendance:read academic-profile:read transcript:read courses:read"

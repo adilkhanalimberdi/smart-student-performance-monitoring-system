@@ -28,7 +28,7 @@ replaced in October 2026 when SDU Platform's API became available (see [sprints/
 
 ## How the SDU integration works
 
-SDU Platform (`https://api-sdu.javazhan.tech`) is an OAuth 2.0 provider run by SDU Platform, not by the
+SDU Platform (`https://api-sdu.alimberdi.tech`, our own instance of the SDU Platform `api`) is an OAuth 2.0 provider, not run by the
 university. SSPMS is registered there as a public client and uses Authorization Code + PKCE (S256).
 
 1. The student clicks **Sign in with SDU**; the backend creates an authorization attempt (hashed `state`,
@@ -143,7 +143,7 @@ After changing nginx configuration, rebuild the frontend container:
 ### Registering with SDU Platform (once)
 
 ```bash
-curl -X POST https://api-sdu.javazhan.tech/oauth/clients \
+curl -X POST https://api-sdu.alimberdi.tech/oauth/clients \
   -H "Content-Type: application/json" \
   -d '{"client_name":"SSPMS","redirect_uris":["http://localhost:8080/api/v1/auth/sdu/callback","https://spms.alimberdi.tech/api/v1/auth/sdu/callback"],"scope":"profile:read schedule:read grades-attendance:read academic-profile:read transcript:read courses:read","token_endpoint_auth_method":"none"}'
 ```
