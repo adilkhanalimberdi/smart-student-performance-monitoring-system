@@ -7,7 +7,7 @@ import java.time.Duration;
 /**
  * Connect SDU (SDU Platform OAuth 2.0 + PKCE) settings.
  *
- * @param baseUrl             SDU Platform API origin, e.g. https://api-sdu.javazhan.tech
+ * @param baseUrl             SDU Platform API origin, e.g. https://api-sdu.alimberdi.tech
  * @param clientId            client_id issued once by POST /oauth/clients
  * @param redirectUri         exact callback URL registered for the client
  * @param scopes              space-separated scopes, identical to the registered ones
@@ -43,7 +43,7 @@ public record SduProperties(
 
 	public SduProperties {
 		if (baseUrl == null || baseUrl.isBlank()) {
-			baseUrl = "https://api-sdu.javazhan.tech";
+			baseUrl = "https://api-sdu.alimberdi.tech";
 		}
 		if (scopes == null || scopes.isBlank()) {
 			scopes = "profile:read schedule:read grades-attendance:read academic-profile:read transcript:read courses:read";

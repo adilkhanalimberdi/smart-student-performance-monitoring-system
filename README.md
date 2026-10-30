@@ -28,7 +28,7 @@ replaced in October 2026 when SDU Platform's API became available (see [sprints/
 
 ## How the SDU integration works
 
-SDU Platform (`https://api-sdu.javazhan.tech`) is an OAuth 2.0 provider run by SDU Platform, not by the
+SDU Platform (`https://api-sdu.alimberdi.tech`, our own instance of the SDU Platform `api`) is an OAuth 2.0 provider, not run by the
 university. SSPMS is registered there as a public client and uses Authorization Code + PKCE (S256).
 
 1. The student clicks **Sign in with SDU**; the backend creates an authorization attempt (hashed `state`,
@@ -40,8 +40,9 @@ university. SSPMS is registered there as a public client and uses Authorization 
    one-time code and trades it for SSPMS's own JWT pair.
 5. Data is synced into our database: in the background after sign-in, when the dashboard is opened with
    stale data, and nightly at 03:00 (Asia/Almaty) for every student with a live token. Grades and absences
-   are read one term and one request at a time (SDU answers 502 to parallel requests of one student); the
-   other datasets follow in parallel. A failed dataset keeps its previous data; 401 marks the connection
+   are read one term at a time, in parallel with the other datasets (at most `SDU_SYNC_CONCURRENCY`
+   requests); SDU Platform reads all terms once and serves the term requests of that sync from it, so a
+   full sync takes about 10 s. A failed dataset keeps its previous data; 401 marks the connection
    expired, 409 asks the student to sign in again.
 6. Each of the six datasets (profile, grades, attendance, schedule, transcript, curriculum) has its own sync
    state: last attempt, last success, error code and, for grades and absences, the terms that failed. The
@@ -143,7 +144,7 @@ After changing nginx configuration, rebuild the frontend container:
 ### Registering with SDU Platform (once)
 
 ```bash
-curl -X POST https://api-sdu.javazhan.tech/oauth/clients \
+curl -X POST https://api-sdu.alimberdi.tech/oauth/clients \
   -H "Content-Type: application/json" \
   -d '{"client_name":"SSPMS","redirect_uris":["http://localhost:8080/api/v1/auth/sdu/callback","https://spms.alimberdi.tech/api/v1/auth/sdu/callback"],"scope":"profile:read schedule:read grades-attendance:read academic-profile:read transcript:read courses:read","token_endpoint_auth_method":"none"}'
 ```

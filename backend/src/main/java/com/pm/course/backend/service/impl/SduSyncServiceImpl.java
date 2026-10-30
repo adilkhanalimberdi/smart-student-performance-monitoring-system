@@ -174,8 +174,8 @@ public class SduSyncServiceImpl implements SduSyncService {
 	}
 
 	/**
-	 * Grades and absences are read first, one period and one request at a time, with nothing else in flight: SDU
-	 * answers 502 to them while other requests of the same student are running. The other datasets follow in parallel.
+	 * Grades and absences (one term at a time) and the other datasets are read in parallel, within the run's
+	 * request limit. SDU Platform reads all terms once and serves the term requests of the same sync from that read.
 	 */
 	private SyncResult doSync(UUID studentId, SyncMode mode) {
 		SduConnection connection = sduConnectionRepository.findById(studentId)
@@ -196,10 +196,17 @@ public class SduSyncServiceImpl implements SduSyncService {
 		long started = System.nanoTime();
 
 		log.info("SDU {} sync started for student {}", mode, studentId);
-		if (attempted.get(GRADES) || attempted.get(ATTENDANCE)) {
-			syncTerms(run, mode, attempted.get(GRADES), attempted.get(ATTENDANCE), existing);
-		}
 		List<Runnable> tasks = new ArrayList<>();
+		if (attempted.get(GRADES) || attempted.get(ATTENDANCE)) {
+			tasks.add(() -> {
+				try {
+					syncTerms(run, mode, attempted.get(GRADES), attempted.get(ATTENDANCE), existing);
+				} catch (RuntimeException e) {
+					// A task's exception would be lost in the executor; record it on both datasets instead
+					failTerms(run, attempted.get(GRADES), attempted.get(ATTENDANCE), e);
+				}
+			});
+		}
 		if (attempted.get(PROFILE)) {
 			tasks.add(() -> run.dataset(PROFILE, () -> syncAcademicProfile(run)));
 		}
