@@ -31,6 +31,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -315,45 +317,47 @@ class SduSyncServiceTest {
 	}
 
 	@Test
-	void gradesAndAbsences_areReadOneRequestAtATime_withNothingElseInFlight() {
-		AtomicInteger inFlight = new AtomicInteger();
+	void gradesAndAbsences_areReadOneTermAtATime_alongsideTheOtherDatasets() {
 		AtomicInteger termCalls = new AtomicInteger();
-		AtomicBoolean overlapped = new AtomicBoolean();
+		AtomicBoolean termsOverlapped = new AtomicBoolean();
+		CountDownLatch scheduleStarted = new CountDownLatch(1);
+		AtomicBoolean ranInParallel = new AtomicBoolean();
 		Function<Object, Answer<Object>> termCall = value -> invocation -> {
-			termCalls.incrementAndGet();
-			if (inFlight.incrementAndGet() > 1) {
-				overlapped.set(true);
+			if (termCalls.incrementAndGet() > 1) {
+				termsOverlapped.set(true);
 			}
 			Thread.sleep(20);
-			inFlight.decrementAndGet();
 			termCalls.decrementAndGet();
 			return value;
 		};
 		Function<Object, Answer<Object>> otherCall = value -> invocation -> {
-			if (termCalls.get() > 0) {
-				overlapped.set(true);
-			}
-			inFlight.incrementAndGet();
 			Thread.sleep(20);
-			inFlight.decrementAndGet();
 			return value;
 		};
 		SduPeriodsResponse periods = new SduPeriodsResponse(List.of(new SduPeriod(2025, 2), new SduPeriod(2026, 1)), null);
-		when(api.getGradePeriods("tok")).thenAnswer(termCall.apply(periods));
+		when(api.getGradePeriods("tok")).thenAnswer(invocation -> {
+			// Only a parallel run can start the schedule while the term list is still being read
+			ranInParallel.set(scheduleStarted.await(5, TimeUnit.SECONDS));
+			return termCall.apply(periods).answer(invocation);
+		});
 		when(api.getAttendancePeriods("tok")).thenAnswer(termCall.apply(periods));
 		when(api.getGrades(eq("tok"), any(), any())).thenAnswer(termCall.apply(new SduGradesResponse(
 				List.of(new SduGrade("INF 202", 2026, 1, 80, "B", 5, 5, null, null)), null)));
 		when(api.getAttendance(eq("tok"), any(), any())).thenAnswer(termCall.apply(new SduAttendanceResponse(
 				List.of(new SduAttendance("INF 202", 2026, 1, 10)), null)));
 		when(api.getAcademicProfile("tok")).thenAnswer(otherCall.apply(new SduAcademicProfile("CS", "Dr. Advisor", null, null, null)));
-		when(api.getSchedule("tok")).thenAnswer(otherCall.apply(new SduScheduleResponse(List.of(), null)));
+		when(api.getSchedule("tok")).thenAnswer(invocation -> {
+			scheduleStarted.countDown();
+			return otherCall.apply(new SduScheduleResponse(List.of(), null)).answer(invocation);
+		});
 		when(api.getTranscript("tok")).thenAnswer(otherCall.apply(new SduCoursesResponse(List.of(), null)));
 		when(api.getCurriculum("tok")).thenAnswer(otherCall.apply(new SduCoursesResponse(List.of(), null)));
 
 		SduSyncService.SyncResult result = service.sync(studentId, SyncMode.FULL);
 
 		assertThat(result.status()).isEqualTo(SyncStatus.SUCCESS);
-		assertThat(overlapped).isFalse();
+		assertThat(termsOverlapped).isFalse();
+		assertThat(ranInParallel).isTrue();
 		verify(api, times(2)).getGrades(eq("tok"), any(), any());
 	}
 

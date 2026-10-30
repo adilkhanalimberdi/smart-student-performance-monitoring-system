@@ -40,8 +40,9 @@ university. SSPMS is registered there as a public client and uses Authorization 
    one-time code and trades it for SSPMS's own JWT pair.
 5. Data is synced into our database: in the background after sign-in, when the dashboard is opened with
    stale data, and nightly at 03:00 (Asia/Almaty) for every student with a live token. Grades and absences
-   are read one term and one request at a time (SDU answers 502 to parallel requests of one student); the
-   other datasets follow in parallel. A failed dataset keeps its previous data; 401 marks the connection
+   are read one term at a time, in parallel with the other datasets (at most `SDU_SYNC_CONCURRENCY`
+   requests); SDU Platform reads all terms once and serves the term requests of that sync from it, so a
+   full sync takes about 10 s. A failed dataset keeps its previous data; 401 marks the connection
    expired, 409 asks the student to sign in again.
 6. Each of the six datasets (profile, grades, attendance, schedule, transcript, curriculum) has its own sync
    state: last attempt, last success, error code and, for grades and absences, the terms that failed. The
