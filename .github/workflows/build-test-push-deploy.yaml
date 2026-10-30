@@ -3,10 +3,13 @@ name: Build and Push to GHCR
 on:
   push:
     branches: [ "master" ]
+  # PRs run the tests only; images are built and deployed from master
+  pull_request:
+    branches: [ "master" ]
 
 # Не запускать два деплоя одновременно
 concurrency:
-  group: deploy-production-spms
+  group: ${{ github.event_name == 'push' && 'deploy-production-spms' || format('pr-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -61,6 +64,7 @@ jobs:
   build-and-push:
     name: Build & Push to GHCR
     needs: [ test, frontend-test ]
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
