@@ -750,7 +750,12 @@ export function RiskSettings() {
       setIsSaving(true);
       const updated = await adminService.updateRiskConfig(form);
       setConfig(updated);
-      toast.success('Risk configuration saved; it applies from the next sync of each student');
+      const count = updated.recalculatedStudents ?? 0;
+      toast.success(
+        count > 0
+          ? `Risk configuration saved; risk recalculated for ${count} student${count === 1 ? '' : 's'}`
+          : 'Risk configuration saved',
+      );
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to save configuration');
     } finally {

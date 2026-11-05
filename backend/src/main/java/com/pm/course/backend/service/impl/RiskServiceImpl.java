@@ -44,7 +44,7 @@ public class RiskServiceImpl implements RiskService {
 
 	@Override
 	@Transactional(rollbackFor = Exception.class)
-	public StudentProfile recalculate(UUID studentId) {
+	public StudentProfile recalculate(UUID studentId, boolean raiseAlerts) {
 		StudentProfile profile = studentProfileRepository.findForRiskUpdateByUserId(studentId)
 				.orElseThrow(() -> new ResourceNotFoundException("Student profile not found: " + studentId));
 
@@ -96,7 +96,7 @@ public class RiskServiceImpl implements RiskService {
 				.build());
 		}
 
-		if (previousLevel != null && result.level().compareTo(previousLevel) > 0) {
+		if (raiseAlerts && previousLevel != null && result.level().compareTo(previousLevel) > 0) {
 			raiseRiskAlerts(saved, previousLevel, result, now);
 		}
 

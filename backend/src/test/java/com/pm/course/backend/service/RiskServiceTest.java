@@ -70,6 +70,15 @@ class RiskServiceTest {
         verify(alerts, times(2)).save(any());
     }
 
+    @Test void worseningFromAFormulaChangeRecordsSnapshotWithoutAlerts() {
+        profile.setAdvisor(User.builder().id(UUID.randomUUID()).build());
+        when(grades.findByStudentIdOrderByYearDescTermDescLessonAsc(id)).thenReturn(List.of(
+                StudentGrade.builder().year(2026).term(1).grade(new BigDecimal("40")).build()));
+        service.recalculate(id, false);
+        verify(snapshots).save(any());
+        verifyNoInteractions(alerts);
+    }
+
     @Test void levelChangeAtSameScoreRecordsSnapshot() {
         profile.setRiskLevel(RiskLevel.MEDIUM);
         when(snapshots.findFirstByUserIdOrderByComputedAtDesc(id)).thenReturn(Optional.of(

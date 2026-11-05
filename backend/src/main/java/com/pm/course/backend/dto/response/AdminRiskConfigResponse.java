@@ -19,5 +19,14 @@ public record AdminRiskConfigResponse(
 		BigDecimal gpaWarn,
 		BigDecimal gpaCrit,
 		Instant updatedAt,
-		String updatedBy
-) {}
+		String updatedBy,
+		/* Students rescored with the new formula; only set in the answer to a settings change */
+		Integer recalculatedStudents
+) {
+
+	public AdminRiskConfigResponse withRecalculatedStudents(int count) {
+		return new AdminRiskConfigResponse(absenceWeight, gradeWeight, gpaWeight, mediumThreshold, highThreshold, absenceWarn,
+				absenceCrit, gradeWarn, gradeCrit, gpaWarn, gpaCrit, updatedAt, updatedBy, count);
+	}
+
+}

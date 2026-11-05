@@ -6,6 +6,7 @@ import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.service.AdminService;
+import com.pm.course.backend.service.impl.RiskRecalculator;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,7 @@ import java.util.UUID;
 public class AdminController {
 
 	private final AdminService adminService;
+	private final RiskRecalculator riskRecalculator;
 
 	@GetMapping("/overview")
 	public ResponseEntity<ApiResponse<AdminOverviewStatsResponse>> getOverviewStats() {
@@ -98,7 +100,9 @@ public class AdminController {
 			Authentication authentication
 	) {
 		AdminRiskConfigResponse updated = adminService.updateRiskConfig(request, authentication.getName());
-		return ResponseEntity.ok(ApiResponse.success(updated));
+		// After the settings are committed, so every student is scored with the new formula right away
+		int recalculated = riskRecalculator.recalculateAfterConfigChange();
+		return ResponseEntity.ok(ApiResponse.success(updated.withRecalculatedStudents(recalculated)));
 	}
 
 }
