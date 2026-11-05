@@ -15,4 +15,10 @@ public interface RiskService {
 	 */
 	StudentProfile recalculate(UUID studentId);
 
+	/**
+	 * As {@link #recalculate(UUID)}; {@code raiseAlerts = false} when the change comes from the admin's formula settings rather
+	 * than from the student's data, so a settings edit does not send every student a "your risk rose" alert.
+	 */
+	StudentProfile recalculate(UUID studentId, boolean raiseAlerts);
+
 }

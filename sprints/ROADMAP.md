@@ -40,7 +40,7 @@ tests and the remaining gaps listed below.
 
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
-| US13 Admin configures risk thresholds | Nursat Manarbekuly | 5 | Done | Recalculate every student right after the settings change (today: on each student's next sync) |
+| US13 Admin configures risk thresholds | Nursat Manarbekuly | 5 | Done | - (saving the settings rescores every computed student at once, without alerts) |
 | US14 Automatic risk calculation | Adilkhan Kerimshe | 13 | Done | Recalculated only when grades, absences and transcript are all current. Calibrate defaults on real data; confirm what SDU `grade` means |
 | US15 Student dashboard: trend & risk | Nartay Zhaksybay | 5 | Done | Explain which component drives the risk ("absences in INF 202") |
 

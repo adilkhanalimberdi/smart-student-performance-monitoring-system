@@ -31,6 +31,10 @@ public interface StudentProfileRepository extends JpaRepository<StudentProfile, 
 
 	long countByRiskLevel(RiskLevel riskLevel);
 
+	/** Students whose risk has been computed at least once. */
+	@Query("select p.userId from StudentProfile p where p.riskLevel is not null")
+	List<UUID> findUserIdsWithRiskLevel();
+
 	long countByAdvisorIsNull();
 
 }
