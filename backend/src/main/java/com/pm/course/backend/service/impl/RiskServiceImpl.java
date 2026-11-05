@@ -42,6 +42,14 @@ public class RiskServiceImpl implements RiskService {
 		return RiskEvaluator.Config.from(riskThresholdRepository.findAll());
 	}
 
+	// Not a default interface method: a call through it would reach recalculate(id, true) on the target, past the
+	// transactional proxy, and the row lock below needs a transaction.
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public StudentProfile recalculate(UUID studentId) {
+		return recalculate(studentId, true);
+	}
+
 	@Override
 	@Transactional(rollbackFor = Exception.class)
 	public StudentProfile recalculate(UUID studentId, boolean raiseAlerts) {
