@@ -9,7 +9,7 @@ import {
 } from '../components';
 import type {
   Page, Period, StudentDashboard as Dashboard, Grade, Absence,
-  AcademicAlert, CourseRef, CourseStatus, RiskPoint, SduStatus, TranscriptRecord,
+  AcademicAlert, CourseRef, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { studentService } from '../service';
 import {
@@ -56,6 +56,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
   const transcriptFailed = sduFailed(dashboard.sdu, 'transcript');
 
   return (
+    <>
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
       <div className="p-5 sm:px-6 border-b sm:border-b-0 sm:border-r border-border">
         <StatLabel>Risk Status</StatLabel>
@@ -107,6 +108,63 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
             </div>
           </>
         )}
+      </div>
+    </div>
+    {riskKnown && <RiskDrivers drivers={dashboard.riskDrivers ?? []} />}
+    </>
+  );
+}
+
+const DRIVER_LABEL: Record<RiskDriver['metric'], string> = {
+  ABSENCE: 'Absences',
+  CURRENT_GRADE: 'Current grades',
+  GPA: 'Cumulative GPA',
+};
+
+function driverDetail(d: RiskDriver): string {
+  switch (d.metric) {
+    case 'ABSENCE':
+      return `${d.course}: ${fmtNum(d.courseValue)}% of classes missed (warning at ${fmtNum(d.warn)}%, critical at ${fmtNum(d.crit)}%)`;
+    case 'CURRENT_GRADE':
+      return `Average ${fmtNum(d.value, 1)} this term; lowest is ${d.course} with ${fmtNum(d.courseValue)} (warning below ${fmtNum(d.warn)}, critical below ${fmtNum(d.crit)})`;
+    default:
+      return `${fmtNum(d.value, 2)} (warning below ${fmtNum(d.warn, 2)}, critical below ${fmtNum(d.crit, 2)})`;
+  }
+}
+
+function driverHeadline(top: RiskDriver | undefined): string {
+  if (!top || top.level === 'LOW') return 'Nothing is pulling the risk up right now.';
+  if (top.metric === 'ABSENCE') return `Most of the risk comes from absences in ${top.course}.`;
+  if (top.metric === 'CURRENT_GRADE') return `Most of the risk comes from current grades, lowest in ${top.course}.`;
+  return 'Most of the risk comes from the cumulative GPA.';
+}
+
+/** What the risk score is made of (US15): one row per formula part, largest first, with the course behind it. */
+export function RiskDrivers({ drivers }: { drivers: RiskDriver[] }) {
+  if (drivers.length === 0) return null;
+  return (
+    <div className="mb-6 border border-border rounded-[3px] bg-surface p-5 sm:px-6 fade-in">
+      <StatLabel>What Affects the Risk</StatLabel>
+      <div className="text-sm text-fg mb-3">{driverHeadline(drivers[0])}</div>
+      <div className="flex flex-col gap-3">
+        {drivers.map(d => (
+          <div key={d.metric}>
+            <div className="flex items-center justify-between gap-3 mb-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <RiskIndicator level={toRiskLevel(d.level)} />
+                <span className="text-xs font-medium text-fg">{DRIVER_LABEL[d.metric]}</span>
+              </div>
+              <span className="text-xs text-fg-muted shrink-0">+{fmtNum(d.points, 1)} pts</span>
+            </div>
+            <div className="h-1 rounded-full bg-border overflow-hidden mb-1">
+              <div
+                className={cn('h-full', d.level === 'HIGH' ? 'bg-risk-high' : d.level === 'MEDIUM' ? 'bg-risk-medium' : 'bg-risk-low')}
+                style={{ width: `${Math.min(100, Math.max(0, Number(d.points)))}%` }}
+              />
+            </div>
+            <div className="text-xs text-fg-muted">{driverDetail(d)}</div>
+          </div>
+        ))}
       </div>
     </div>
   );

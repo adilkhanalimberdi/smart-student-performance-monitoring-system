@@ -60,26 +60,10 @@ public class RiskServiceImpl implements RiskService {
 		List<StudentAttendance> attendance = studentAttendanceRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
 		List<TranscriptRecord> transcript = transcriptRecordRepository.findByStudentIdOrderBySemesterAscCourseCodeAsc(studentId);
 
-		Optional<AcademicPeriod> current = currentPeriod(grades, attendance);
-
-		BigDecimal maxAbsence = current.flatMap(period -> attendance.stream()
-						.filter(a -> a.getYear() == period.year() && a.getTerm() == period.term())
-						.map(StudentAttendance::getAbsencePercent)
-						.filter(Objects::nonNull)
-						.max(BigDecimal::compareTo))
-				.orElse(null);
-
-		BigDecimal averageGrade = current.map(period -> average(grades.stream()
-						.filter(g -> g.getYear() == period.year() && g.getTerm() == period.term())
-						.map(StudentGrade::getGrade)
-						.filter(Objects::nonNull)
-						.toList()))
-				.orElse(null);
-
 		BigDecimal gpa = cumulativeGpa(transcript);
 
 		RiskEvaluator.Config config = loadConfig();
-		RiskEvaluator.Result result = RiskEvaluator.evaluate(new RiskEvaluator.Inputs(maxAbsence, averageGrade, gpa), config);
+		RiskEvaluator.Result result = RiskEvaluator.evaluate(basis(grades, attendance, gpa).inputs(), config);
 
 		RiskLevel previousLevel = profile.getRiskLevel();
 		profile.setCurrentRiskScore(result.score());
@@ -110,6 +94,33 @@ public class RiskServiceImpl implements RiskService {
 
 		log.debug("Risk for student {} recalculated: score={}, level={}", studentId, result.score(), result.level());
 		return saved;
+	}
+
+	/**
+	 * The formula's inputs and the current-period courses behind them: the course with the most absences and the one
+	 * with the lowest grade (the grade input itself is the average over the period's courses).
+	 */
+	public record RiskBasis(RiskEvaluator.Inputs inputs, StudentAttendance mostAbsences, StudentGrade lowestGrade) {}
+
+	public static RiskBasis basis(List<StudentGrade> grades, List<StudentAttendance> attendance, BigDecimal gpa) {
+		Optional<AcademicPeriod> current = currentPeriod(grades, attendance);
+		List<StudentAttendance> periodAbsences = current.map(p -> attendance.stream()
+						.filter(a -> a.getYear() == p.year() && a.getTerm() == p.term() && a.getAbsencePercent() != null)
+						.toList())
+				.orElse(List.of());
+		List<StudentGrade> periodGrades = current.map(p -> grades.stream()
+						.filter(g -> g.getYear() == p.year() && g.getTerm() == p.term() && g.getGrade() != null)
+						.toList())
+				.orElse(List.of());
+		StudentAttendance mostAbsences = periodAbsences.stream()
+				.max(java.util.Comparator.comparing(StudentAttendance::getAbsencePercent)).orElse(null);
+		StudentGrade lowestGrade = periodGrades.stream()
+				.min(java.util.Comparator.comparing(StudentGrade::getGrade)).orElse(null);
+		RiskEvaluator.Inputs inputs = new RiskEvaluator.Inputs(
+				mostAbsences != null ? mostAbsences.getAbsencePercent() : null,
+				average(periodGrades.stream().map(StudentGrade::getGrade).toList()),
+				gpa);
+		return new RiskBasis(inputs, mostAbsences, lowestGrade);
 	}
 
 	static Optional<AcademicPeriod> currentPeriod(List<StudentGrade> grades, List<StudentAttendance> attendance) {

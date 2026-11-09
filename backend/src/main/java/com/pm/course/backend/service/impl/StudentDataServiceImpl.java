@@ -3,6 +3,7 @@ package com.pm.course.backend.service.impl;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.exception.ResourceNotFoundException;
 import com.pm.course.backend.model.entity.*;
+import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.RiskService;
 import com.pm.course.backend.service.SduSyncService;
@@ -46,9 +47,10 @@ public class StudentDataServiceImpl implements StudentDataService {
 		List<StudentGrade> grades = studentGradeRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
 		List<StudentAttendance> absences = studentAttendanceRepository.findByStudentIdOrderByYearDescTermDescLessonAsc(studentId);
 		Optional<AcademicPeriod> current = RiskServiceImpl.currentPeriod(grades, absences);
+		RiskEvaluator.Config config = riskService.loadConfig();
 
 		List<CourseStatusResponse> courses = current
-				.map(period -> currentCourses(period, grades, absences, riskService.loadConfig()))
+				.map(period -> currentCourses(period, grades, absences, config))
 				.orElse(List.of());
 
 		List<RiskPointResponse> riskHistory = riskScoreSnapshotRepository.findTop30ByUserIdOrderByComputedAtDesc(studentId).stream()
@@ -67,8 +69,33 @@ public class StudentDataServiceImpl implements StudentDataService {
 				courses,
 				riskHistory,
 				getAlerts(studentId).stream().limit(DASHBOARD_ALERTS).toList(),
-				fetchedAt
+				fetchedAt,
+				profile.getCurrentRiskScore() != null
+						? riskDrivers(RiskServiceImpl.basis(grades, absences, profile.getCumulativeGpa()), config)
+						: List.of()
 		);
+	}
+
+	/**
+	 * What the risk score is made of, largest part first, with the course behind each part (US15).
+	 */
+	static List<RiskDriverResponse> riskDrivers(RiskServiceImpl.RiskBasis basis, RiskEvaluator.Config config) {
+		RiskEvaluator.Inputs in = basis.inputs();
+		return RiskEvaluator.explain(in, config).stream()
+				.map(c -> {
+					RiskLevel level = RiskEvaluator.levelOfSubScore(c.subScore());
+					return switch (c.metric()) {
+						case RiskEvaluator.ABSENCE -> new RiskDriverResponse(c.metric(), level, c.points(),
+								in.maxAbsencePercent(), basis.mostAbsences().getLesson(), basis.mostAbsences().getAbsencePercent(),
+								config.absenceWarn(), config.absenceCrit());
+						case RiskEvaluator.CURRENT_GRADE -> new RiskDriverResponse(c.metric(), level, c.points(),
+								in.averageGrade(), basis.lowestGrade().getLesson(), basis.lowestGrade().getGrade(),
+								config.gradeWarn(), config.gradeCrit());
+						default -> new RiskDriverResponse(c.metric(), level, c.points(), in.gpa(), null, null,
+								config.gpaWarn(), config.gpaCrit());
+					};
+				})
+				.toList();
 	}
 
 	@Override
