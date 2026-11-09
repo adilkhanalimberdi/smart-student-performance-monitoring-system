@@ -103,6 +103,51 @@ public final class RiskEvaluator {
 
 	public record Result(BigDecimal score, RiskLevel level) {}
 
+	/**
+	 * One metric's part of the risk score: its 0..100 sub-score, and the points it adds to the score (the points of all
+	 * metrics sum to the score, up to rounding).
+	 */
+	public record Contribution(String metric, BigDecimal subScore, BigDecimal points) {}
+
+	/**
+	 * The available metrics' shares of the score, largest first; empty when no metric has data.
+	 */
+	public static List<Contribution> explain(Inputs inputs, Config config) {
+		record Part(String metric, BigDecimal weight, BigDecimal subScore) {}
+		List<Part> parts = new java.util.ArrayList<>();
+		if (inputs.maxAbsencePercent() != null) {
+			parts.add(new Part(ABSENCE, config.absenceWeight(),
+					higherIsWorse(inputs.maxAbsencePercent(), config.absenceWarn(), config.absenceCrit())));
+		}
+		if (inputs.averageGrade() != null) {
+			parts.add(new Part(CURRENT_GRADE, config.gradeWeight(),
+					lowerIsWorse(inputs.averageGrade(), HUNDRED, config.gradeWarn(), config.gradeCrit())));
+		}
+		if (inputs.gpa() != null && inputs.gpa().signum() > 0) {
+			parts.add(new Part(GPA, config.gpaWeight(),
+					lowerIsWorse(inputs.gpa(), MAX_GPA, config.gpaWarn(), config.gpaCrit())));
+		}
+		BigDecimal totalWeight = parts.stream().map(Part::weight).reduce(BigDecimal.ZERO, BigDecimal::add);
+		if (totalWeight.signum() == 0) {
+			return List.of();
+		}
+		return parts.stream()
+				.map(p -> new Contribution(p.metric(), p.subScore().setScale(2, RoundingMode.HALF_UP),
+						p.weight().multiply(p.subScore()).divide(totalWeight, 2, RoundingMode.HALF_UP)))
+				.sorted(java.util.Comparator.comparing(Contribution::points).reversed())
+				.toList();
+	}
+
+	/**
+	 * How a metric's sub-score reads: 100 is at or past the critical cutoff, 50 or more past the warning cutoff.
+	 */
+	public static RiskLevel levelOfSubScore(BigDecimal subScore) {
+		if (subScore.compareTo(HUNDRED) >= 0) {
+			return RiskLevel.HIGH;
+		}
+		return subScore.compareTo(FIFTY) >= 0 ? RiskLevel.MEDIUM : RiskLevel.LOW;
+	}
+
 	public static Result evaluate(Inputs inputs, Config config) {
 		BigDecimal weighted = BigDecimal.ZERO;
 		BigDecimal totalWeight = BigDecimal.ZERO;

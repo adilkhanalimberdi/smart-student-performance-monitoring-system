@@ -42,7 +42,7 @@ tests and the remaining gaps listed below.
 |---|---|---|---|---|
 | US13 Admin configures risk thresholds | Nursat Manarbekuly | 5 | Done | - (saving the settings rescores every computed student at once, without alerts) |
 | US14 Automatic risk calculation | Adilkhan Kerimshe | 13 | Done | Recalculated only when grades, absences and transcript are all current. Calibrate defaults on real data; confirm what SDU `grade` means |
-| US15 Student dashboard: trend & risk | Nartay Zhaksybay | 5 | Done | Explain which component drives the risk ("absences in INF 202") |
+| US15 Student dashboard: trend & risk | Nartay Zhaksybay | 5 | Done | - (a "What affects the risk" panel lists each part of the score, largest first, with its course) |
 
 ## Sprint 6 - Advisor Dashboard, Alerts & AI Insights (27.11.26)
 
