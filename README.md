@@ -80,7 +80,14 @@ past the critical cutoff) and combined with admin-configured weights:
 
 A score of 30 or more is MEDIUM risk and 60 or more is HIGH risk (both configurable). Components without SDU
 data are left out and the weights are renormalized. Every recalculation is stored for the trend chart, and a
-rise in level creates alerts for the student and their advisor.
+rise in level creates alerts for the student and their advisor. Saving new settings rescores every student at
+once (without alerts), and the dashboard shows how many points each component adds and which course is behind it.
+
+What SDU's `grade` is (checked on real data, Oct 2026): the portal's **Total** column, the course's final score
+out of 100 (prefinal PF ×0.6 + final FIN ×0.4, e.g. PF 85, FIN 80 → 83). It is empty while a course is in
+progress (letter `IP`), and SDU sends no PF either until assessments are entered, so during a term the current-
+grade component covers only the courses that already have a total and the risk rests mostly on absences and
+GPA. The default cutoffs follow SDU's letter scale: below 50 is F (critical), below 70 is under C+ (warning).
 
 ## Tech stack
 
