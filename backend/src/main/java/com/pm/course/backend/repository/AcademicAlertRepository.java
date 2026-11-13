@@ -15,4 +15,6 @@ public interface AcademicAlertRepository extends JpaRepository<AcademicAlert, UU
 
 	boolean existsByUserIdAndAlertTypeAndCreatedAtAfter(UUID userId, String alertType, Instant after);
 
+	boolean existsByUserIdAndDedupeKey(UUID userId, String dedupeKey);
+
 }
