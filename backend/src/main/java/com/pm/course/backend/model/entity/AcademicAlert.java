@@ -46,4 +46,11 @@ public class AcademicAlert {
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
+	/**
+	 * Identifies a one-time event per recipient (e.g. an absence cutoff crossed in one course and term); null for
+	 * alerts that may repeat.
+	 */
+	@Column(name = "dedupe_key", length = 128)
+	private String dedupeKey;
+
 }

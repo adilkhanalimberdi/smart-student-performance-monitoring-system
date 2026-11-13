@@ -156,6 +156,7 @@ erDiagram
         varchar alert_type
         varchar severity
         boolean is_read
+        varchar dedupe_key "one-time events, unique per user (V8)"
     }
     interventions {
         uuid id PK
