@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChevronRight, TrendingUp } from 'lucide-react';
+import toast from 'react-hot-toast';
 import {
-  PageHeader, RiskIndicator, Tabs, Table, TR, TD, Divider, EmptyState, Select,
+  Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
   Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton,
@@ -11,7 +12,7 @@ import type {
   Page, Period, StudentDashboard as Dashboard, Grade, Absence,
   AcademicAlert, CourseRef, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
-import { studentService } from '../service';
+import { alertService, studentService } from '../service';
 import {
   toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable,
 } from '../utils';
@@ -268,31 +269,49 @@ export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retry
   );
 }
 
+/**
+ * Alerts, newest first. Unread ones are marked; clicking an alert marks it read (and, for an advisor, opens the student).
+ */
 export function AlertList({ alerts, onOpenStudent }: { alerts: AcademicAlert[]; onOpenStudent?: (id: string) => void }) {
+  const [readNow, setReadNow] = useState<Set<string>>(() => new Set());
   if (alerts.length === 0) {
     return <EmptyState title="No alerts" description="You will be notified here when something needs your attention." />;
   }
+  const open = (alert: AcademicAlert) => {
+    if (!alert.isRead && !readNow.has(alert.id)) {
+      setReadNow(prev => new Set(prev).add(alert.id));
+      alertService.markRead(alert.id).catch(() => { /* stays unread on the server; shown again next time */ });
+    }
+    if (onOpenStudent && alert.relatedStudentId) onOpenStudent(alert.relatedStudentId);
+  };
   return (
     <div className="border border-border rounded-[3px] bg-surface divide-y divide-border">
       {alerts.map(alert => {
-        const clickable = onOpenStudent && alert.relatedStudentId;
+        const toStudent = onOpenStudent && alert.relatedStudentId;
+        const unread = !alert.isRead && !readNow.has(alert.id);
         return (
           <div
             key={alert.id}
-            onClick={clickable ? () => onOpenStudent(alert.relatedStudentId as string) : undefined}
+            role="button"
+            tabIndex={0}
+            onClick={() => open(alert)}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(alert); } }}
             className={cn(
-              'flex items-start justify-between gap-3 px-4 py-3 border-l-[3px]',
+              'flex items-start justify-between gap-3 px-4 py-3 border-l-[3px] cursor-pointer hover:bg-row-hover',
               alert.severity === 'CRITICAL' ? 'border-l-risk-high' : alert.severity === 'WARNING' ? 'border-l-risk-medium' : 'border-l-transparent',
-              clickable && 'cursor-pointer hover:bg-row-hover'
+              unread && 'bg-surface-muted'
             )}
           >
             <div>
-              <div className="text-[13px] font-medium text-fg">{alert.title}</div>
+              <div className={cn('text-[13px] text-fg flex items-center gap-1.5', unread ? 'font-semibold' : 'font-medium')}>
+                {unread && <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-label="unread" />}
+                {alert.title}
+              </div>
               <div className="text-xs text-fg-muted mt-0.5">{alert.message}</div>
             </div>
             <div className="flex items-center gap-1 text-[11px] text-fg-subtle whitespace-nowrap">
               {fmtDate(alert.createdAt)}
-              {clickable && <ChevronRight size={12} />}
+              {toStudent && <ChevronRight size={12} />}
             </div>
           </div>
         );
@@ -680,12 +699,33 @@ export function StudentTranscript() {
 }
 
 // ---- Alerts ----
+export function MarkAllReadButton({ alerts, onDone }: { alerts: AcademicAlert[] | null | undefined; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (!alerts?.some(a => !a.isRead)) return null;
+  const markAll = async () => {
+    setBusy(true);
+    try {
+      await alertService.markAllRead();
+      onDone();
+    } catch {
+      toast.error('Could not mark the alerts as read');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <Btn variant="secondary" size="sm" onClick={markAll} disabled={busy}>Mark all as read</Btn>;
+}
+
 export function StudentAlerts() {
   const alerts = useLoad(() => studentService.getAlerts());
 
   return (
     <div>
-      <PageHeader title="Alerts" description="Changes in your risk level and reminders about your SDU connection" />
+      <PageHeader
+        title="Alerts"
+        description="Changes in your risk level, absence limits and reminders about your SDU connection"
+        actions={<MarkAllReadButton alerts={alerts.data} onDone={alerts.reload} />}
+      />
       {alerts.loading && !alerts.data ? <ListSkeleton rows={4} /> : alerts.error
         ? <ErrorBox message={alerts.error} onRetry={alerts.reload} />
         : <AlertList alerts={alerts.data || []} />}

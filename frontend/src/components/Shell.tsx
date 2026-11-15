@@ -3,6 +3,7 @@ import type { Role, Page } from '../types';
 import { useAuth } from '../context/useAuth';
 import { cn } from '../utils/cn';
 import { useMediaQuery } from '../utils/useMediaQuery';
+import { alertService, ALERTS_CHANGED } from '../service/alertService';
 import {
   LayoutDashboard, ClipboardList, FileText, Bell, CalendarDays,
   Users, Settings, LogOut, ChevronDown, AlertTriangle,
@@ -72,6 +73,25 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
     mainRef.current?.scrollTo({ top: 0 });
   }, [page]);
   const { user, logout } = useAuth();
+
+  // Unread alerts badge for students and advisors: on page change, after alerts are read, and every 2 minutes
+  const hasAlerts = role === 'student' || role === 'advisor';
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!hasAlerts) return;
+    let cancelled = false;
+    const refresh = () => {
+      alertService.unreadCount().then(n => { if (!cancelled) setUnread(n); }).catch(() => { /* only a badge */ });
+    };
+    refresh();
+    window.addEventListener(ALERTS_CHANGED, refresh);
+    const timer = window.setInterval(refresh, 120_000);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(ALERTS_CHANGED, refresh);
+      window.clearInterval(timer);
+    };
+  }, [hasAlerts, page]);
 
   const navItems = navByRole[role];
   const userName = user?.fullName || user?.username || userNames[role];
@@ -196,6 +216,14 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
                   >
                     <span className={active ? 'opacity-100' : 'opacity-65'}>{item.icon}</span>
                     {item.label}
+                    {item.page.endsWith('-alerts') && unread > 0 && (
+                      <span
+                        className="ml-auto min-w-[18px] px-1.5 py-px rounded-full bg-risk-high text-white text-[10px] font-semibold text-center leading-4"
+                        aria-label={`${unread} unread alerts`}
+                      >
+                        {unread > 99 ? '99+' : unread}
+                      </span>
+                    )}
                   </button>
                 );
               })}
