@@ -59,7 +59,6 @@ public class SduSyncServiceImpl implements SduSyncService {
 	private static final List<String> RISK_INPUTS = List.of(GRADES, ATTENDANCE, TRANSCRIPT);
 
 	private static final Duration RETRY_AFTER_INCOMPLETE_SYNC = Duration.ofSeconds(20);
-	private static final Duration EXPIRES_SOON_WINDOW = Duration.ofDays(3);
 
 	private final SduApiClient sduApiClient;
 	private final TokenCipher tokenCipher;
@@ -164,8 +163,7 @@ public class SduSyncServiceImpl implements SduSyncService {
 
 		return sduConnectionRepository.findById(studentId)
 				.map(c -> {
-					boolean expiresSoon = c.getStatus() == SduConnectionStatus.CONNECTED && c.getExpiresAt() != null
-							&& c.getExpiresAt().isAfter(now) && c.getExpiresAt().isBefore(now.plus(EXPIRES_SOON_WINDOW));
+					boolean expiresSoon = c.expiresSoon(now);
 					return new SduStatusResponse(c.isUsable(now), c.getStatus(), c.getExpiresAt(), c.getLastSyncAt(),
 							c.getLastSyncStatus(), c.getLastSyncError(), isSyncing(studentId), failedDatasets,
 							c.getLastSuccessAt(), riskUpToDate, expiresSoon, datasets);

@@ -11,6 +11,7 @@ public record AdminOverviewStatsResponse(
 		long totalAccountsCount,
 		long sduConnectedCount,
 		long sduReconnectNeededCount,
+		long sduExpiringSoonCount,
 		long syncFailedCount,
 		long unassignedStudentsCount,
 		long highRiskStudentsCount,
