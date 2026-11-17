@@ -5,6 +5,7 @@ import com.pm.course.backend.model.enums.SyncStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -68,10 +69,20 @@ public class SduConnection {
 	@Column(name = "last_sync_failed", length = 255)
 	private String lastSyncFailed;
 
+	/**
+	 * How far ahead an expiring SDU access is flagged, so the student can sign in again before syncs stop.
+	 */
+	public static final Duration EXPIRES_SOON_WINDOW = Duration.ofDays(3);
+
 	public boolean isUsable(Instant now) {
 		return status == SduConnectionStatus.CONNECTED
 				&& accessTokenEnc != null
 				&& (expiresAt == null || expiresAt.isAfter(now));
+	}
+
+	public boolean expiresSoon(Instant now) {
+		return status == SduConnectionStatus.CONNECTED && expiresAt != null
+				&& expiresAt.isAfter(now) && expiresAt.isBefore(now.plus(EXPIRES_SOON_WINDOW));
 	}
 
 }

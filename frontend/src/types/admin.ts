@@ -9,6 +9,8 @@ export interface AdminOverviewStats {
   sduConnectedCount: number;
   sduReconnectNeededCount: number;
   syncFailedCount: number;
+  /** Connected, but SDU access ends within 3 days */
+  sduExpiringSoonCount: number;
   unassignedStudentsCount: number;
   highRiskStudentsCount: number;
   mediumRiskStudentsCount: number;
@@ -44,6 +46,8 @@ export interface AdminStudent {
   syncing: boolean;
   lastSuccessAt: string | null;
   failedDatasets: SduDataset[];
+  sduExpiresAt: string | null;
+  sduExpiresSoon: boolean;
 }
 
 export interface AdminRiskConfig {

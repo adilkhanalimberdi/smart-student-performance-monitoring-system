@@ -25,6 +25,8 @@ public interface SduConnectionRepository extends JpaRepository<SduConnection, UU
 
 	long countByStatus(SduConnectionStatus status);
 
+	long countByStatusAndExpiresAtBetween(SduConnectionStatus status, Instant from, Instant to);
+
 	long countByLastSyncStatus(SyncStatus status);
 
 }
