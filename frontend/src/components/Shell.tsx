@@ -41,11 +41,6 @@ const roleLabels: Record<Role, string> = {
   admin: 'Administrator',
 };
 
-const userNames: Record<Role, string> = {
-  student: 'Mara Osei',
-  advisor: 'Carlos Vega',
-  admin: 'Rita Mensah',
-};
 
 export interface ShellProps {
   role: Role;
@@ -94,7 +89,7 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
   }, [hasAlerts, page]);
 
   const navItems = navByRole[role];
-  const userName = user?.fullName || user?.username || userNames[role];
+  const userName = user?.fullName || user?.username || roleLabels[role];
   const initials = userName
     .split(' ')
     .filter(Boolean)
