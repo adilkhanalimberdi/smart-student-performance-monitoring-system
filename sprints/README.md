@@ -26,14 +26,14 @@ What that changed:
 - Risk uses SDU data: worst course absence %, current-term grade, transcript GPA.
 - No demo or mock data: what the UI shows comes from SDU, labelled with when it was fetched.
 
-## Status at a glance (29.10.26)
+## Status at a glance (30.10.26)
 
 | Sprint | Deadline | Theme | Status |
 |---|---|---|---|
 | 1 | 18-20.09.26 | Authentication, roles & staff accounts | Done (lockout, staff edit deferred) |
 | 2 | 02.10.26 | Connect SDU: sign-in, sync, advisor assignment | Done (delivered 09.10.26 after re-planning) |
 | 3 | 16.10.26 | Student academic views & background sync | Done; sync hardened (retries, per-dataset state) |
-| 4 | 30.10.26 | Transcript, course detail & absence limits | Done (US12 warning alert pending) |
-| 5 | 13.11.26 | Risk engine | Built early; calibration on real data |
-| 6 | 27.11.26 | Advisor dashboard, alerts & AI insights | US16 done, US17 partial, US18 planned |
-| 7 | 11.12.26 | Interventions, sync monitoring, integration & defense | US20 partial; US19, US21 planned |
+| 4 | 30.10.26 | Transcript, course detail & absence limits | Done (absence-limit alerts added 30.10.26) |
+| 5 | 13.11.26 | Risk engine | Done: rescoring on settings change, "what affects the risk" panel, grade semantics checked on real data |
+| 6 | 27.11.26 | Advisor dashboard, alerts & AI insights | US16, US17 done (read state, unread badge); US18 planned |
+| 7 | 11.12.26 | Interventions, sync monitoring, integration & defense | US20 done (expiring access flagged); US19, US21 planned |
