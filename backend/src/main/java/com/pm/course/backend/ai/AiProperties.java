@@ -45,7 +45,8 @@ public record AiProperties(
 			insightsEnabled = true;
 		}
 		if (chatEnabled == null) {
-			chatEnabled = true;
+			// Off until the assistant ships (WP-4.1), so the privacy note does not mention a chat that does not exist
+			chatEnabled = false;
 		}
 		if (insightTimeout == null) {
 			insightTimeout = Duration.ofSeconds(90);
@@ -86,16 +87,16 @@ public record AiProperties(
 		return chatModel.contains("/") ? OPENROUTER_BASE_URL : GEMINI_BASE_URL;
 	}
 
-	/** Provider name for the privacy note and the logs. */
-	public String providerName() {
+	/** Stable code of the provider for the privacy note: GEMINI, OPENROUTER, or null for any other endpoint. */
+	public String providerCode() {
 		String url = effectiveBaseUrl();
 		if (url.contains("generativelanguage.googleapis.com")) {
-			return "Google Gemini";
+			return "GEMINI";
 		}
 		if (url.contains("openrouter.ai")) {
-			return "OpenRouter";
+			return "OPENROUTER";
 		}
-		return "an external AI service";
+		return null;
 	}
 
 	private static String trimToEmpty(String value) {

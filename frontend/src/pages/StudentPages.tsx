@@ -428,7 +428,6 @@ export function StudentDashboard() {
       <SduConnectionBanner status={status} />
       <SduSyncSummary status={status} />
       {status.connected && !status.lastSyncAt && <FirstSyncNotice />}
-      <AiPrivacyNote dismissible />
 
       <RiskAndGpa dashboard={data} />
       <CurrentCourses
@@ -451,6 +450,9 @@ export function StudentDashboard() {
         </div>
         <AlertList alerts={data.alerts} />
       </div>
+
+      {/* At the end, so the main figures do not move down when it appears */}
+      <AiPrivacyNote dismissible />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-border text-[11px] text-fg-subtle">
         <span>
