@@ -17,11 +17,16 @@ spring:
     baseline-version: 0
 
   ai:
-    openai:
-      base-url: https://openrouter.ai/api/v1
-      api-key: ${AI_MODEL_API_KEY}
-      chat:
-        model: ${AI_MODEL_ID}
+    # Our own AiConfiguration builds the chat model only when app.ai has a key and a model (D4), so Spring AI's
+    # OpenAI auto-configuration stays off and the application starts without any AI settings
+    model:
+      chat: none
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none
 
 management:
   endpoints:
@@ -34,6 +39,19 @@ management:
       show-details: never
 
 app:
+  ai:
+    # AI is available only when both are set; production passes AI_MODEL_API_KEY and AI_MODEL_ID
+    api-key: ${AI_MODEL_API_KEY:}
+    chat-model: ${AI_MODEL_ID:}
+    # Empty: Gemini (D3), or OpenRouter when the model id looks like vendor/model (D25)
+    base-url: ${AI_BASE_URL:}
+    insight-model: ${AI_INSIGHT_MODEL_ID:}
+    insights-enabled: ${AI_INSIGHTS_ENABLED:true}
+    chat-enabled: ${AI_CHAT_ENABLED:true}
+    # Free-tier Gemini answers in 10-80 s and thinking counts towards the tokens (D26)
+    insight-timeout: 90s
+    insight-max-tokens: 2000
+    insight-regenerate-cooldown: 10m
   demo:
     enabled: ${APP_DEMO_ENABLED:false}
     password: ${APP_DEMO_PASSWORD:}

@@ -173,6 +173,11 @@ new registration and students must sign in again.
 - The frontend nginx sends security headers and a Content-Security-Policy (`frontend/security-headers.conf`):
   scripts only from the site itself, styles and fonts also from Google Fonts. The CSP carries a per-request nonce
   so the bot-detection script Cloudflare injects into HTML pages keeps working. HSTS is left to Cloudflare.
+- AI features (risk insight, assistant) are on only when `AI_MODEL_API_KEY` and `AI_MODEL_ID` are both set;
+  without them the app runs with AI hidden and `GET /api/v1/ai/status` says so. The endpoint is Google Gemini's
+  OpenAI-compatible API by default, or OpenRouter when the model id looks like `vendor/model`; `AI_BASE_URL`
+  overrides both. Optional: `AI_INSIGHT_MODEL_ID` (default: the chat model), `AI_INSIGHTS_ENABLED` and
+  `AI_CHAT_ENABLED` (release flags, default `true`). Prompts and answers are never logged.
 - Password sign-in (staff) is protected against guessing: a username is locked for
   `APP_AUTH_LOCKOUT_DURATION` (default `15m`) after `APP_AUTH_MAX_FAILED_ATTEMPTS` (default `5`) consecutive
   failures. After `APP_AUTH_MAX_FAILED_LOGINS_PER_MINUTE` (default `30`) failed sign-ins in one minute, usernames
