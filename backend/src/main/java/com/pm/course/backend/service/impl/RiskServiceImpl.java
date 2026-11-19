@@ -5,10 +5,12 @@ import com.pm.course.backend.model.entity.*;
 import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.RiskService;
+import com.pm.course.backend.service.event.RiskLevelChangedEvent;
 import com.pm.course.backend.util.AcademicPeriod;
 import com.pm.course.backend.util.RiskEvaluator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,7 @@ public class RiskServiceImpl implements RiskService {
 	private final RiskThresholdRepository riskThresholdRepository;
 	private final RiskScoreSnapshotRepository riskScoreSnapshotRepository;
 	private final AcademicAlertRepository academicAlertRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -91,6 +94,10 @@ public class RiskServiceImpl implements RiskService {
 
 		if (raiseAlerts && previousLevel != null && result.level().compareTo(previousLevel) > 0) {
 			raiseRiskAlerts(saved, previousLevel, result, now);
+		}
+		// US18: the advisor's AI insight follows level changes both ways; listeners run after this transaction commits
+		if (raiseAlerts && previousLevel != null && result.level() != previousLevel) {
+			eventPublisher.publishEvent(new RiskLevelChangedEvent(studentId, previousLevel, result.level(), result.score()));
 		}
 		if (raiseAlerts) {
 			currentPeriod(grades, attendance).ifPresent(period -> raiseAbsenceAlerts(saved, period, attendance, config, now));

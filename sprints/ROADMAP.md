@@ -50,7 +50,7 @@ tests and the remaining gaps listed below.
 |---|---|---|---|---|
 | US16 Advisor risk-sorted dashboard | Asset Kozhan | 8 | Done | Pagination/search for large caseloads |
 | US17 Automated risk alerts | Nursat Manarbekuly | 5 | Done | - (alerts on a rising level and on absence cutoffs; mark as read, mark all as read, unread badge in the menu) |
-| US18 AI-generated risk insight | Adilkhan Kerimshe | 8 | Planned | `ai_insights` service: prompt from computed indicators only, async on level change, timeout and graceful failure, panel in advisor student detail; app must boot without an AI key |
+| US18 AI-generated risk insight | Adilkhan Kerimshe | 8 | Done | - (Gemini via its OpenAI-compatible API; generated after a sync changes the level or on request, explains the stored score with its largest part first plus one next step, never changes it; app runs without an AI key; students see which AI service gets their data) |
 
 ## Sprint 7 - Interventions, Sync Monitoring, Integration & Defense (11.12.26)
 

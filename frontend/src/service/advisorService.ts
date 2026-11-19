@@ -3,6 +3,7 @@ import type {
   ApiResponse,
   Absence,
   AcademicAlert,
+  AdvisorInsightState,
   AdvisorStudent,
   Dataset,
   Grade,
@@ -22,4 +23,10 @@ export const advisorService = {
   getGrades: (id: string) => get<Dataset<Grade>>(`/advisor/students/${id}/grades`),
   getAbsences: (id: string) => get<Dataset<Absence>>(`/advisor/students/${id}/absences`),
   getTranscript: (id: string) => get<Dataset<TranscriptRecord>>(`/advisor/students/${id}/transcript`),
+  getInsight: (id: string) => get<AdvisorInsightState>(`/advisor/students/${id}/insight`),
+  /** Starts a new AI insight; it appears in getInsight once written. */
+  async requestInsight(id: string): Promise<AdvisorInsightState> {
+    const response = await apiClient.post<ApiResponse<AdvisorInsightState>>(`/advisor/students/${id}/insight`);
+    return response.data.data;
+  },
 };

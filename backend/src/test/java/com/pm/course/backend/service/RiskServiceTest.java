@@ -27,6 +27,7 @@ class RiskServiceTest {
     @Mock RiskThresholdRepository thresholds;
     @Mock RiskScoreSnapshotRepository snapshots;
     @Mock AcademicAlertRepository alerts;
+    @Mock org.springframework.context.ApplicationEventPublisher events;
     @InjectMocks RiskServiceImpl service;
     final UUID id = UUID.randomUUID();
     StudentProfile profile;
@@ -102,6 +103,25 @@ class RiskServiceTest {
         assertThat(student.getMessage()).startsWith("Your risk score rose to 100 out of 100 (risk was low). ");
         assertThat(advisor.getTitle()).isEqualTo("Aruzhan moved to high risk");
         assertThat(advisor.getMessage()).isEqualTo("Aruzhan's risk score rose to 100 out of 100 (risk was low).");
+    }
+
+    @Test void levelChangeInASyncPublishesTheEventForTheInsight() {
+        when(grades.findByStudentIdOrderByYearDescTermDescLessonAsc(id)).thenReturn(List.of(
+                StudentGrade.builder().year(2026).term(1).grade(new BigDecimal("40")).build()));
+
+        service.recalculate(id);
+
+        verify(events).publishEvent(new com.pm.course.backend.service.event.RiskLevelChangedEvent(
+                id, RiskLevel.LOW, RiskLevel.HIGH, profile.getCurrentRiskScore()));
+    }
+
+    @Test void sameLevelOrAFormulaChangePublishesNoEvent() {
+        service.recalculate(id);
+        when(grades.findByStudentIdOrderByYearDescTermDescLessonAsc(id)).thenReturn(List.of(
+                StudentGrade.builder().year(2026).term(1).grade(new BigDecimal("40")).build()));
+        service.recalculate(id, false);
+
+        verifyNoInteractions(events);
     }
 
     @Test void worseningFromAFormulaChangeRecordsSnapshotWithoutAlerts() {
