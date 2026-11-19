@@ -56,6 +56,31 @@ class DemoStudentSimulatorTest {
         verifyNoInteractions(grades, attendance, risks);
     }
 
+    @Test void newProfileHasNoCreditsSoNoGpaIsShown() {
+        when(profiles.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(profiles.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(profiles.findForRiskUpdateByUserId(any())).thenAnswer(call -> Optional.of(StudentProfile.builder().user(user).build()));
+
+        simulator.tick();
+
+        ArgumentCaptor<StudentProfile> created = ArgumentCaptor.forClass(StudentProfile.class);
+        verify(profiles).save(created.capture());
+        assertThat(created.getValue().getTotalCredits()).isNull();
+        assertThat(created.getValue().getTotalEcts()).isNull();
+        assertThat(created.getValue().getCumulativeGpa()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test void existingProfileWithZeroCreditsGetsNullCredits() {
+        StudentProfile profile = StudentProfile.builder().userId(user.getId()).user(user).totalCredits(0).totalEcts(0).build();
+        when(profiles.findByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(profiles.findForRiskUpdateByUserId(user.getId())).thenReturn(Optional.of(profile));
+
+        simulator.tick();
+
+        assertThat(profile.getTotalCredits()).isNull();
+        assertThat(profile.getTotalEcts()).isNull();
+    }
+
     @Test void updatesExistingRowsAndRecalculatesForEveryStep() {
         StudentProfile profile = StudentProfile.builder().userId(user.getId()).user(user).build();
         when(profiles.findByUserId(user.getId())).thenReturn(Optional.of(profile));
