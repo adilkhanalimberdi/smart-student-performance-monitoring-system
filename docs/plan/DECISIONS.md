@@ -294,3 +294,14 @@ responses the pages use (dashboard, transcript, plan, schedule), so it explains 
 as the dashboard and the advisor view; a separate `RiskExplanationService` (AI_ASSISTANT §1.3) was not needed.
 B6 did not reproduce on master (the app started without the variables), but the old placeholders are gone.
 
+## D26. AI timeouts and token budget follow the measured model. Accepted (WP-2.1, 20.11.26)
+
+A capability check of `gemini-4-hydrogen` on the free tier with synthetic data (no student data): JSON output
+works and names the right main factor, but the model thinks before answering, the thinking counts towards
+`max_tokens` (400 tokens gave an empty answer cut off by the limit), and answers took 9-76 s, also with
+`reasoning_effort: none`. So the client timeout is 90 s and insights get 2000 tokens; an answer cut off by the token
+limit is rejected (`truncated`), never stored. Insights run in the background after the sync commits, so nobody
+waits for them; the chat's first-token target of 15 s (D4) is checked again in WP-4.1, where a lighter model
+(`AI_MODEL_ID=gemini-3.8-flash`, D3) may be needed. `reasoning_effort` is not sent, because OpenRouter models may
+reject it.
+

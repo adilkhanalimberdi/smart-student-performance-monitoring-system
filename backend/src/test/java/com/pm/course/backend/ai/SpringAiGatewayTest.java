@@ -14,7 +14,6 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 
 import java.io.InterruptedIOException;
-import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +27,7 @@ class SpringAiGatewayTest {
 	private final ChatModel chatModel = mock(ChatModel.class);
 	private final SpringAiGateway gateway = new SpringAiGateway(chatModel);
 	private final AiGateway.AiRequest request =
-			new AiGateway.AiRequest("gemini-4-hydrogen", "system", "user", Duration.ofSeconds(20), 600);
+			new AiGateway.AiRequest("gemini-4-hydrogen", "system", "user", 600);
 
 	private static ChatResponse answer(String text) {
 		return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
@@ -52,6 +51,16 @@ class SpringAiGatewayTest {
 
 		assertThatThrownBy(() -> gateway.complete(request))
 				.isInstanceOfSatisfying(AiProviderException.class, ex -> assertThat(ex.getReason()).isEqualTo("empty_answer"));
+	}
+
+	@Test
+	void anAnswerCutOffByTheTokenLimitIsRejected() {
+		ChatResponse cutOff = new ChatResponse(List.of(new Generation(new AssistantMessage("{\"summary\": \"Abs"),
+				org.springframework.ai.chat.metadata.ChatGenerationMetadata.builder().finishReason("length").build())));
+		when(chatModel.call(any(Prompt.class))).thenReturn(cutOff);
+
+		assertThatThrownBy(() -> gateway.complete(request))
+				.isInstanceOfSatisfying(AiProviderException.class, ex -> assertThat(ex.getReason()).isEqualTo("truncated"));
 	}
 
 	@Test

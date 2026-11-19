@@ -46,7 +46,7 @@ class AiPropertiesTest {
 	@Test
 	void timeoutsHaveSafeDefaults() {
 		AiProperties properties = props("k", "", "m", "", null);
-		assertThat(properties.insightTimeout()).isEqualTo(Duration.ofSeconds(20));
+		assertThat(properties.insightTimeout()).isEqualTo(Duration.ofSeconds(90));
 		assertThat(properties.insightRegenerateCooldown()).isEqualTo(Duration.ofMinutes(10));
 		assertThat(properties.insightMaxTokens()).isPositive();
 	}

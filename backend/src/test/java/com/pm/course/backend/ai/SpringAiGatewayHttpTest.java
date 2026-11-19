@@ -60,7 +60,7 @@ class SpringAiGatewayHttpTest {
 
 	@Test
 	void sendsTheKeyAndModelToTheCompatibleEndpoint() {
-		String answer = gateway().complete(new AiGateway.AiRequest("insight-model", "system text", "user text", Duration.ofSeconds(5), 100));
+		String answer = gateway().complete(new AiGateway.AiRequest("insight-model", "system text", "user text", 100));
 
 		assertThat(answer).isEqualTo("Absences drive the risk.");
 		assertThat(path.get()).isEqualTo("/v1beta/openai/chat/completions");
@@ -72,7 +72,7 @@ class SpringAiGatewayHttpTest {
 	void aRateLimitFromTheProviderIsBusy() {
 		status = 429;
 
-		assertThatThrownBy(() -> gateway().complete(new AiGateway.AiRequest("m", "s", "u", Duration.ofSeconds(5), 100)))
+		assertThatThrownBy(() -> gateway().complete(new AiGateway.AiRequest("m", "s", "u", 100)))
 				.isInstanceOf(AiBusyException.class);
 	}
 
