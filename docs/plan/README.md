@@ -20,7 +20,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 
 | WP | Title | Branch | Status | PR |
 |---|---|---|---|---|
-| 1.1 | Error codes, login protection, health check, security headers | `feat/error-codes-login-protection`, `fix/health-check-and-headers` | In review | #36 |
+| 1.1 | Error codes, login protection, health check, security headers | `feat/error-codes-login-protection`, `fix/health-check-and-headers` | In review | #36 (merged) |
 | 1.2 | Correctness fixes (B1, B2, B5, B10) | `fix/data-display` | Todo | |
 | 1.3 | Real URLs, keyboard rows | `feat/routing` | Todo | |
 | 1.4 | Vitest setup | `test/frontend-vitest` | Todo | |
