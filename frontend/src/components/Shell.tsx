@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Role, Page } from '../types';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import type { Role } from '../types';
 import { useAuth } from '../context/useAuth';
 import { cn } from '../utils/cn';
 import { useMediaQuery } from '../utils/useMediaQuery';
@@ -10,28 +11,30 @@ import {
   Sun, Moon, PanelLeftClose, PanelLeftOpen,
   GraduationCap, BarChart2, Sliders,
 } from 'lucide-react';
+import { homePath, paths } from '../routes';
 
-type NavItem = { label: string; page: Page; icon: React.ReactNode };
+/** `end`: active only on exactly this URL (role homes), otherwise also on the pages below it. */
+type NavItem = { label: string; to: string; icon: React.ReactNode; end?: boolean; badge?: boolean };
 
 const navByRole: Record<Role, NavItem[]> = {
   student: [
-    { label: 'Dashboard', page: 'student-dashboard', icon: <LayoutDashboard size={15} /> },
-    { label: 'Grades & Absences', page: 'student-grades', icon: <ClipboardList size={15} /> },
-    { label: 'Absence Limits', page: 'student-absences', icon: <AlertTriangle size={15} /> },
-    { label: 'Schedule', page: 'student-schedule', icon: <CalendarDays size={15} /> },
-    { label: 'Transcript', page: 'student-transcript', icon: <FileText size={15} /> },
-    { label: 'Alerts', page: 'student-alerts', icon: <Bell size={15} /> },
+    { label: 'Dashboard', to: paths.studentHome, icon: <LayoutDashboard size={15} />, end: true },
+    { label: 'Grades & Absences', to: paths.studentCourses, icon: <ClipboardList size={15} /> },
+    { label: 'Absence Limits', to: paths.studentAbsenceLimits, icon: <AlertTriangle size={15} /> },
+    { label: 'Schedule', to: paths.studentSchedule, icon: <CalendarDays size={15} /> },
+    { label: 'Transcript', to: paths.studentRecord, icon: <FileText size={15} /> },
+    { label: 'Alerts', to: paths.notifications, icon: <Bell size={15} />, badge: true },
   ],
   advisor: [
-    { label: 'My Students', page: 'advisor-dashboard', icon: <LayoutDashboard size={15} /> },
-    { label: 'Student Detail', page: 'advisor-student-detail', icon: <GraduationCap size={15} /> },
-    { label: 'Alerts', page: 'advisor-alerts', icon: <Bell size={15} /> },
+    // Not `end`: also active on a student's page, which belongs to the list
+    { label: 'My Students', to: paths.advisorHome, icon: <LayoutDashboard size={15} /> },
+    { label: 'Alerts', to: paths.notifications, icon: <Bell size={15} />, badge: true },
   ],
   admin: [
-    { label: 'Overview', page: 'admin-overview', icon: <BarChart2 size={15} /> },
-    { label: 'Students', page: 'admin-students', icon: <GraduationCap size={15} /> },
-    { label: 'Staff Accounts', page: 'admin-users', icon: <Users size={15} /> },
-    { label: 'Risk Settings', page: 'admin-risk-settings', icon: <Sliders size={15} /> },
+    { label: 'Overview', to: paths.adminHome, icon: <BarChart2 size={15} />, end: true },
+    { label: 'Students', to: paths.adminStudents, icon: <GraduationCap size={15} /> },
+    { label: 'Staff Accounts', to: paths.adminStaff, icon: <Users size={15} /> },
+    { label: 'Risk Settings', to: paths.adminRiskFormula, icon: <Sliders size={15} /> },
   ],
 };
 
@@ -44,15 +47,14 @@ const roleLabels: Record<Role, string> = {
 
 export interface ShellProps {
   role: Role;
-  page: Page;
-  onNavigate: (p: Page) => void;
   onLogout: () => void;
   dark: boolean;
   onToggleDark: () => void;
   children: React.ReactNode;
 }
 
-export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, children }: ShellProps) {
+export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellProps) {
+  const { pathname } = useLocation();
   // Phones get a full-screen menu that starts closed; tablets and desktops keep the side menu
   const isPhone = useMediaQuery('(max-width: 767px)');
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(true);
@@ -63,10 +65,19 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
   const [profileOpen, setProfileOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
+  // Any change of page (menu, logo, Settings, browser Back) closes the phone menu and the profile menu.
+  // Adjusted while rendering, as React recommends for state that follows a changing value.
+  const [menuPathname, setMenuPathname] = useState(pathname);
+  if (menuPathname !== pathname) {
+    setMenuPathname(pathname);
+    setPhoneMenuOpen(false);
+    setProfileOpen(false);
+  }
+
   // Every page opens at its top, not at the scroll position of the previous one
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
-  }, [page]);
+  }, [pathname]);
   const { user, logout } = useAuth();
 
   // Unread alerts badge for students and advisors: on page change, after alerts are read, and every 2 minutes
@@ -86,7 +97,7 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
       window.removeEventListener(ALERTS_CHANGED, refresh);
       window.clearInterval(timer);
     };
-  }, [hasAlerts, page]);
+  }, [hasAlerts, pathname]);
 
   const navItems = navByRole[role];
   const userName = user?.fullName || user?.username || roleLabels[role];
@@ -97,12 +108,6 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
     .join('')
     .slice(0, 2)
     .toUpperCase();
-
-  const go = (p: Page) => {
-    setPhoneMenuOpen(false);
-    setProfileOpen(false);
-    onNavigate(p);
-  };
 
   const handleLogout = async () => {
     try {
@@ -125,14 +130,16 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
           >
             {sidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
           </button>
-          <img
-            src="/favicon.svg"
-            alt="SPMS Logo"
-            className="w-[18px] h-[18px] mr-0.5 block shrink-0"
-          />
-          <span className="hidden md:inline font-semibold text-sm tracking-wide text-fg truncate">
-            Smart Student Performance Monitoring System
-          </span>
+          <Link to={homePath(role)} className="flex items-center gap-2.5 min-w-0 no-underline">
+            <img
+              src="/favicon.svg"
+              alt="SPMS Logo"
+              className="w-[18px] h-[18px] mr-0.5 block shrink-0"
+            />
+            <span className="hidden md:inline font-semibold text-sm tracking-wide text-fg truncate">
+              Smart Student Performance Monitoring System
+            </span>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2">
@@ -170,12 +177,13 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
                     <div className="text-xs font-medium text-fg">{userName}</div>
                     <div className="text-[10px] text-fg-muted">{roleLabels[role]}</div>
                   </div>
-                  <button
-                    onClick={() => go('settings')}
-                    className="flex items-center gap-2 w-full px-3 py-2 bg-transparent border-0 text-fg cursor-pointer text-[13px] font-inherit hover:bg-surface-muted transition-colors"
+                  <Link
+                    to={paths.settings}
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2 w-full px-3 py-2 text-fg no-underline text-[13px] hover:bg-surface-muted transition-colors"
                   >
                     <Settings size={13} /> Settings
-                  </button>
+                  </Link>
                   <div className="h-px bg-border my-1" />
                   <button
                     onClick={handleLogout}
@@ -196,32 +204,35 @@ export function Shell({ role, page, onNavigate, onLogout, dark, onToggleDark, ch
         {sidebarOpen && (
           <aside className="w-full md:w-[216px] shrink-0 bg-sidebar md:border-r border-border flex flex-col overflow-y-auto fixed left-0 right-0 md:right-auto top-12 bottom-0 z-50">
             <nav className="py-2 flex-1">
-              {navItems.map(item => {
-                const active = page === item.page;
-                return (
-                  <button
-                    key={item.page}
-                    onClick={() => go(item.page)}
-                    className={cn(
-                      'flex items-center gap-2.5 w-full px-4 md:px-3.5 py-3 md:py-1.5 border-none border-l-2 cursor-pointer text-sm md:text-[13px] text-left font-inherit transition-colors',
-                      active
-                        ? 'bg-surface-muted border-l-accent text-fg font-medium'
-                        : 'border-l-transparent text-fg-muted font-normal hover:bg-surface-muted hover:text-fg'
-                    )}
-                  >
-                    <span className={active ? 'opacity-100' : 'opacity-65'}>{item.icon}</span>
-                    {item.label}
-                    {item.page.endsWith('-alerts') && unread > 0 && (
-                      <span
-                        className="ml-auto min-w-[18px] px-1.5 py-px rounded-full bg-risk-high text-white text-[10px] font-semibold text-center leading-4"
-                        aria-label={`${unread} unread alerts`}
-                      >
-                        {unread > 99 ? '99+' : unread}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              {navItems.map(item => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setPhoneMenuOpen(false)}
+                  className={({ isActive }) => cn(
+                    'flex items-center gap-2.5 w-full px-4 md:px-3.5 py-3 md:py-1.5 border-l-2 no-underline text-sm md:text-[13px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+                    isActive
+                      ? 'bg-surface-muted border-l-accent text-fg font-medium'
+                      : 'border-l-transparent text-fg-muted font-normal hover:bg-surface-muted hover:text-fg'
+                  )}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span className={isActive ? 'opacity-100' : 'opacity-65'}>{item.icon}</span>
+                      {item.label}
+                      {item.badge && unread > 0 && (
+                        <span
+                          className="ml-auto min-w-[18px] px-1.5 py-px rounded-full bg-risk-high text-white text-[10px] font-semibold text-center leading-4"
+                          aria-label={`${unread} unread alerts`}
+                        >
+                          {unread > 99 ? '99+' : unread}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              ))}
             </nav>
           </aside>
         )}

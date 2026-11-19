@@ -2,14 +2,15 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChevronRight, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import {
-  Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, Divider, EmptyState, Select,
+  Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
   Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton,
 } from '../components';
 import type {
-  Page, Period, StudentDashboard as Dashboard, Grade, Absence,
+  Period, StudentDashboard as Dashboard, Grade, Absence,
   AcademicAlert, CourseRef, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { alertService, studentService } from '../service';
@@ -17,6 +18,7 @@ import {
   toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf,
 } from '../utils';
 import { cn } from '../utils/cn';
+import { courseUrl, paths } from '../routes';
 
 const riskCopy = {
   low: 'Your grades and absences are within acceptable ranges. Keep it up.',
@@ -222,14 +224,15 @@ export function AbsenceValue({ value }: { value: number | null }) {
   return <span className="font-medium text-fg">{fmtNum(value, 0)}%</span>;
 }
 
-export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retrying, onOpenCourse }: {
+export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retrying, courseLink }: {
   courses: CourseStatus[];
   period: Period | null;
   fetchedAt: string | null;
   sdu?: SduStatus;
   onRetry?: () => void;
   retrying?: boolean;
-  onOpenCourse?: (ref: CourseRef) => void;
+  /** URL of a course page; without it the rows are not links (advisors have no course pages yet). */
+  courseLink?: (ref: CourseRef) => string;
 }) {
   return (
     <div className="mb-6">
@@ -252,20 +255,33 @@ export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retry
         />
       ) : (
         <Table headers={COURSE_HEADERS} className="fade-in">
-          {courses.map(course => (
-            <TR
-              key={course.lesson}
-              riskLevel={toRiskLevel(course.riskLevel)}
-              onClick={onOpenCourse ? () => onOpenCourse({ lesson: course.lesson }) : undefined}
-            >
-              <TD><span className="font-medium text-fg">{course.lesson}</span></TD>
-              <TD mono>{fmtNum(course.grade, 1)}</TD>
-              <TD muted>{course.letterGrade || '—'}</TD>
-              <TD muted>{fmtNum(course.credits)}</TD>
-              <TD><AbsenceValue value={course.absencePercent} /></TD>
-              <TD>{course.grade == null && course.absencePercent == null ? '—' : <RiskIndicator level={toRiskLevel(course.riskLevel)} />}</TD>
-            </TR>
-          ))}
+          {courses.map(course => {
+            const cells = (
+              <>
+                <TD mono>{fmtNum(course.grade, 1)}</TD>
+                <TD muted>{course.letterGrade || '—'}</TD>
+                <TD muted>{fmtNum(course.credits)}</TD>
+                <TD><AbsenceValue value={course.absencePercent} /></TD>
+                <TD>{course.grade == null && course.absencePercent == null ? '—' : <RiskIndicator level={toRiskLevel(course.riskLevel)} />}</TD>
+              </>
+            );
+            const level = toRiskLevel(course.riskLevel);
+            if (!courseLink) {
+              return (
+                <TR key={course.lesson} riskLevel={level}>
+                  <TD><span className="font-medium text-fg">{course.lesson}</span></TD>
+                  {cells}
+                </TR>
+              );
+            }
+            const to = courseLink({ lesson: course.lesson, year: period?.year, term: period?.term });
+            return (
+              <LinkRow key={course.lesson} to={to} riskLevel={level}>
+                <TD><CellLink to={to}>{course.lesson}</CellLink></TD>
+                {cells}
+              </LinkRow>
+            );
+          })}
         </Table>
       )}
       <p className="text-[11px] text-fg-subtle mt-2">
@@ -364,7 +380,7 @@ function DashboardSkeleton() {
   );
 }
 
-export function StudentDashboard({ onNavigate, onOpenCourse }: { onNavigate: (p: Page) => void; onOpenCourse: (ref: CourseRef) => void }) {
+export function StudentDashboard() {
   const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
   const manual = useManualSync(reload);
   const autoSynced = useRef(false);
@@ -421,19 +437,16 @@ export function StudentDashboard({ onNavigate, onOpenCourse }: { onNavigate: (p:
         sdu={status}
         onRetry={sduUsable(status) ? manual.run : undefined}
         retrying={busy}
-        onOpenCourse={onOpenCourse}
+        courseLink={courseUrl}
       />
       <RiskTrend points={data.riskHistory} pending={sduPending(status)} />
 
       <div className="mb-6">
         <div className="flex items-baseline justify-between mb-3">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">Recent Alerts</div>
-          <button
-            onClick={() => onNavigate('student-alerts')}
-            className="bg-transparent border-0 p-0 text-xs text-accent cursor-pointer font-inherit hover:underline"
-          >
+          <Link to={paths.notifications} className="text-xs text-accent no-underline hover:underline">
             All alerts
-          </button>
+          </Link>
         </div>
         <AlertList alerts={data.alerts} />
       </div>
@@ -445,12 +458,9 @@ export function StudentDashboard({ onNavigate, onOpenCourse }: { onNavigate: (p:
           </span>
           {' · '}{status.syncing ? 'syncing now' : `last synced ${fmtDateTime(status.lastSuccessAt)}`}
         </span>
-        <button
-          onClick={() => onNavigate('settings')}
-          className="bg-transparent border-0 p-0 text-[11px] text-accent cursor-pointer font-inherit hover:underline"
-        >
+        <Link to={paths.settings} className="text-[11px] text-accent no-underline hover:underline">
           Manage in Settings
-        </button>
+        </Link>
       </div>
     </div>
   );
@@ -471,8 +481,8 @@ function mergeGradesAndAbsences(grades: Grade[], absences: Absence[]) {
   return [...rows.values()].sort((a, b) => b.year - a.year || b.term - a.term || a.lesson.localeCompare(b.lesson));
 }
 
-export function GradesTable({ grades, absences, onOpenCourse }: {
-  grades: Grade[]; absences: Absence[]; onOpenCourse?: (ref: CourseRef) => void;
+export function GradesTable({ grades, absences, courseLink }: {
+  grades: Grade[]; absences: Absence[]; courseLink?: (ref: CourseRef) => string;
 }) {
   const rows = mergeGradesAndAbsences(grades, absences);
   if (rows.length === 0) {
@@ -480,21 +490,35 @@ export function GradesTable({ grades, absences, onOpenCourse }: {
   }
   return (
     <Table headers={GRADE_HEADERS} className="fade-in">
-      {rows.map(row => (
-        <TR
-          key={`${row.year}-${row.term}-${row.lesson}`}
-          onClick={onOpenCourse ? () => onOpenCourse({ lesson: row.lesson, year: row.year, term: row.term }) : undefined}
-        >
-          <TD><span className="font-medium text-fg">{row.lesson}</span></TD>
-          <TD muted>{termLabel(row.year, row.term)}</TD>
-          <TD mono>{fmtNum(row.grade?.grade, 1)}</TD>
-          <TD muted>{row.grade?.letterGrade || row.grade?.pfGrade || '—'}</TD>
-          <TD mono>{fmtNum(row.grade?.finGrade, 1)}</TD>
-          <TD muted>{fmtNum(row.grade?.credits)}</TD>
-          <TD muted>{fmtNum(row.grade?.ects)}</TD>
-          <TD><AbsenceValue value={row.absence?.absencePercent ?? null} /></TD>
-        </TR>
-      ))}
+      {rows.map(row => {
+        const key = `${row.year}-${row.term}-${row.lesson}`;
+        const cells = (
+          <>
+            <TD muted>{termLabel(row.year, row.term)}</TD>
+            <TD mono>{fmtNum(row.grade?.grade, 1)}</TD>
+            <TD muted>{row.grade?.letterGrade || row.grade?.pfGrade || '—'}</TD>
+            <TD mono>{fmtNum(row.grade?.finGrade, 1)}</TD>
+            <TD muted>{fmtNum(row.grade?.credits)}</TD>
+            <TD muted>{fmtNum(row.grade?.ects)}</TD>
+            <TD><AbsenceValue value={row.absence?.absencePercent ?? null} /></TD>
+          </>
+        );
+        if (!courseLink) {
+          return (
+            <TR key={key}>
+              <TD><span className="font-medium text-fg">{row.lesson}</span></TD>
+              {cells}
+            </TR>
+          );
+        }
+        const to = courseLink({ lesson: row.lesson, year: row.year, term: row.term });
+        return (
+          <LinkRow key={key} to={to}>
+            <TD><CellLink to={to}>{row.lesson}</CellLink></TD>
+            {cells}
+          </LinkRow>
+        );
+      })}
     </Table>
   );
 }
@@ -507,7 +531,7 @@ function GradesSkeleton({ label = 'Loading grades from SDU...' }: { label?: stri
   );
 }
 
-export function StudentGrades({ onOpenCourse }: { onOpenCourse: (ref: CourseRef) => void }) {
+export function StudentGrades() {
   const periods = useLoad(() => studentService.getPeriods());
   const [selected, setSelected] = useState<string>('');
 
@@ -551,7 +575,7 @@ export function StudentGrades({ onOpenCourse }: { onOpenCourse: (ref: CourseRef)
   } else if (rowCount === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')) {
     body = <SduNotReady />;
   } else if (data.data) {
-    body = <GradesTable grades={data.data[0].items} absences={data.data[1].items} onOpenCourse={onOpenCourse} />;
+    body = <GradesTable grades={data.data[0].items} absences={data.data[1].items} courseLink={courseUrl} />;
   }
 
   return (

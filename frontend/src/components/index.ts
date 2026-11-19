@@ -3,3 +3,4 @@ export * from './Shell';
 export * from './AppToaster';
 export * from './sdu';
 export * from './skeleton';
+export * from './RoleGuard';

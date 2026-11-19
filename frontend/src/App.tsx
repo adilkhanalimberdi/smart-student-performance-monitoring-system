@@ -1,83 +1,72 @@
 import { useCallback, useState } from 'react';
-import type { Role, Page, CourseRef } from './types';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import type { Role } from './types';
 import { Shell } from './components/Shell';
 import { Login } from './pages/Login';
-import { SduComplete } from './pages/SduComplete';
-import { toDesignRole, SDU_COMPLETE_PATH } from './utils';
+import { SduComplete, type SduCompleteResult } from './pages/SduComplete';
+import { NotFound } from './pages/NotFound';
+import { toDesignRole } from './utils';
 import { ThemeProvider, AuthProvider } from './context';
 import { useAuth } from './context/useAuth';
 import { useTheme } from './context/useTheme';
 import { AppToaster } from './components/AppToaster';
-import {
-  StudentDashboard, StudentGrades,
-  StudentTranscript, StudentAlerts
-} from './pages/StudentPages';
+import { StudentDashboard, StudentGrades, StudentTranscript, StudentAlerts } from './pages/StudentPages';
 import { CourseDetailPage, AbsenceTracker } from './pages/CoursePages';
 import { StudentSchedule } from './pages/SchedulePage';
 import { SettingsPage } from './pages/SettingsPage';
-import {
-  AdvisorDashboard, AdvisorStudentDetail, AdvisorAlerts
-} from './pages/AdvisorPages';
-import {
-  AdminOverview, UserManagement, StudentManagement, RiskSettings
-} from './pages/AdminPages';
+import { AdvisorDashboard, AdvisorStudentDetail, AdvisorAlerts } from './pages/AdvisorPages';
+import { AdminOverview, UserManagement, StudentManagement, RiskSettings } from './pages/AdminPages';
+import { afterLoginPath, homePath, paths } from './routes';
+import { RoleGuard, type LoginState } from './components/RoleGuard';
 
-const defaultPages: Record<Role, Page> = {
-  student: 'student-dashboard',
-  advisor: 'advisor-dashboard',
-  admin: 'admin-overview',
-};
+interface ThemeProps {
+  dark: boolean;
+  onToggleDark: () => void;
+}
 
-function AppContent() {
-  const { user, isLoading, logout } = useAuth();
+function LoginRoute({ role, username, dark, onToggleDark }: ThemeProps & { role: Role | null; username?: string }) {
+  const state = useLocation().state as LoginState | null;
+  if (role) {
+    // Another person signing in after a session expired goes home, not to the previous user's page
+    const from = state?.fromUser && state.fromUser !== username ? undefined : state?.from;
+    return <Navigate to={afterLoginPath(role, from)} replace />;
+  }
+  return <Login dark={dark} onToggleDark={onToggleDark} initialError={state?.error ?? null} />;
+}
+
+/** Every signed-in page, inside the app shell. */
+function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps & { role: Role | null; previousUser?: string }) {
+  const navigate = useNavigate();
+  return (
+    <RoleGuard role={role} previousUser={previousUser}>
+      {role && (
+        <Shell role={role} onLogout={() => navigate(paths.login, { replace: true })} dark={dark} onToggleDark={onToggleDark}>
+          <Outlet />
+        </Shell>
+      )}
+    </RoleGuard>
+  );
+}
+
+function AppRoutes() {
+  const { user, isLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
   const dark = theme === 'dark';
-
   const role: Role | null = user?.role ? toDesignRole(user.role) : null;
+  // Remembered after the session ends, so a page saved for the login redirect belongs to this user only
+  const [lastUsername, setLastUsername] = useState<string | undefined>(user?.username);
+  if (user?.username && user.username !== lastUsername) {
+    setLastUsername(user.username);
+  }
 
-  const [page, setPage] = useState<Page>('login');
-  const activePage: Page = role && page === 'login' ? defaultPages[role] : page;
-
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
-  const [selectedCourse, setSelectedCourse] = useState<CourseRef | null>(null);
-  const [completingSdu, setCompletingSdu] = useState(() => window.location.pathname === SDU_COMPLETE_PATH);
-  const [loginError, setLoginError] = useState<string | null>(null);
-
-  const handleSduDone = useCallback((result: { role: Role } | { error: string }) => {
-    setCompletingSdu(false);
-    if ('error' in result) {
-      setLoginError(result.error);
-      setPage('login');
+  const handleSduDone = useCallback((result: SduCompleteResult) => {
+    if ('role' in result) {
+      navigate(homePath(result.role), { replace: true });
     } else {
-      setLoginError(null);
-      setPage(defaultPages[result.role]);
+      navigate(paths.login, { replace: true, state: result.error ? { error: result.error } satisfies LoginState : undefined });
     }
-  }, []);
-
-  function handleLogin(r: Role) {
-    setLoginError(null);
-    setPage(defaultPages[r]);
-  }
-
-  function handleLogout() {
-    logout();
-    setSelectedStudentId(null);
-    setPage('login');
-  }
-
-  function navigate(p: Page) {
-    setPage(p);
-  }
-
-  function openCourse(ref: CourseRef) {
-    setSelectedCourse(ref);
-    setPage('student-course');
-  }
-
-  function openStudent(id: string) {
-    setSelectedStudentId(id);
-    setPage('advisor-student-detail');
-  }
+  }, [navigate]);
 
   if (isLoading) {
     return (
@@ -87,80 +76,36 @@ function AppContent() {
     );
   }
 
-  if (completingSdu) {
-    return <SduComplete dark={dark} onToggleDark={toggleTheme} onDone={handleSduDone} />;
-  }
-
-  if (!role) {
-    return <Login onLogin={handleLogin} dark={dark} onToggleDark={toggleTheme} initialError={loginError} />;
-  }
-
   return (
-    <Shell
-      role={role}
-      page={activePage}
-      onNavigate={navigate}
-      onLogout={handleLogout}
-      dark={dark}
-      onToggleDark={toggleTheme}
-    >
-      <PageContent
-        page={activePage}
-        role={role}
-        onNavigate={navigate}
-        selectedStudentId={selectedStudentId}
-        onOpenStudent={openStudent}
-        selectedCourse={selectedCourse}
-        onOpenCourse={openCourse}
-      />
-    </Shell>
+    <Routes>
+      <Route path={paths.sduComplete} element={<SduComplete dark={dark} onToggleDark={toggleTheme} onDone={handleSduDone} />} />
+      <Route path={paths.login} element={<LoginRoute role={role} username={user?.username} dark={dark} onToggleDark={toggleTheme} />} />
+
+      <Route element={<SignedInLayout role={role} previousUser={lastUsername} dark={dark} onToggleDark={toggleTheme} />}>
+        <Route index element={role ? <Navigate to={homePath(role)} replace /> : null} />
+
+        <Route path={paths.studentHome} element={<StudentDashboard />} />
+        <Route path={paths.studentCourses} element={<StudentGrades />} />
+        <Route path={`${paths.studentCourses}/:lesson`} element={<CourseDetailPage />} />
+        <Route path={paths.studentAbsenceLimits} element={<AbsenceTracker />} />
+        <Route path={paths.studentSchedule} element={<StudentSchedule />} />
+        <Route path={paths.studentRecord} element={<StudentTranscript />} />
+
+        <Route path={paths.advisorHome} element={<AdvisorDashboard />} />
+        <Route path={paths.advisorStudents} element={<Navigate to={paths.advisorHome} replace />} />
+        <Route path={`${paths.advisorStudents}/:studentId/:tab?`} element={<AdvisorStudentDetail />} />
+
+        <Route path={paths.adminHome} element={<AdminOverview />} />
+        <Route path={paths.adminStudents} element={<StudentManagement />} />
+        <Route path={paths.adminStaff} element={<UserManagement />} />
+        <Route path={paths.adminRiskFormula} element={<RiskSettings />} />
+
+        <Route path={paths.notifications} element={role === 'advisor' ? <AdvisorAlerts /> : <StudentAlerts />} />
+        <Route path={paths.settings} element={role ? <SettingsPage role={role} /> : null} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
-}
-
-function PageContent({
-  page,
-  role,
-  onNavigate,
-  selectedStudentId,
-  onOpenStudent,
-  selectedCourse,
-  onOpenCourse,
-}: {
-  page: Page;
-  role: Role;
-  onNavigate: (p: Page) => void;
-  selectedStudentId: string | null;
-  onOpenStudent: (id: string) => void;
-  selectedCourse: CourseRef | null;
-  onOpenCourse: (ref: CourseRef) => void;
-}) {
-  switch (page) {
-    // Student
-    case 'student-dashboard': return <StudentDashboard onNavigate={onNavigate} onOpenCourse={onOpenCourse} />;
-    case 'student-grades': return <StudentGrades onOpenCourse={onOpenCourse} />;
-    case 'student-absences': return <AbsenceTracker onOpenCourse={onOpenCourse} />;
-    case 'student-course':
-      return <CourseDetailPage course={selectedCourse} onNavigate={onNavigate} onBack={() => onNavigate('student-grades')} />;
-    case 'student-schedule': return <StudentSchedule />;
-    case 'student-transcript': return <StudentTranscript />;
-    case 'student-alerts': return <StudentAlerts />;
-
-    // Advisor
-    case 'advisor-dashboard': return <AdvisorDashboard onOpenStudent={onOpenStudent} />;
-    case 'advisor-student-detail':
-      return <AdvisorStudentDetail studentId={selectedStudentId} onBack={() => onNavigate('advisor-dashboard')} />;
-    case 'advisor-alerts': return <AdvisorAlerts onOpenStudent={onOpenStudent} />;
-
-    // Admin
-    case 'admin-overview': return <AdminOverview />;
-    case 'admin-users': return <UserManagement />;
-    case 'admin-students': return <StudentManagement />;
-    case 'admin-risk-settings': return <RiskSettings />;
-
-    case 'settings': return <SettingsPage role={role} />;
-
-    default: return <div className="text-fg-muted p-6">Page not found.</div>;
-  }
 }
 
 export function App() {
@@ -168,7 +113,9 @@ export function App() {
     <ThemeProvider>
       <AuthProvider>
         <AppToaster />
-        <AppContent />
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>
   );
