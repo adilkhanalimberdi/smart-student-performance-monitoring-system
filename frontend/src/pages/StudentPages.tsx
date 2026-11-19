@@ -14,7 +14,7 @@ import type {
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf,
 } from '../utils';
 import { cn } from '../utils/cn';
 
@@ -55,10 +55,12 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
   // The risk score needs this term's grades or absences, or at least the transcript
   const riskKnown = student.riskScore != null && (dashboard.sdu.riskUpToDate || dashboard.sdu.lastSuccessAt || dashboard.riskHistory.length > 0);
   const transcriptFailed = sduFailed(dashboard.sdu, 'transcript');
-  // History is oldest first and only grows when the score changes, so the newest point can be old
-  const riskComputedAt = student.riskComputedAt
-    || dashboard.riskHistory[dashboard.riskHistory.length - 1]?.computedAt
-    || dashboard.sdu.lastSuccessAt;
+  // The age of the data, not of the calculation: a formula change recalculates old data too. Without SDU data
+  // (the demo student) the calculation time is all there is; risk history is oldest first.
+  const riskDataDate = riskDataAsOf(dashboard.sdu)
+    || dashboard.sdu.lastSuccessAt
+    || student.riskComputedAt
+    || dashboard.riskHistory[dashboard.riskHistory.length - 1]?.computedAt;
 
   return (
     <>
@@ -71,7 +73,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
               <RiskIndicator level={level} />
               <span className="text-xs text-fg-muted">score {fmtNum(student.riskScore)}/100</span>
             </div>
-            <div className="text-xs text-fg-muted">{dashboard.sdu.riskUpToDate ? riskCopy[level] : `Based on data from ${fmtDateTime(riskComputedAt)}`}</div>
+            <div className="text-xs text-fg-muted">{dashboard.sdu.riskUpToDate ? riskCopy[level] : `Based on data from ${fmtDateTime(riskDataDate)}`}</div>
           </div>
         ) : pending ? <StatPlaceholder /> : (
           <>

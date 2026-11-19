@@ -52,7 +52,10 @@ public class StudentProfile {
 	@Column(name = "risk_level", nullable = false, length = 32)
 	private RiskLevel riskLevel;
 
-	/** Last risk recalculation, also when the score stayed the same; null until the first one. */
+	/**
+	 * Last risk calculation, also when the score stayed the same; the calculation time, not the age of the data.
+	 * Null until the first calculation.
+	 */
 	@Column(name = "risk_computed_at")
 	private Instant riskComputedAt;
 

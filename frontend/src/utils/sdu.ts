@@ -49,6 +49,18 @@ export function sduDatasetReady(status: SduStatus | null | undefined, ...names: 
   return names.every(name => status?.datasets?.some(d => d.name === name && d.lastSuccessAt && !d.failed));
 }
 
+const riskInputs: SduDataset[] = ['grades', 'attendance', 'transcript'];
+
+/**
+ * How old the data behind the risk score is: the oldest last success among its inputs (grades, absences,
+ * transcript), or null while one of them has never synced.
+ */
+export function riskDataAsOf(status: SduStatus | null | undefined): string | null {
+  const times = riskInputs.map(name => status?.datasets?.find(d => d.name === name)?.lastSuccessAt ?? null);
+  if (times.some(time => !time)) return null;
+  return (times as string[]).reduce((oldest, time) => (Date.parse(time) < Date.parse(oldest) ? time : oldest));
+}
+
 export function sduUsable(status: SduStatus | null | undefined): boolean {
   return Boolean(status?.connected && status.status === 'CONNECTED');
 }
