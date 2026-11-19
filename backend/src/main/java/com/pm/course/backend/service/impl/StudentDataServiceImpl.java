@@ -282,6 +282,7 @@ public class StudentDataServiceImpl implements StudentDataService {
 				.totalEcts(profile.getTotalEcts())
 				.riskScore(profile.getCurrentRiskScore())
 				.riskLevel(profile.getRiskLevel())
+				.riskComputedAt(profile.getRiskComputedAt())
 				.build();
 	}
 

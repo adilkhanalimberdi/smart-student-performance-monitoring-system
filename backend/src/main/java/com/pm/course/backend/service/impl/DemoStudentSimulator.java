@@ -58,10 +58,16 @@ public class DemoStudentSimulator {
         if (!user.isActive()) return;
         StudentProfile profile = profiles.findByUserId(user.getId()).orElseGet(() -> profiles.save(StudentProfile.builder()
                 .user(user).faculty("Demonstration").program("Computer Science").studyYear(2)
-                .cumulativeGpa(BigDecimal.ZERO).totalCredits(0).totalEcts(0)
+                // No transcript is simulated: null credits keep the GPA hidden instead of showing 0.00
+                .cumulativeGpa(BigDecimal.ZERO).totalCredits(null).totalEcts(null)
                 .currentRiskScore(BigDecimal.ZERO).riskLevel(RiskLevel.LOW).build()));
         // Serialize updates with normal risk recalculation for this student.
-        profiles.findForRiskUpdateByUserId(profile.getUserId()).orElseThrow();
+        StudentProfile locked = profiles.findForRiskUpdateByUserId(profile.getUserId()).orElseThrow();
+        // Profiles created before this fix have 0 credits, which showed a GPA of 0.00 without any transcript
+        if (Integer.valueOf(0).equals(locked.getTotalCredits())) {
+            locked.setTotalCredits(null);
+            locked.setTotalEcts(null);
+        }
         List<StudentGrade> existingGrades = grades.findByStudentIdOrderByYearDescTermDescLessonAsc(user.getId());
         List<StudentAttendance> existingAttendance = attendance.findByStudentIdOrderByYearDescTermDescLessonAsc(user.getId());
         Instant now = Instant.now();

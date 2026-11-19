@@ -121,7 +121,8 @@ export function CourseDetailPage({ course, onBack, onNavigate }: {
             <>
               <div className="text-[28px] font-semibold mb-1 text-fg">{fmtNum(grade?.grade, 1)}</div>
               <div className="text-xs text-fg-muted">
-                {[grade?.letterGrade, grade?.finGrade != null ? `final ${fmtNum(grade.finGrade, 1)}` : null].filter(Boolean).join(' · ') || 'Not graded yet'}
+                {[grade?.letterGrade, grade?.finGrade != null ? `final ${fmtNum(grade.finGrade, 1)}` : null].filter(Boolean).join(' · ')
+                  || (grade?.grade != null ? 'In progress, final grade not issued yet' : 'Not graded yet')}
               </div>
             </>
           ) : (

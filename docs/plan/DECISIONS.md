@@ -268,3 +268,14 @@ password is checked so parallel requests cannot skip either limit, and only a wr
 error or a disabled account does not). Accepted trade-off, as in D13: without a trusted client IP, someone who
 knows a staff username can keep it locked by sending 5 wrong passwords every 15 minutes; students are not
 affected because they sign in with SDU.
+
+## D24. "Based on data from" shows the age of the data, not the calculation time. Accepted (WP-1.2, 20.11.26)
+
+WP-1.2 said the dashboard should use the new `risk_computed_at` instead of `riskHistory[0]` (B2). The code
+review showed that the calculation time is not the data date: an admin's formula change, or a sync where one
+input failed but had succeeded before, recalculates old data and would show today. The caption appears exactly
+when the risk may be stale, so it shows the oldest last success among the risk inputs (grades, absences,
+transcript; `riskDataAsOf` in `utils/sdu.ts`), then the last fully successful sync, and only without SDU data
+(the demo student) the calculation time. `risk_computed_at` stays in the API as the calculation time for later
+features (data chip, AI context).
+

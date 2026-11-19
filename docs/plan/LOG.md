@@ -23,3 +23,9 @@ session SSH to the server was refused by the permission classifier, so the schem
 backend log check need the owner to allow `ssh` to the host before the first WP with a migration (WP-1.2).
 `git remote set-head origin master` was needed for the security-review skill.
 
+**20.11.26: WP-1.2 (PR #38).** B1, B2 (`risk_computed_at`, V9; caption dates the data, not the calculation, D24),
+B5 (demo credits null, also fixed for the existing demo row), B10 alert texts. Schema check: `pg_dump --schema-only`
+plus the data of `flyway_schema_history` only (without it Flyway starts at V1), restored into a throwaway
+Postgres; the new branch migrates and validates, and the previous release still starts on the migrated schema
+(Flyway ignores future migrations). SSH works now (owner allowed it for read-only checks).
+

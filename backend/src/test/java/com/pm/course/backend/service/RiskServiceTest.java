@@ -7,10 +7,12 @@ import com.pm.course.backend.service.impl.RiskServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -69,6 +71,37 @@ class RiskServiceTest {
         service.recalculate(id);
         verify(snapshots, times(1)).save(any());
         verify(alerts, times(2)).save(any());
+    }
+
+    @Test void everyRecalculationRecordsWhenItRanEvenWithoutAScoreChange() {
+        Instant earlier = Instant.parse("2026-11-01T00:00:00Z");
+        profile.setRiskComputedAt(earlier);
+        when(snapshots.findFirstByUserIdOrderByComputedAtDesc(id)).thenReturn(Optional.of(
+                RiskScoreSnapshot.builder().score(BigDecimal.ZERO).level(RiskLevel.LOW).computedAt(earlier).build()));
+        Instant before = Instant.now();
+
+        service.recalculate(id);
+
+        verify(snapshots, never()).save(any());
+        assertThat(profile.getRiskComputedAt()).isAfterOrEqualTo(before);
+    }
+
+    @Test void riskAlertTextsUseWholeScoresAndLowerCaseLevels() {
+        profile.setAdvisor(User.builder().id(UUID.randomUUID()).build());
+        profile.getUser().setFullName("Aruzhan");
+        when(grades.findByStudentIdOrderByYearDescTermDescLessonAsc(id)).thenReturn(List.of(
+                StudentGrade.builder().year(2026).term(1).grade(new BigDecimal("40")).build()));
+
+        service.recalculate(id);
+
+        ArgumentCaptor<AcademicAlert> saved = ArgumentCaptor.forClass(AcademicAlert.class);
+        verify(alerts, times(2)).save(saved.capture());
+        AcademicAlert student = saved.getAllValues().get(0);
+        AcademicAlert advisor = saved.getAllValues().get(1);
+        assertThat(student.getTitle()).isEqualTo("Your academic risk is now high");
+        assertThat(student.getMessage()).startsWith("Your risk score rose to 100 out of 100 (risk was low). ");
+        assertThat(advisor.getTitle()).isEqualTo("Aruzhan moved to high risk");
+        assertThat(advisor.getMessage()).isEqualTo("Aruzhan's risk score rose to 100 out of 100 (risk was low).");
     }
 
     @Test void worseningFromAFormulaChangeRecordsSnapshotWithoutAlerts() {

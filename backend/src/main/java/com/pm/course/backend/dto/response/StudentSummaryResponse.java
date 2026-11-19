@@ -4,6 +4,7 @@ import com.pm.course.backend.model.enums.RiskLevel;
 import lombok.Builder;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 @Builder
@@ -22,5 +23,6 @@ public record StudentSummaryResponse(
 		Integer totalCredits,
 		Integer totalEcts,
 		BigDecimal riskScore,
-		RiskLevel riskLevel
+		RiskLevel riskLevel,
+		Instant riskComputedAt
 ) {}
