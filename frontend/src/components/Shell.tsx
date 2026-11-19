@@ -65,6 +65,15 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
   const [profileOpen, setProfileOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
+  // Any change of page (menu, logo, Settings, browser Back) closes the phone menu and the profile menu.
+  // Adjusted while rendering, as React recommends for state that follows a changing value.
+  const [menuPathname, setMenuPathname] = useState(pathname);
+  if (menuPathname !== pathname) {
+    setMenuPathname(pathname);
+    setPhoneMenuOpen(false);
+    setProfileOpen(false);
+  }
+
   // Every page opens at its top, not at the scroll position of the previous one
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });

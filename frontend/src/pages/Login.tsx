@@ -1,17 +1,13 @@
 import React, { useState } from 'react';
-import type { Role } from '../types';
 import { Btn, Input } from '../components/ui';
 import { Sun, Moon, GraduationCap, ChevronDown } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
-import { toDesignRole } from '../utils';
 import { authService } from '../service/authService';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { cn } from '../utils/cn';
 
 interface LoginProps {
-  /** Called after a successful staff sign-in; the router already sends the user on. */
-  onLogin?: (role: Role) => void;
   dark: boolean;
   onToggleDark: () => void;
   initialError?: string | null;
@@ -51,7 +47,7 @@ export function LoginLayout({ dark, onToggleDark, children }: {
   );
 }
 
-export function Login({ onLogin, dark, onToggleDark, initialError }: LoginProps) {
+export function Login({ dark, onToggleDark, initialError }: LoginProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(initialError || '');
@@ -78,7 +74,6 @@ export function Login({ onLogin, dark, onToggleDark, initialError }: LoginProps)
     try {
       const authUser = await login({ username: username.trim(), password: password.trim() });
       toast.success(`Welcome back, ${authUser.fullName || authUser.username}!`);
-      onLogin?.(toDesignRole(authUser.role));
     } catch (err: unknown) {
       let serverMsg: string | undefined;
       if (axios.isAxiosError(err)) {

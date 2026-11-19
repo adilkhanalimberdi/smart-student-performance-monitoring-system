@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Role } from './types';
 import { Shell } from './components/Shell';
@@ -24,19 +24,21 @@ interface ThemeProps {
   onToggleDark: () => void;
 }
 
-function LoginRoute({ role, dark, onToggleDark }: ThemeProps & { role: Role | null }) {
+function LoginRoute({ role, username, dark, onToggleDark }: ThemeProps & { role: Role | null; username?: string }) {
   const state = useLocation().state as LoginState | null;
   if (role) {
-    return <Navigate to={afterLoginPath(role, state?.from)} replace />;
+    // Another person signing in after a session expired goes home, not to the previous user's page
+    const from = state?.fromUser && state.fromUser !== username ? undefined : state?.from;
+    return <Navigate to={afterLoginPath(role, from)} replace />;
   }
   return <Login dark={dark} onToggleDark={onToggleDark} initialError={state?.error ?? null} />;
 }
 
 /** Every signed-in page, inside the app shell. */
-function SignedInLayout({ role, dark, onToggleDark }: ThemeProps & { role: Role | null }) {
+function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps & { role: Role | null; previousUser?: string }) {
   const navigate = useNavigate();
   return (
-    <RoleGuard role={role}>
+    <RoleGuard role={role} previousUser={previousUser}>
       {role && (
         <Shell role={role} onLogout={() => navigate(paths.login, { replace: true })} dark={dark} onToggleDark={onToggleDark}>
           <Outlet />
@@ -52,6 +54,11 @@ function AppRoutes() {
   const navigate = useNavigate();
   const dark = theme === 'dark';
   const role: Role | null = user?.role ? toDesignRole(user.role) : null;
+  // Remembered after the session ends, so a page saved for the login redirect belongs to this user only
+  const [lastUsername, setLastUsername] = useState<string | undefined>(user?.username);
+  if (user?.username && user.username !== lastUsername) {
+    setLastUsername(user.username);
+  }
 
   const handleSduDone = useCallback((result: SduCompleteResult) => {
     if ('role' in result) {
@@ -72,9 +79,9 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path={paths.sduComplete} element={<SduComplete dark={dark} onToggleDark={toggleTheme} onDone={handleSduDone} />} />
-      <Route path={paths.login} element={<LoginRoute role={role} dark={dark} onToggleDark={toggleTheme} />} />
+      <Route path={paths.login} element={<LoginRoute role={role} username={user?.username} dark={dark} onToggleDark={toggleTheme} />} />
 
-      <Route element={<SignedInLayout role={role} dark={dark} onToggleDark={toggleTheme} />}>
+      <Route element={<SignedInLayout role={role} previousUser={lastUsername} dark={dark} onToggleDark={toggleTheme} />}>
         <Route index element={role ? <Navigate to={homePath(role)} replace /> : null} />
 
         <Route path={paths.studentHome} element={<StudentDashboard />} />

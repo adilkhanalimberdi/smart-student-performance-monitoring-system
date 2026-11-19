@@ -7,7 +7,7 @@ import {
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
-import { toRiskLevel, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady } from '../utils';
+import { toRiskLevel, useBack, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, FROM_APP } from '../utils';
 import { cn } from '../utils/cn';
 import { advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
 import {
@@ -114,15 +114,15 @@ export function AdvisorStudentDetail() {
   const tab = toAdvisorStudentTab(tabParam);
   const navigate = useNavigate();
   const location = useLocation();
+  const onBack = useBack(paths.advisorHome);
 
   if (!studentId || !tab) return <Navigate to={paths.advisorHome} replace />;
 
   const onTab = (label: string) => {
     const next = (Object.keys(tabLabels) as AdvisorStudentTab[]).find(key => tabLabels[key] === label) || 'overview';
-    navigate(advisorStudentUrl(studentId, next), { replace: true });
+    // Keep the history state, so Back still knows whether the student was opened from inside the app
+    navigate(advisorStudentUrl(studentId, next), { replace: true, state: location.state });
   };
-  // Back to the list (or wherever the student was opened from); a student opened from a link goes to the list
-  const onBack = () => (location.key === 'default' ? navigate(paths.advisorHome) : navigate(-1));
 
   return <StudentDetailBody key={studentId} studentId={studentId} tab={tabLabels[tab]} onTab={onTab} onBack={onBack} />;
 }
@@ -218,7 +218,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
 export function AdvisorAlerts() {
   const { data, error, loading, reload } = useLoad(() => advisorService.getAlerts());
   const navigate = useNavigate();
-  const onOpenStudent = (id: string) => navigate(advisorStudentUrl(id));
+  const onOpenStudent = (id: string) => navigate(advisorStudentUrl(id), { state: FROM_APP });
 
   return (
     <div>

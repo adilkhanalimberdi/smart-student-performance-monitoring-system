@@ -51,14 +51,6 @@ describe('course URLs', () => {
     expect(courseRefFromLocation('/student/courses/a/b', '')).toBeNull();
     expect(courseRefFromLocation('/student/courses/%E0%A4%A', '')).toBeNull();
   });
-
-  it('builds advisor course links on another base', () => {
-    const base = '/advisor/students/42/courses';
-    const { pathname, search } = splitUrl(courseUrl({ lesson: 'Physics 1/2', year: 2026, term: 1 }, base));
-
-    expect(pathname).toBe('/advisor/students/42/courses/Physics%201%2F2');
-    expect(courseRefFromLocation(pathname, search, base)).toEqual({ lesson: 'Physics 1/2', year: 2026, term: 1 });
-  });
 });
 
 describe('role guards', () => {

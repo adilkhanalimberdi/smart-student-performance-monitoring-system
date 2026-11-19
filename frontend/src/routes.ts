@@ -59,19 +59,20 @@ export function afterLoginPath(role: Role, from: string | undefined): string {
  * A course page URL. The name goes into the path, encoded once; year and term always go along because a name
  * alone can match the same course in several terms.
  */
-export function courseUrl(ref: CourseRef, base: string = paths.studentCourses): string {
+export function courseUrl(ref: CourseRef): string {
   const query = new URLSearchParams();
   if (ref.year != null) query.set('year', String(ref.year));
   if (ref.term != null) query.set('term', String(ref.term));
   const search = query.toString();
-  return `${base}/${encodeURIComponent(ref.lesson)}${search ? `?${search}` : ''}`;
+  return `${paths.studentCourses}/${encodeURIComponent(ref.lesson)}${search ? `?${search}` : ''}`;
 }
 
 /**
  * Reads a course back from the raw (still encoded) path and query. React Router decodes path params again after
  * the browser did, which turns a literal "%2F" in a name into "/", so the segment is decoded here exactly once.
  */
-export function courseRefFromLocation(pathname: string, search: string, base: string = paths.studentCourses): CourseRef | null {
+export function courseRefFromLocation(pathname: string, search: string): CourseRef | null {
+  const base = paths.studentCourses;
   if (!pathname.startsWith(`${base}/`)) return null;
   const segment = pathname.slice(base.length + 1);
   if (!segment || segment.includes('/')) return null;
