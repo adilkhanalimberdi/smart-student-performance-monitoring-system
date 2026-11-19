@@ -33,7 +33,7 @@ class AiControllerTest {
 				.andExpect(jsonPath("$.data.isEnabled").value(true))
 				.andExpect(jsonPath("$.data.isInsightsEnabled").value(true))
 				.andExpect(jsonPath("$.data.isChatEnabled").value(false))
-				.andExpect(jsonPath("$.data.provider").value("Google Gemini"));
+				.andExpect(jsonPath("$.data.provider").value("GEMINI"));
 	}
 
 }

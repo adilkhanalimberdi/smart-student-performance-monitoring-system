@@ -26,6 +26,7 @@ class AiPropertiesTest {
 		assertThat(props("k", "", "m", "", false).insightsOn()).isFalse();
 		assertThat(props("", "", "m", "", true).insightsOn()).isFalse();
 		assertThat(props("", "", "m", "", true).chatOn()).isFalse();
+		assertThat(props("k", "", "m", "", true).chatOn()).as("off by default until the assistant ships").isFalse();
 	}
 
 	@Test
@@ -33,8 +34,9 @@ class AiPropertiesTest {
 		assertThat(props("k", "", "gemini-4-hydrogen", "", null).effectiveBaseUrl()).isEqualTo(AiProperties.GEMINI_BASE_URL);
 		assertThat(props("k", "", "liquid/lfm-2.5-2.6b:free", "", null).effectiveBaseUrl()).isEqualTo(AiProperties.OPENROUTER_BASE_URL);
 		assertThat(props("k", "https://example.test/v1", "liquid/x", "", null).effectiveBaseUrl()).isEqualTo("https://example.test/v1");
-		assertThat(props("k", "", "gemini-4-hydrogen", "", null).providerName()).isEqualTo("Google Gemini");
-		assertThat(props("k", "", "vendor/model", "", null).providerName()).isEqualTo("OpenRouter");
+		assertThat(props("k", "", "gemini-4-hydrogen", "", null).providerCode()).isEqualTo("GEMINI");
+		assertThat(props("k", "", "vendor/model", "", null).providerCode()).isEqualTo("OPENROUTER");
+		assertThat(props("k", "https://api.anthropic.com/v1", "claude", "", null).providerCode()).isNull();
 	}
 
 	@Test

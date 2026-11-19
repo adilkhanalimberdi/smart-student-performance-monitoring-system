@@ -47,7 +47,8 @@ app:
     base-url: ${AI_BASE_URL:}
     insight-model: ${AI_INSIGHT_MODEL_ID:}
     insights-enabled: ${AI_INSIGHTS_ENABLED:true}
-    chat-enabled: ${AI_CHAT_ENABLED:true}
+    # Becomes true by default when the assistant chat ships (WP-4.1)
+    chat-enabled: ${AI_CHAT_ENABLED:false}
     # Free-tier Gemini answers in 10-80 s and thinking counts towards the tokens (D26)
     insight-timeout: 90s
     insight-max-tokens: 2000

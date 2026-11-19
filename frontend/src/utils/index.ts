@@ -8,3 +8,4 @@ export * from './useMediaQuery';
 export * from './useSduStatus';
 export * from './useManualSync';
 export * from './useBack';
+export * from './aiPrivacy';
