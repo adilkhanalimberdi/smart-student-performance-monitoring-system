@@ -1,0 +1,64 @@
+# Final push plan (Sprints 6-7, redesign, AI assistant, notifications)
+
+Written on 19.11.26 after a full read of the code on `master` (610dd7e), the user stories workbook and the
+production site. It is the single plan for finishing the project before the defense on 11.12.26.
+
+| File | What it is |
+|---|---|
+| [AUDIT.md](AUDIT.md) | What is left per user story, bugs, security issues, UX problems, with IDs |
+| [DECISIONS.md](DECISIONS.md) | Binding decisions (D1-D22) and the ones waiting for the owner |
+| [ROADMAP.md](ROADMAP.md) | Order, dependencies, dates, what to cut if time runs out |
+| [PLAN.md](PLAN.md) | Work packages: scope, branch, tests, acceptance; §0 is the workflow for every package |
+| [AI_ASSISTANT.md](AI_ASSISTANT.md) | Design of the US18 risk insight and the assistant chat |
+| [UX_REDESIGN.md](UX_REDESIGN.md) | New navigation, page specs, wording and formatting rules |
+| [KICKOFF_PROMPT.md](KICKOFF_PROMPT.md) | Prompt that starts an implementation session |
+| [LOG.md](LOG.md) | Hand-off log between implementation sessions |
+
+## Status
+
+The implementing agent updates this table in every PR (status, PR number, date).
+
+| WP | Title | Branch | Status | PR |
+|---|---|---|---|---|
+| 1.1 | Error codes, login protection, health check, security headers | `feat/error-codes-login-protection`, `fix/health-check-and-headers` | Todo | |
+| 1.2 | Correctness fixes (B1, B2, B5, B10) | `fix/data-display` | Todo | |
+| 1.3 | Real URLs, keyboard rows | `feat/routing` | Todo | |
+| 1.4 | Vitest setup | `test/frontend-vitest` | Todo | |
+| 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | Todo | |
+| 2.4 | Paging and search (US16, US17) | `feat/paging-search` | Todo | |
+| 2.2 | US19 interventions | `feat/us19-interventions` | Todo | |
+| 2.3 | Advisor parity (US11) | `feat/advisor-student-views` | Todo | |
+| 2.5 | US10 semester GPA, US20 lists, US3 edit staff | 3 branches | Todo | |
+| 3.1 | UI shell | `feat/ui-shell` | Todo | |
+| 3.2 | Student pages | `feat/ui-student` | Todo | |
+| 3.3 | Advisor pages | `feat/ui-advisor` | Todo | |
+| 3.4 | Admin pages, Settings | `feat/ui-admin-settings` | Todo | |
+| 4.1 | Assistant backend | `feat/assistant-backend` | Todo | |
+| 4.2 | Assistant UI | `feat/assistant-ui` | Todo | |
+| 5.1 | Notification stream | `feat/notification-stream` | Todo | |
+| 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
+| 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
+| 6.1 | Delete my data, OpenAPI (optional) | `feat/us4-delete-my-data` | Todo | |
+| 6.2 | Regression suite | `test/regression` | Todo | |
+| 6.3 | Final documentation, xlsx | `docs/final-docs` | Todo | |
+| 6.4 | E2E on production with the owner | - | Todo | |
+
+Rows are in build order (2.4 before 2.2 on purpose: it is part of the Sprint 6 deadline).
+Statuses: Todo → In progress → In review (PR open) → Done (merged and deployed) / Blocked (reason) / Skipped
+(cut per ROADMAP, with the reason).
+
+## Owner actions and decisions
+
+Things only Adilkhan can do or decide. The agent asks when it reaches them and continues with the default in
+the meantime.
+
+| # | What | Default until answered | When it is needed |
+|---|---|---|---|
+| O1 | Delete `~/projects/spms/.env.bak.*` on the server (holds the old admin password) and change `admin123` in the local `.env` | - | now |
+| O2 | D3: choose the OpenRouter model for chat/insights and top up the key; the current free 2.6B model is too weak | code works with any model; real-model QA waits | before WP-2.1 QA |
+| O3 | D12: turn the demo simulator off on prod before the defense and delete the demo account's data? | leave prod as is | before WP-6.4 |
+| O4 | D17: OpenAPI yes/no | no | WP-6.1 |
+| O5 | Host nginx/Cloudflare must not buffer SSE for `spms.alimberdi.tech` (needs sudo) | agent checks after WP-4.2 deploy and reports | Phase 4 |
+| O6 | Web Push needs VAPID keys in the prod `.env` + compose | skip WP-5.3 | Phase 5 |
+| O7 | A real SDU student account for the E2E run and the real-data checks (US7/US9/US14) | agent tests as demo student and staff | ask in the week of 24.11, so findings can still be fixed |
+| O8 | Should `.agents/` (AGENTS.md, DESIGN.md) be committed for the team? | stays local | any time |
