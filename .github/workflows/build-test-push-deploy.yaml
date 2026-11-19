@@ -158,7 +158,7 @@ jobs:
             ok=0
             code=""
             for i in $(seq 1 36); do
-              code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/v1/actuator/health || true)"
+              code="$(curl -s --connect-timeout 3 --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/v1/actuator/health || true)"
               if [ "$code" = "200" ]; then
                 echo "backend is healthy (HTTP 200)"
                 ok=1; break
