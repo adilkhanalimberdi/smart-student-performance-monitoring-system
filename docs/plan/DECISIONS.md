@@ -16,31 +16,52 @@ reviewable in a PR and visible to the team, so it lives in `docs/plan/`. `.agent
 context; the agent reads it but does not move it. Whether to un-ignore `.agents/` is the owner's call (not
 needed for this plan).
 
-## D2. Git flow: one branch per work package, PR, merge when green. Accepted
+## D2. Git flow: one branch per work package, PR, merge only through the release gate. Accepted
 
 - Branch names: `feat/…`, `fix/…`, `refactor/…`, `docs/…`, `test/…`, `ci/…`, created from fresh `master`.
 - Every merge to `master` **deploys to production** (`.github/workflows/build-test-push-deploy.yaml`). So a PR
-  is merged only when: CI is green (backend tests, frontend lint/build/test), the self-review in
-  [PLAN.md](PLAN.md) §0 passes, the work package's acceptance checks pass, and nothing half-done reaches users.
-  Unfinished user-facing work stays behind a flag (`app.ai.enabled`, etc.) or on its branch.
+  is merged only when the **production release gate** in [PLAN.md](PLAN.md) §0.4 passes completely: the product
+  stays safe and correct for real users after the deploy, and the agent is sure of it. Unfinished user-facing
+  work stays behind a flag or on its branch. When in doubt, do not merge.
 - Squash or merge commit is fine; commit messages follow Conventional Commits in English; **no AI
   attribution** lines anywhere (owner's global rule).
 - Migrations are additive and backward compatible with the previous release (the deploy rolls back the image,
   not the database).
 - No force-push, no history rewrite, no branch deletion without asking.
 
-## D3. AI provider: Spring AI + OpenRouter, model from configuration. Accepted (model choice: Owner)
+## D3. AI provider: Google Gemini (free tier) through Spring AI's OpenAI-compatible client. Accepted (owner, 19.11.26)
 
-The project already depends on `spring-ai-starter-model-openai` 2.0.0 pointed at OpenRouter
-(`application.yaml`), and the owner wants Spring AI kept (memory: "Keep Spring AI config"). No new SDK.
+The owner creates a Google AI Studio API key and wants a free Gemini model; Claude may be added later. The
+project already depends on `spring-ai-starter-model-openai` 2.0.0 (memory: "Keep Spring AI config"), and Gemini
+offers an OpenAI-compatible endpoint, so no new SDK is needed.
 
-- Production currently uses `liquid/lfm-2.5-2.6b:free`, a 2.6B free model. It is not good enough for a chat
-  agent that must follow a long system prompt, call tools and stay grounded. **Owner decision:** pick a
-  tool-calling model with a large context on OpenRouter (a small fast frontier model is enough; cost is
-  per-token). Default until then: the code works with any OpenAI-compatible model, and features that need
-  tool calling degrade to "context only" when `app.ai.tools-enabled=false`.
-- Two model settings so cost can be tuned: `AI_MODEL_ID` (chat) and `AI_INSIGHT_MODEL_ID` (insights, defaults
-  to `AI_MODEL_ID`).
+- **Endpoint:** base URL `https://generativelanguage.googleapis.com/v1beta/openai` with completions path
+  `/chat/completions` (Spring AI appends `/v1/chat/completions` by default, which is wrong for Gemini). These
+  become the defaults in `application.yaml` (`AI_BASE_URL`, `AI_COMPLETIONS_PATH`), replacing OpenRouter, so
+  production needs only the key and the model in `.env`.
+- **Models** (free tier on the Gemini pricing page, 19.11.26): chat and insights on **`gemini-4-hydrogen`**
+  ("everyday coding and agentic workflows", 1M context, free). If the free rate limits of the project are too
+  tight, switch `AI_MODEL_ID` to `gemini-3.8-flash`, or the lighter `gemini-3.5-flash-lite` for insights
+  (`AI_INSIGHT_MODEL_ID`). Avoid `gemini-2.5-*`: deprecated, shutting down 01.12.26. Hydrogen is a thinking
+  model: keep reasoning effort low for chat so the first token comes fast (`reasoning_effort`, supported by the
+  compatible endpoint), and measure latency in the capability check.
+- **Compatibility is beta** on Google's side. WP-2.1 starts with the capability check (streaming, tool calls,
+  JSON output) against the real endpoint. If the OpenAI-compatible path fails on something essential, switch
+  to Spring AI's native Google GenAI starter (a new dependency, allowed by D20 when safe) behind the same
+  `AiGateway`.
+- **Free-tier limits** are per project and visible in AI Studio; a 429 from Google maps to `AI_BUSY` (503 with
+  retry hint), never to an error page. Daily per-user limits (AI_ASSISTANT §1.2) keep usage under them.
+- **Free-tier data use:** Google's free tier marks content as "used to improve our products". The context is
+  already minimised (D6: no email, SDU ID or ids), and the privacy note (D4) must say that the AI provider is
+  Google and that free-tier content may be used by Google. Moving to a paid tier later removes this; that is the
+  owner's call.
+- **Claude later:** possible. It needs an Anthropic API key (a Claude.ai subscription is not an API key) and
+  either Anthropic's OpenAI-compatible endpoint (only `AI_BASE_URL`, key and model change) or Spring AI's
+  Anthropic starter behind `AiGateway` (better tool support). Switching then needs `AI_BASE_URL`/`AI_PROVIDER`
+  passed through the production compose file, one line the owner adds at that time.
+- Two model settings so cost and limits can be tuned: `AI_MODEL_ID` (chat) and `AI_INSIGHT_MODEL_ID` (insights,
+  defaults to `AI_MODEL_ID`). Features that need tool calling degrade to "context only" when
+  `app.ai.tools-enabled=false`.
 
 ## D4. The app runs without AI. Accepted
 
@@ -53,9 +74,11 @@ US18: "The application must start without an AI key".
   `app.ai.chat-enabled`. Their default is "on when AI is available", so production needs no compose change;
   the owner can set `AI_INSIGHTS_ENABLED=false` / `AI_CHAT_ENABLED=false` to turn one off.
 - Students are told before any of their data reaches the provider: WP-2.1 ships a short privacy note (Home,
-  once, and permanently in Settings): "SSPMS uses an external AI service to explain risk scores to your
+  once, and permanently in Settings): "SSPMS uses Google's Gemini AI service to explain risk scores to your
   advisor and, if you use the assistant, to answer your questions. It receives your synced grades, absences and
-  risk factors, not your email or SDU ID." Insights for advisors contain no names or ids (D6).
+  risk factors, not your email or SDU ID. On the free tier Google may use this content to improve its
+  products." Insights for advisors contain no names or ids (D6). Keep the provider name in one constant so a
+  provider switch updates the note.
 - Model capability is checked, not assumed: WP-2.1 adds a small manual check (documented in the PR) that the
   chosen model streams, follows the JSON output format and calls tools. Provider retries are bounded so the
   timeouts below hold (Spring AI retry settings).
@@ -132,12 +155,12 @@ rendered without raw HTML. Revisit after the defense.
 Already a dependency, currently unused. Every page gets a URL; course and student pages are deep-linkable;
 notifications and chat answers can link into the app. Role guards redirect to the role's home.
 
-## D12. Demo simulator on production. Owner
+## D12. Demo simulator stays on production for now. Accepted (owner, 19.11.26)
 
-`APP_DEMO_ENABLED=true` on prod creates a fake student with fabricated grades and 28 alerts, against the "no
-mock data" rule and US21 ("No mock data in the demo; real SDU sign-in"). **Recommended:** turn it off on prod
-before the defense and delete the demo account's rows; keep the code for local development. **Default until
-answered:** the agent fixes B5 in the simulator but does not touch the prod `.env`.
+`APP_DEMO_ENABLED=true` on prod creates a fake student with fabricated grades and alerts. The owner keeps it
+until he says otherwise. The agent may use the demo student for production smoke checks, fixes B5 in the
+simulator, and never turns it off or deletes its data on its own. Before the defense, remind the owner that
+US21 says "No mock data in the demo" so he can decide.
 
 ## D13. Login protection. Accepted
 
@@ -196,15 +219,26 @@ user row is kept, deactivated and anonymised ("Deleted student", no email, no SD
 the interventions stay for the advisor's record. A later SDU sign-in creates a fresh account. WP-6, only if
 time remains.
 
-## D20. The merged plan is the approval the project rules ask for. Accepted (owner request of 19.11.26)
+## D20. Dependencies, schema and build/config files may change when it is safe. Accepted (owner, 19.11.26)
 
-`.agents/AGENTS.md` forbids, without approval, new dependencies, schema changes and edits of
-`application.yaml`, `pom.xml`, `package.json`, as well as committing and pushing. The owner asked on 19.11.26
-for everything in this plan to be done end to end, on branches, merged when production-ready. So, once this
-plan is merged, the changes it lists are approved: the migrations in PLAN.md/AI_ASSISTANT.md, the settings
-in `application.yaml`, the dev dependencies Vitest, @testing-library/react and jsdom (D16), commits, pushes, PRs
-and merges following D2. Anything **not** listed (another library, a different schema change, a change of
-production server files) still needs the owner's yes; record it in this file when given.
+The owner lifted the approval requirement of `.agents/AGENTS.md` for adding or upgrading dependencies, changing
+the database schema, and editing `pom.xml`, `package.json` and `application.yaml`: the agent does it **only when
+it is safe**, which means all of the following.
+
+- **Dependency:** actively maintained, permissive license (MIT/Apache/BSD), exact version compatible with
+  Spring Boot 4.1 / Java 21 or React 19 / Vite, no known high or critical vulnerability (`npm audit`, the
+  project's advisories), no lighter option already in the project, and the reason written in the PR. Prefer dev
+  dependencies; keep runtime additions rare.
+- **Schema:** only new Flyway migrations, additive and backward compatible with the previous release (no
+  dropping or renaming columns in use, new NOT NULL columns get a default or a backfill), no data loss, and
+  tested against a schema-only dump of production (PLAN.md §0.4).
+- **`application.yaml`:** every new setting has a default that keeps production behaving as before unless the
+  change is intended; no secrets; the README configuration table updated.
+- **`pom.xml` / `package.json`:** builds and all tests pass locally and in CI; lock file committed.
+
+Commits and pushes on feature branches, PRs and merges follow D2 and the release gate. Production server files
+(`.env`, `docker-compose.yaml`, host nginx) are still changed only by the owner: the agent says exactly which
+lines to add.
 
 ## D21. One error contract with machine-readable codes. Accepted
 
