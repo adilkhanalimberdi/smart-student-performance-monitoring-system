@@ -57,6 +57,8 @@ export interface StudentSummary {
   totalEcts: number | null;
   riskScore: number | null;
   riskLevel: ApiRiskLevel;
+  /** Last risk recalculation (also when the score did not change); null until the first one after the upgrade. */
+  riskComputedAt: string | null;
 }
 
 /** absencePercent is the share of missed classes, not an attendance rate. */

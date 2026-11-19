@@ -46,6 +46,7 @@ erDiagram
         int total_ects
         decimal current_risk_score
         varchar risk_level
+        timestamptz risk_computed_at
     }
     sdu_connections {
         uuid user_id PK,FK
