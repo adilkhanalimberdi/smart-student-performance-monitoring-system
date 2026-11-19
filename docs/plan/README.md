@@ -54,11 +54,11 @@ the meantime.
 
 | # | What | Default until answered | When it is needed |
 |---|---|---|---|
-| O1 | Delete `~/projects/spms/.env.bak.*` on the server (holds the old admin password) and change `admin123` in the local `.env` | - | now |
-| O2 | D3: choose the OpenRouter model for chat/insights and top up the key; the current free 2.6B model is too weak | code works with any model; real-model QA waits | before WP-2.1 QA |
-| O3 | D12: turn the demo simulator off on prod before the defense and delete the demo account's data? | leave prod as is | before WP-6.4 |
+| O1 | Change `admin123` in the local `.env` (the server backup was deleted on 19.11.26) | - | now |
+| O2 | Put the Google AI Studio key and `gemini-4-hydrogen` into the prod `.env` (`SPMS_AI_MODEL_API_KEY`, `SPMS_AI_MODEL_ID`) and the local `.env` (`AI_MODEL_API_KEY`, `AI_MODEL_ID`). Decided: D3 | real-model checks wait | before WP-2.1 QA |
+| O3 | Say when the demo simulator should be turned off (D12: it stays for now) | stays on | owner's call |
 | O4 | D17: OpenAPI yes/no | no | WP-6.1 |
 | O5 | Host nginx/Cloudflare must not buffer SSE for `spms.alimberdi.tech` (needs sudo) | agent checks after WP-4.2 deploy and reports | Phase 4 |
 | O6 | Web Push needs VAPID keys in the prod `.env` + compose | skip WP-5.3 | Phase 5 |
-| O7 | A real SDU student account for the E2E run and the real-data checks (US7/US9/US14) | agent tests as demo student and staff | ask in the week of 24.11, so findings can still be fixed |
+| O7 | Real-student checks (US7/US9/US14 data, E2E): the owner runs the agent's checklist in his own browser, or signs in with SDU himself in the agent's browser panel. No credentials are ever shared | agent tests as demo student and staff | week of 24.11, so findings can still be fixed |
 | O8 | Should `.agents/` (AGENTS.md, DESIGN.md) be committed for the team? | stays local | any time |
