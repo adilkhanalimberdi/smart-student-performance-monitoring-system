@@ -9,3 +9,8 @@ know. This is the hand-off between sessions; the status table in [README.md](REA
 yet. Facts worth knowing: production backend runs with `-Xmx256m` on a 1.9 GB host shared with two other
 apps; prod compose and `.env` exist only on the server (`~/projects/spms`); prod has `APP_DEMO_ENABLED=true`
 and AI model `liquid/lfm-2.5-2.6b:free`; the host nginx config needs sudo to read.
+
+**19.11.26: owner answers.** AI provider is Google Gemini free tier via the OpenAI-compatible endpoint, model
+`gemini-4-hydrogen` (D3); demo simulator stays on prod (D12); dependency/schema/pom/package/application.yaml
+changes allowed when safe (D20); merges only through the production release gate (PLAN §0.4). The old
+`.env.bak.*` on the server was deleted. No SDU credentials are ever needed (WP-6.4).

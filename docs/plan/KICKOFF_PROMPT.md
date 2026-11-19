@@ -26,9 +26,8 @@ is merged or you are blocked on the owner.
 3. Build it exactly as PLAN.md §0 says:
    - new branch from fresh master with the name from the plan (when resuming, continue the existing
      branch and merge fresh master into it instead);
-   - the project rules in .agents/AGENTS.md ask for approval before new dependencies, schema changes,
-     edits of application.yaml/pom.xml/package.json, commits and pushes: the merged plan is that approval
-     for exactly what it lists (DECISIONS.md D20). Anything else still needs the owner;
+   - you may add or upgrade dependencies, change the schema and edit pom.xml, package.json and
+     application.yaml, but only when it is safe as defined in DECISIONS.md D20;
    - write code like the surrounding code; layers, DTOs, ownership checks, additive Flyway migrations
      with the next free version, tests next to new logic, skeleton/empty/error states in the UI;
    - safe defaults for every new setting: production .env and docker-compose.yaml live only on the
@@ -42,10 +41,13 @@ is merged or you are blocked on the owner.
    where it applies, the package's acceptance checks, docs and the status table updated.
    If a skill or tool is not available in this session, do the same check by hand (read the diff
    critically, run the tests, check the browser) and say so in the PR.
-   Then push, open the PR, wait for green CI, merge, watch the deploy job, check production
-   (https://spms.alimberdi.tech) still works. Merge only when you are confident it is production-ready
-   and safe: merging to master deploys to production. If anything is doubtful, leave the PR open,
-   mark the package Blocked with the reason and move to an independent package.
+   Then push and open the PR. Merging to master deploys to production for real users, so merge ONLY
+   when every point of the production release gate (PLAN.md §0.4) is satisfied and you are sure the
+   product stays safe and correct: complete, green CI, migrations tested on a schema-only dump of
+   production, production starts with its current .env, no regressions, reversible. If anything is
+   doubtful, do not merge: leave the PR open, mark the package Blocked with the reason and move to an
+   independent package. After merging, watch the deploy and run the smoke checks of §0.4; if
+   production is broken, revert the merge first and fix afterwards.
 
 5. After each package: update docs/plan/README.md (status, PR), append 2-4 lines to docs/plan/LOG.md
    (what was merged, what you learned, anything the next session must know), and continue with the
@@ -53,9 +55,11 @@ is merged or you are blocked on the owner.
    `bash ~/.ai-notify/notify.sh "Claude Code" "<title>" "<details>"` (no secrets or personal data).
 
 6. Stop and ask the owner only for the items in docs/plan/README.md "Owner actions" when the work needs
-   them, for any production server/env change, for real SDU student accounts, and for deleting
-   production data. Everything else: decide, record new decisions in DECISIONS.md, and continue.
-   Never log in as a real student; for student data use the demo student locally.
+   them, for any production .env/compose/host change (tell him the exact lines; he edits them), for
+   checks that need a real SDU student session (he signs in himself; never ask for SDU passwords),
+   and for deleting production data. Everything else: decide, record new decisions in
+   DECISIONS.md, and continue. Never sign in as a real student yourself; for student data use the
+   demo student (locally, or on production for read-only smoke checks).
 
 7. Keep the defense in mind: Sprint 6 deadline 27.11.26 (US16-US18), Sprint 7 and defense 11.12.26.
    If time runs short, cut in the order given in ROADMAP.md, never the security fixes, US18, US19,
