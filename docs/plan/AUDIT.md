@@ -60,8 +60,8 @@ missing story scope; **Low** = polish.
 | S2 | Medium | Access and refresh tokens live in `localStorage` (`repository/TokenRepository.ts`), and nginx sends no CSP. One XSS = stolen 30-day refresh token. The AI chat adds model-generated text to the page, which raises the stakes. | Strict CSP + security headers in `frontend/nginx.conf`; render AI output as plain text/safe markdown (no `dangerouslySetInnerHTML`). Moving tokens to httpOnly cookies is a larger change, kept as an option (D10). |
 | S3 | Medium | No security headers at all in `frontend/nginx.conf` (X-Content-Type-Options, Referrer-Policy, X-Frame-Options/frame-ancestors, Permissions-Policy). | Add them; HSTS only where TLS terminates (check the host proxy). |
 | S4 | Medium | Production: `.env.bak.20261030085306` with the old admin password is still on the server; the local `.env` still has `admin123`. | Owner action (see README "Owner actions"). |
-| S5 | Medium | Production runs `APP_DEMO_ENABLED=true`: a fake "Demo Student" with fabricated grades and alerts lives next to real students, against the "no mock data" rule and US21 ("No mock data in the demo"). | Owner decision D12. |
-| S6 | Low | AI features will send student data to an external provider (OpenRouter). | Data minimisation and a notice (D6). |
+| S5 | Medium | Production runs `APP_DEMO_ENABLED=true`: a fake "Demo Student" with fabricated grades and alerts lives next to real students, against the "no mock data" rule and US21 ("No mock data in the demo"). | Stays on for now by owner decision (D12); revisit before the defense. |
+| S6 | Low | AI features will send student data to an external provider (Google Gemini, free tier: content may be used by Google). | Data minimisation and a notice (D3, D4, D6). |
 | S7 | Low | Actuator is on the classpath; everything except `/auth/**` requires a token, so it is closed. | Expose only `health` anonymously (needed for B13), nothing else. |
 
 ## 4. UX problems (from the code and prod)

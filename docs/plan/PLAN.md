@@ -48,22 +48,47 @@ Everything that is left, as work packages (WP) in the order to build them. Each 
    status table in `docs/plan/README.md`, and a new decision in DECISIONS.md if one was taken.
 7. No secrets, no `.env`, no prompts/answers or personal data in logs.
 
-### 0.4 Merge and deploy
+### 0.4 Production release gate (merge = deploy)
 
-- Push the branch, open a PR to `master` with: what and why, how it was tested, screenshots for UI, the WP id.
-- Wait for CI. Merge only when CI is green and 0.3 is complete. Merging deploys to production.
-- After the deploy job: check `https://spms.alimberdi.tech` loads and the changed flow works (as the demo
-  student / your test account; never log in as a real student). If the deploy rolled back, fix forward on a new
-  branch.
+Merging to `master` deploys to production for real students and advisors. Merge **only** when every answer
+below is yes; otherwise leave the PR open, write what is missing, and mark the package Blocked or continue on
+it.
+
+1. **Complete:** the work package's scope and acceptance checks are done, or the unfinished part is invisible to
+   users (behind a flag that is off by default).
+2. **Green:** CI passed on the PR's latest commit, and 0.3 (tests, local run, browser check, code review,
+   security review where it applies) is complete with every real finding fixed.
+3. **Safe data:** migrations are additive and backward compatible, and were applied successfully to a local
+   database restored from a **schema-only** dump of production
+   (`ssh … 'docker compose exec -T spms-postgres pg_dump --schema-only …'`, read-only, no data copied).
+4. **Safe config:** production starts with its current `.env` unchanged (new settings have safe defaults). If
+   the change needs a new `.env` line, the PR says so, the owner adds it first, and only then is it merged.
+5. **No regression for users:** the existing pages and flows the change touches still work (checked locally),
+   the API stays compatible with the frontend being deployed in the same release, and no secrets or personal data
+   appear in logs, responses or the bundle.
+6. **Reversible:** if it goes wrong, reverting the merge commit is enough (no irreversible data change).
+7. **Timing:** no merges during the defense freeze (from 09.12.26 only fixes for real bugs) and not while
+   another deploy is running.
+
+After merging:
+- Watch the deploy job until it finishes (`gh run watch`).
+- Smoke-check production: `https://spms.alimberdi.tech` loads, `/api/v1/actuator/health` is 200 (after WP-1.1),
+  the demo student's pages affected by the change work, the browser console has no new errors, and the backend
+  log has no new errors (`ssh ec2-13-50-93-241.eu-north-1.compute.amazonaws.com 'cd ~/projects/spms && docker
+  compose logs --since 10m spms-backend | grep -E "ERROR|Exception" | tail -20'`, read-only).
+- If production is broken: immediately open and merge a revert PR of the merge commit (`git revert -m 1`),
+  confirm production is healthy again, tell the owner (Telegram), then fix on a new branch. Never leave
+  production broken while debugging.
 - Update the status table, then start the next WP from fresh `master`.
 - When a phase is done, or when blocked on the owner, send a Telegram message
   (`bash ~/.ai-notify/notify.sh "Claude Code" "<title>" "<details>"`, no secrets or personal data).
 
 ### 0.5 When to stop and ask the owner
 
-Owner decisions marked "Owner" in DECISIONS.md (D3 model, D12 demo mode, D17 OpenAPI) when the work actually
-needs the answer; any change to production `.env`/compose/host nginx; anything that needs a real SDU student
-account; deleting data on production. Everything else: decide, record the decision, continue.
+Owner decisions still marked "Owner" in DECISIONS.md (D17 OpenAPI) when the work actually needs the answer; any
+change to production `.env`/compose/host nginx (say exactly which lines; the owner edits); checks that need a
+real SDU student session (the owner signs in himself, see WP-6.4; never ask for SDU passwords); deleting data on
+production. Everything else: decide, record the decision, continue.
 
 ---
 
@@ -297,5 +322,7 @@ bell count matches the inbox; with the stream blocked the badge still updates by
 
 Real SDU account sign-in, full demo script, the nightly job checked in the logs (US8 task), real-data checks
 of US7/US9/US14 (letter grades, P/F courses, weekday/time formats, calibration of risk defaults). The agent
-prepares the checklist and runs everything it can as staff and the demo student; the owner runs the
-real-student parts.
+prepares the checklist and runs everything it can as staff and the demo student. For the real-student parts the
+agent **never needs or asks for SDU credentials**: either the owner walks through the checklist in his own
+browser and reports, or, if he prefers, he signs in with SDU himself in the agent's browser panel (wmux), and the
+agent then only looks and reads in that session (no changes such as Disconnect), and signs out at the end.
