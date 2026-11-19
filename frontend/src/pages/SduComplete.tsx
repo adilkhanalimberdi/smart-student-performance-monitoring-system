@@ -1,9 +1,14 @@
 import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import type { Role } from '../types';
 import { useAuth } from '../context/useAuth';
 import { toDesignRole, sduErrorMessage } from '../utils';
+import { paths } from '../routes';
 import { LoginLayout } from './Login';
+
+/** Signed in (go home), or not signed in with the message to show on the login page, if any. */
+export type SduCompleteResult = { role: Role } | { error: string | null };
 
 /**
  * Landing page of the SDU callback redirect: trades the one-time code for our session, or reports the error.
@@ -11,9 +16,11 @@ import { LoginLayout } from './Login';
 export function SduComplete({ dark, onToggleDark, onDone }: {
   dark: boolean;
   onToggleDark: () => void;
-  onDone: (result: { role: Role } | { error: string }) => void;
+  onDone: (result: SduCompleteResult) => void;
 }) {
-  const { loginWithSduCode } = useAuth();
+  const { user, loginWithSduCode } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const started = useRef(false);
 
   useEffect(() => {
@@ -21,23 +28,29 @@ export function SduComplete({ dark, onToggleDark, onDone }: {
     if (started.current) return;
     started.current = true;
 
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(location.search);
     const code = params.get('code');
     const error = params.get('error');
-    window.history.replaceState(null, '', '/');
+    // Take the code out of the address bar and history at once, so a refresh can never send it again
+    navigate(paths.sduComplete, { replace: true });
 
-    if (error || !code) {
-      onDone({ error: sduErrorMessage(error || 'invalid_request') });
+    if (error) {
+      onDone({ error: sduErrorMessage(error) });
+      return;
+    }
+    if (!code) {
+      // A refresh of this page: signed in already if the first exchange finished, otherwise just sign in again
+      onDone(user ? { role: toDesignRole(user.role) } : { error: null });
       return;
     }
 
     loginWithSduCode(code)
-      .then(user => {
-        toast.success(`Welcome, ${user.fullName || user.username}! Your SDU data is being loaded.`);
-        onDone({ role: toDesignRole(user.role) });
+      .then(signedIn => {
+        toast.success(`Welcome, ${signedIn.fullName || signedIn.username}! Your SDU data is being loaded.`);
+        onDone({ role: toDesignRole(signedIn.role) });
       })
       .catch(() => onDone({ error: sduErrorMessage('invalid_state') }));
-  }, [loginWithSduCode, onDone]);
+  }, [location.search, navigate, user, loginWithSduCode, onDone]);
 
   return (
     <LoginLayout dark={dark} onToggleDark={onToggleDark}>

@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {
-  PageHeader, RiskIndicator, Tabs, Table, TR, TD, Btn, EmptyState,
+  PageHeader, RiskIndicator, Tabs, Table, TD, LinkRow, CellLink, Btn, EmptyState,
   FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable,
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
 import { toRiskLevel, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady } from '../utils';
 import { cn } from '../utils/cn';
+import { advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
 import {
   RiskAndGpa, CurrentCourses, RiskTrend, AlertList, MarkAllReadButton, GradesTable, TranscriptTable,
 } from './StudentPages';
@@ -20,7 +22,7 @@ export function SduStatusLabel({ status }: { status: SduConnectionStatus | null 
 }
 
 // ---- Advisor caseload ----
-export function AdvisorDashboard({ onOpenStudent }: { onOpenStudent: (id: string) => void }) {
+export function AdvisorDashboard() {
   const [filter, setFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
   const { data, error, loading, reload } = useLoad(async () => {
     const students = await advisorService.getStudents();
@@ -76,9 +78,13 @@ export function AdvisorDashboard({ onOpenStudent }: { onOpenStudent: (id: string
       ) : (
         <Table headers={['Student', 'Program', 'GPA', 'Risk Score', 'Risk Level', 'SDU', 'Last attempt', '']}>
           {filtered.map(student => (
-            <TR key={student.id} riskLevel={student.riskScore != null ? toRiskLevel(student.riskLevel) : undefined}>
+            <LinkRow
+              key={student.id}
+              to={advisorStudentUrl(student.id)}
+              riskLevel={student.riskScore != null ? toRiskLevel(student.riskLevel) : undefined}
+            >
               <TD>
-                <button type="button" className="font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-accent cursor-pointer" onClick={() => onOpenStudent(student.id)}>{student.fullName}</button>
+                <CellLink to={advisorStudentUrl(student.id)}>{student.fullName}</CellLink>
                 <div className="text-xs text-fg-muted">{student.sduStudentId || '—'}</div>
               </TD>
               <TD muted>{student.program || '—'}</TD>
@@ -88,7 +94,7 @@ export function AdvisorDashboard({ onOpenStudent }: { onOpenStudent: (id: string
               <TD><SduStatusLabel status={student.sduStatus} /></TD>
               <TD muted>{fmtDateTime(student.lastSyncAt)}</TD>
               <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
-            </TR>
+            </LinkRow>
           ))}
         </Table>
       )}
@@ -97,19 +103,28 @@ export function AdvisorDashboard({ onOpenStudent }: { onOpenStudent: (id: string
 }
 
 // ---- One student, as the advisor sees them ----
-export function AdvisorStudentDetail({ studentId, onBack }: { studentId: string | null; onBack: () => void }) {
-  const [tab, setTab] = useState('Overview');
+const tabLabels: Record<AdvisorStudentTab, string> = {
+  overview: 'Overview',
+  grades: 'Grades & Absences',
+  transcript: 'Transcript',
+};
 
-  if (!studentId) {
-    return (
-      <div>
-        <PageHeader title="Student Detail" />
-        <EmptyState title="No student selected" description="Pick a student from My Students." />
-      </div>
-    );
-  }
+export function AdvisorStudentDetail() {
+  const { studentId, tab: tabParam } = useParams();
+  const tab = toAdvisorStudentTab(tabParam);
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  return <StudentDetailBody key={studentId} studentId={studentId} tab={tab} onTab={setTab} onBack={onBack} />;
+  if (!studentId || !tab) return <Navigate to={paths.advisorHome} replace />;
+
+  const onTab = (label: string) => {
+    const next = (Object.keys(tabLabels) as AdvisorStudentTab[]).find(key => tabLabels[key] === label) || 'overview';
+    navigate(advisorStudentUrl(studentId, next), { replace: true });
+  };
+  // Back to the list (or wherever the student was opened from); a student opened from a link goes to the list
+  const onBack = () => (location.key === 'default' ? navigate(paths.advisorHome) : navigate(-1));
+
+  return <StudentDetailBody key={studentId} studentId={studentId} tab={tabLabels[tab]} onTab={onTab} onBack={onBack} />;
 }
 
 function StudentDetailBody({ studentId, tab, onTab, onBack }: {
@@ -200,8 +215,10 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
 }
 
 // ---- Advisor alerts ----
-export function AdvisorAlerts({ onOpenStudent }: { onOpenStudent: (id: string) => void }) {
+export function AdvisorAlerts() {
   const { data, error, loading, reload } = useLoad(() => advisorService.getAlerts());
+  const navigate = useNavigate();
+  const onOpenStudent = (id: string) => navigate(advisorStudentUrl(id));
 
   return (
     <div>
