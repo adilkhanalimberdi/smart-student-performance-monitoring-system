@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,6 +93,35 @@ class GlobalExceptionHandlerTest {
 		assertThat(response.getBody()).isNotNull();
 		assertThat(response.getBody().statusCode()).isEqualTo(401);
 		assertThat(response.getBody().message()).isEqualTo("Token expired");
+	}
+
+	@Test
+	void handleSduConnectionException_putsCodeInCodeFieldAndKeepsMessage() {
+		SduConnectionException ex = new SduConnectionException(HttpStatus.CONFLICT, "sync_in_progress", "A sync is already running");
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleSduConnectionException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().code()).isEqualTo("sync_in_progress");
+		assertThat(response.getBody().message()).isEqualTo("A sync is already running");
+		// errors is for field validation only; the frontend joins its values into the shown message
+		assertThat(response.getBody().errors()).isNull();
+	}
+
+	@Test
+	void handleLoginBlockedException_returns429WithCodeAndRetryAfter() {
+		LoginBlockedException ex = new LoginBlockedException(LoginBlockedException.ACCOUNT_LOCKED, Duration.ofSeconds(125));
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleLoginBlockedException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+		assertThat(response.getHeaders().getFirst("Retry-After")).isEqualTo("125");
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().statusCode()).isEqualTo(429);
+		assertThat(response.getBody().code()).isEqualTo("ACCOUNT_LOCKED");
+		assertThat(response.getBody().details()).containsEntry("retryAfterSeconds", 125L);
+		assertThat(response.getBody().message()).isEqualTo("Too many failed sign-in attempts. Try again in 3 minutes.");
 	}
 
 	@Test

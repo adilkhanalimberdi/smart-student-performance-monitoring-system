@@ -6,6 +6,21 @@ import type { ApiResponse, AuthResponse, ErrorResponse } from '../types';
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
 const BASE_URL = API_BASE_URL;
 
+/** A failed API call: the message to show plus the HTTP status and the server's error code, when there is one. */
+export class ApiError extends Error {
+  readonly status?: number;
+  readonly code?: string;
+  readonly details?: Record<string, unknown>;
+
+  constructor(message: string, status?: number, code?: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
 let unauthorizedHandler: (() => void) | null = null;
 let isRefreshing = false;
 let failedQueue: Array<{
@@ -141,7 +156,7 @@ apiClient.interceptors.response.use(
       errorMessage = 'An unexpected error occurred';
     }
 
-    return Promise.reject(new Error(errorMessage));
+    return Promise.reject(new ApiError(errorMessage, error.response?.status, data?.code, data?.details));
   }
 );
 
