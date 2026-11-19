@@ -9,6 +9,7 @@ import com.pm.course.backend.ai.context.StudentContext;
 import com.pm.course.backend.ai.context.StudentContextBuilder;
 import com.pm.course.backend.ai.context.StudentContextRenderer;
 import com.pm.course.backend.dto.response.AdvisorInsightResponse;
+import com.pm.course.backend.dto.response.RiskDriverResponse;
 import com.pm.course.backend.exception.AiBusyException;
 import com.pm.course.backend.exception.AiProviderException;
 import com.pm.course.backend.exception.AiUnavailableException;
@@ -33,12 +34,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Objects;
+import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -72,6 +76,10 @@ public class InsightService implements DisposableBean {
 	private final String systemPrompt;
 	/** Students whose insight is being generated right now; one job per student at a time. */
 	private final Set<UUID> generating = ConcurrentHashMap.newKeySet();
+	/** Students whose level changed again while their insight was being written; they get one more run after it. */
+	private final Set<UUID> changedWhileGenerating = ConcurrentHashMap.newKeySet();
+	/** Students whose last attempt produced no insight, so the panel can say so and offer a retry. */
+	private final Set<UUID> lastAttemptFailed = ConcurrentHashMap.newKeySet();
 	/** When an advisor last asked for an insight about a student, for the cooldown. */
 	private final Cache<UUID, Instant> lastManualRequest;
 
@@ -113,23 +121,37 @@ public class InsightService implements DisposableBean {
 		if (!hasAdvisor) {
 			return;
 		}
+		if (generating.contains(event.studentId())) {
+			// The running job explains the previous level; explain the new one right after it
+			changedWhileGenerating.add(event.studentId());
+			return;
+		}
+		submitInBackground(event.studentId());
+	}
+
+	private void submitInBackground(UUID studentId) {
 		try {
-			submit(event.studentId(), LEVEL_CHANGE);
+			submit(studentId, LEVEL_CHANGE);
 		} catch (AiBusyException ex) {
-			log.warn("Insight for student {} skipped: the AI queue is full", event.studentId());
+			log.warn("Insight for student {} skipped: the AI queue is full", studentId);
 		}
 	}
 
-	/** The latest insight with whether it is outdated and whether one is being generated. */
+	/**
+	 * The latest insight, whether it is outdated (the score or level is no longer the one it explains; a
+	 * recalculation that ends at the same score does not count), whether one is being written, and whether the last
+	 * attempt failed.
+	 */
 	public AdvisorInsightResponse getInsight(UUID studentId) {
 		if (!properties.insightsOn()) {
-			return new AdvisorInsightResponse(false, false, false, null);
+			return new AdvisorInsightResponse(false, false, false, false, null);
 		}
-		Instant riskComputedAt = studentProfileRepository.findByUserId(studentId)
-				.map(StudentProfile::getRiskComputedAt).orElse(null);
+		StudentProfile profile = studentProfileRepository.findByUserId(studentId).orElse(null);
 		AiInsight latest = insightRepository.findFirstByStudentIdOrderByGeneratedAtDesc(studentId).orElse(null);
-		boolean stale = latest != null && !Objects.equals(latest.getSourceComputedAt(), riskComputedAt);
-		return new AdvisorInsightResponse(true, generating.contains(studentId), stale,
+		boolean stale = latest != null && profile != null
+				&& (latest.getSourceRiskLevel() != profile.getRiskLevel()
+				|| wholePoints(latest.getSourceRiskScore()).compareTo(wholePoints(profile.getCurrentRiskScore())) != 0);
+		return new AdvisorInsightResponse(true, generating.contains(studentId), stale, lastAttemptFailed.contains(studentId),
 				latest == null ? null : AdvisorInsightResponse.Insight.from(latest));
 	}
 
@@ -139,6 +161,7 @@ public class InsightService implements DisposableBean {
 	 * @throws AiUnavailableException   insights are off
 	 * @throws InsightCooldownException one was asked for about this student a short while ago
 	 * @throws AiBusyException          the AI queue is full
+	 * @throws IllegalStateException    the student's risk has never been computed, so there is nothing to explain
 	 */
 	public void requestInsight(UUID studentId) {
 		if (!properties.insightsOn()) {
@@ -147,13 +170,24 @@ public class InsightService implements DisposableBean {
 		if (generating.contains(studentId)) {
 			return;
 		}
+		boolean computed = studentProfileRepository.findByUserId(studentId)
+				.map(StudentProfile::getRiskComputedAt).isPresent();
+		if (!computed) {
+			throw new IllegalStateException("This student's risk score has not been computed yet, so there is nothing to explain");
+		}
 		Instant now = clock.instant();
 		Instant last = lastManualRequest.getIfPresent(studentId);
 		if (last != null) {
 			throw new InsightCooldownException(Duration.between(now, last.plus(properties.insightRegenerateCooldown())));
 		}
-		submit(studentId, MANUAL);
+		// Recorded before the job starts, so a job that fails at once can clear it again
 		lastManualRequest.put(studentId, now);
+		try {
+			submit(studentId, MANUAL);
+		} catch (AiBusyException ex) {
+			lastManualRequest.invalidate(studentId);
+			throw ex;
+		}
 	}
 
 	private void submit(UUID studentId, String trigger) {
@@ -162,10 +196,12 @@ public class InsightService implements DisposableBean {
 		}
 		try {
 			executor.execute(() -> {
+				boolean stored = false;
 				try {
-					generate(studentId, trigger);
+					stored = generate(studentId, trigger);
 				} finally {
 					generating.remove(studentId);
+					afterJob(studentId, trigger, stored);
 				}
 			});
 		} catch (TaskRejectedException ex) {
@@ -174,29 +210,65 @@ public class InsightService implements DisposableBean {
 		}
 	}
 
-	/** Builds the context, asks the model, checks the answer and stores it. Never throws. */
-	void generate(UUID studentId, String trigger) {
+	private void afterJob(UUID studentId, String trigger, boolean stored) {
+		if (stored) {
+			lastAttemptFailed.remove(studentId);
+		} else {
+			lastAttemptFailed.add(studentId);
+			if (MANUAL.equals(trigger)) {
+				// A failed attempt the advisor asked for does not use up the cooldown
+				lastManualRequest.invalidate(studentId);
+			}
+		}
+		if (changedWhileGenerating.remove(studentId)) {
+			submitInBackground(studentId);
+		}
+	}
+
+	/**
+	 * The parts of the score that may be named as the main factor: every part with the most points as the prompt
+	 * shows them (whole points), or any part when none has points.
+	 */
+	static Set<String> acceptedFactors(List<RiskDriverResponse> drivers) {
+		if (drivers == null || drivers.isEmpty()) {
+			return FACTORS;
+		}
+		BigDecimal top = drivers.stream().map(driver -> wholePoints(driver.points())).max(BigDecimal::compareTo).orElseThrow();
+		if (top.signum() == 0) {
+			return FACTORS;
+		}
+		return drivers.stream()
+				.filter(driver -> wholePoints(driver.points()).compareTo(top) == 0)
+				.map(RiskDriverResponse::metric)
+				.collect(Collectors.toUnmodifiableSet());
+	}
+
+	private static BigDecimal wholePoints(BigDecimal points) {
+		return points == null ? BigDecimal.ZERO : points.setScale(0, RoundingMode.HALF_UP);
+	}
+
+	/** Builds the context, asks the model, checks the answer and stores it. Never throws; true when stored. */
+	boolean generate(UUID studentId, String trigger) {
 		long started = System.nanoTime();
 		try {
 			StudentContext context = contextBuilder.build(studentId, StudentContext.Audience.ADVISOR);
 			StudentContext.Risk risk = context.risk();
-			if (risk.score() == null || risk.level() == null) {
+			if (risk.computedAt() == null || risk.score() == null || risk.level() == null) {
 				log.info("Insight for student {} skipped: no risk score yet", studentId);
-				return;
+				return false;
 			}
-			String expectedFactor = risk.drivers() == null || risk.drivers().isEmpty() ? null
-					: risk.drivers().getFirst().metric();
+			Set<String> accepted = acceptedFactors(risk.drivers());
 			String userMessage = "<student_data>\n" + StudentContextRenderer.render(context) + "</student_data>";
 			String model = properties.effectiveInsightModel();
 
 			for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
 				String answer = gateway.complete(new AiGateway.AiRequest(model, systemPrompt, userMessage, properties.insightMaxTokens()));
 				Answer parsed = parse(answer);
-				if (parsed != null && (expectedFactor == null || expectedFactor.equals(parsed.mainFactor()))) {
+				if (parsed != null && accepted.contains(parsed.mainFactor())) {
 					store(studentId, context, parsed, model, trigger);
 					log.info("Insight for student {} generated ({}) in {} ms", studentId, trigger,
 							Duration.ofNanos(System.nanoTime() - started).toMillis());
-					return;
+					return true;
 				}
 				log.info("Insight answer for student {} rejected ({}), attempt {}", studentId,
 						parsed == null ? "unreadable" : "wrong main factor", attempt);
@@ -207,6 +279,7 @@ public class InsightService implements DisposableBean {
 		} catch (RuntimeException ex) {
 			log.error("Insight for student {} failed", studentId, ex);
 		}
+		return false;
 	}
 
 	/** Stores the insight unless one explaining a newer score is already there (jobs can finish out of order). */
@@ -229,7 +302,6 @@ public class InsightService implements DisposableBean {
 					.sourceComputedAt(source)
 					.model(model)
 					.triggerType(trigger)
-					.generatedAt(clock.instant())
 					.build());
 		});
 	}

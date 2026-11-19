@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,8 +62,14 @@ class InsightServiceTest {
 		return new AiProperties("key", "", "gemini-4-hydrogen", "", insightsEnabled, false, null, null, Duration.ofMinutes(10));
 	}
 
+	private final List<Runnable> queued = new ArrayList<>();
+
 	private InsightService newService(AiProperties properties) {
-		return new InsightService(properties, gateway, contextBuilder, insights, profiles, Runnable::run, transactions,
+		return newService(properties, Runnable::run);
+	}
+
+	private InsightService newService(AiProperties properties, org.springframework.core.task.TaskExecutor executor) {
+		return new InsightService(properties, gateway, contextBuilder, insights, profiles, executor, transactions,
 				JsonMapper.builder().build(), Clock.fixed(Instant.parse("2026-11-20T10:00:00Z"), ZoneOffset.UTC));
 	}
 
@@ -70,7 +77,7 @@ class InsightServiceTest {
 	void setUp() {
 		service = newService(properties(true));
 		profile = StudentProfile.builder().userId(STUDENT).advisor(User.builder().id(UUID.randomUUID()).build())
-				.riskComputedAt(COMPUTED).build();
+				.riskComputedAt(COMPUTED).currentRiskScore(new BigDecimal("72.00")).riskLevel(RiskLevel.HIGH).build();
 		when(profiles.findByUserId(STUDENT)).thenReturn(Optional.of(profile));
 		when(insights.findFirstByStudentIdOrderByGeneratedAtDesc(STUDENT)).thenReturn(Optional.empty());
 		doAnswer(call -> {
@@ -201,16 +208,71 @@ class InsightServiceTest {
 	}
 
 	@Test
-	void anInsightIsOutdatedOnceTheScoreWasRecalculated() {
-		AiInsight old = AiInsight.builder().studentId(STUDENT).summaryText("s").recommendationText("n")
-				.sourceRiskScore(BigDecimal.TEN).sourceRiskLevel(RiskLevel.LOW)
-				.sourceComputedAt(COMPUTED.minusSeconds(3600)).generatedAt(COMPUTED).build();
-		when(insights.findFirstByStudentIdOrderByGeneratedAtDesc(STUDENT)).thenReturn(Optional.of(old));
+	void anInsightIsOutdatedOnlyWhenTheScoreOrLevelItExplainsChanged() {
+		AiInsight insight = AiInsight.builder().studentId(STUDENT).summaryText("s").recommendationText("n")
+				.sourceRiskScore(new BigDecimal("72.30")).sourceRiskLevel(RiskLevel.HIGH)
+				.sourceComputedAt(COMPUTED.minusSeconds(86_400)).generatedAt(COMPUTED).build();
+		when(insights.findFirstByStudentIdOrderByGeneratedAtDesc(STUDENT)).thenReturn(Optional.of(insight));
 
+		assertThat(service.getInsight(STUDENT).isStale()).as("nightly recalculation at the same score").isFalse();
+
+		profile.setCurrentRiskScore(new BigDecimal("80.00"));
 		AdvisorInsightResponse response = service.getInsight(STUDENT);
-
 		assertThat(response.isStale()).isTrue();
 		assertThat(response.insight().summary()).isEqualTo("s");
+	}
+
+	@Test
+	void aLevelChangeDuringARunningJobGetsOneMoreRunAfterIt() {
+		service = newService(properties(true), queued::add);
+		when(gateway.complete(any())).thenReturn(VALID);
+		RiskLevelChangedEvent event = new RiskLevelChangedEvent(STUDENT, RiskLevel.LOW, RiskLevel.HIGH, BigDecimal.TEN);
+
+		service.onRiskLevelChanged(event);
+		service.onRiskLevelChanged(event);
+		assertThat(queued).hasSize(1);
+
+		queued.removeFirst().run();
+		assertThat(queued).as("the second change is explained after the first job").hasSize(1);
+		queued.removeFirst().run();
+		assertThat(queued).isEmpty();
+		verify(insights, times(2)).save(any());
+	}
+
+	@Test
+	void aFailedAttemptIsShownAndDoesNotUseTheCooldown() {
+		when(gateway.complete(any())).thenThrow(new AiProviderException("provider_error"));
+
+		service.requestInsight(STUDENT);
+
+		assertThat(service.getInsight(STUDENT).hasFailed()).isTrue();
+		doReturn(VALID).when(gateway).complete(any());
+		service.requestInsight(STUDENT);
+		assertThat(service.getInsight(STUDENT).hasFailed()).isFalse();
+	}
+
+	@Test
+	void aStudentWhoseRiskWasNeverComputedGetsNoInsight() {
+		profile.setRiskComputedAt(null);
+
+		assertThatThrownBy(() -> service.requestInsight(STUDENT)).isInstanceOf(IllegalStateException.class);
+		verifyNoInteractions(gateway);
+	}
+
+	@Test
+	void anyPartWithTheMostWholePointsMayBeTheMainFactor() {
+		RiskDriverResponse absence = driver(RiskEvaluator.ABSENCE, "12.40");
+		RiskDriverResponse grade = driver(RiskEvaluator.CURRENT_GRADE, "12.30");
+		RiskDriverResponse gpa = driver(RiskEvaluator.GPA, "3.00");
+
+		assertThat(InsightService.acceptedFactors(List.of(absence, grade, gpa)))
+				.containsExactlyInAnyOrder(RiskEvaluator.ABSENCE, RiskEvaluator.CURRENT_GRADE);
+		assertThat(InsightService.acceptedFactors(List.of(driver(RiskEvaluator.ABSENCE, "0.00"), driver(RiskEvaluator.GPA, "0.00"))))
+				.contains(RiskEvaluator.ABSENCE, RiskEvaluator.CURRENT_GRADE, RiskEvaluator.GPA);
+	}
+
+	private static RiskDriverResponse driver(String metric, String points) {
+		return new RiskDriverResponse(metric, RiskLevel.LOW, new BigDecimal(points), null, null, null, null, null);
 	}
 
 	@Test

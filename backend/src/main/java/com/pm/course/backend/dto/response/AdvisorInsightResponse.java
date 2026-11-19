@@ -11,10 +11,12 @@ import java.time.Instant;
  *
  * @param isEnabled    insights are on; when false the panel is hidden
  * @param isGenerating a new insight is being written right now
- * @param isStale      the score has been recalculated since the insight was written
+ * @param isStale      the score or level is no longer the one the insight explains
+ * @param hasFailed    the last attempt produced no insight (the provider failed or the answer was unusable)
  * @param insight      the latest insight, or null when there is none
  */
-public record AdvisorInsightResponse(boolean isEnabled, boolean isGenerating, boolean isStale, Insight insight) {
+public record AdvisorInsightResponse(boolean isEnabled, boolean isGenerating, boolean isStale, boolean hasFailed,
+									 Insight insight) {
 
 	/**
 	 * @param summary          why the student is at this risk, main factor first

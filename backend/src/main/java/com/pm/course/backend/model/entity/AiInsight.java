@@ -3,6 +3,8 @@ package com.pm.course.backend.model.entity;
 import com.pm.course.backend.model.enums.RiskLevel;
 import jakarta.persistence.*;
 import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,6 +21,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(AuditingEntityListener.class)
 public class AiInsight {
 
 	@Id
@@ -57,7 +60,8 @@ public class AiInsight {
 	@Column(name = "trigger_type", length = 32)
 	private String triggerType;
 
-	@Column(name = "generated_at", nullable = false)
+	@CreatedDate
+	@Column(name = "generated_at", nullable = false, updatable = false)
 	private Instant generatedAt;
 
 }
