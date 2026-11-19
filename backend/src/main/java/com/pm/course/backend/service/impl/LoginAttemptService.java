@@ -17,12 +17,17 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Counts failed password sign-ins in memory: a username is locked after {@code maxFailedAttempts} consecutive
- * failures, and all password sign-ins pause for the rest of the minute once {@code maxFailedLoginsPerMinute}
- * failures happened in it. Unknown usernames are counted exactly like real ones.
- * <p>
- * The state lives in this one backend instance and is lost on restart, which is acceptable for a single
- * instance deployment.
+ * Counts password sign-in attempts in memory (decision D13, refined in D23).
+ * <ul>
+ *   <li>A username is locked for {@code lockoutDuration} after {@code maxFailedAttempts} consecutive failures.</li>
+ *   <li>Once {@code maxFailedLoginsPerMinute} sign-ins failed (or are still running) within one minute, the
+ *       site is under a guessing attack: for the rest of that minute only usernames without earlier failed
+ *       attempts may try. Staff typing the right password at the first try still get in, while every username
+ *       gets one guess until its failures expire.</li>
+ * </ul>
+ * Attempts are reserved before the password is checked, so parallel requests cannot run more guesses than the
+ * limits allow. Unknown usernames are counted exactly like real ones. The state lives in this one backend
+ * instance and is lost on restart, which is acceptable for a single instance deployment.
  */
 @Slf4j
 @Service
@@ -38,9 +43,10 @@ public class LoginAttemptService {
 	private final Clock clock;
 	private final Cache<String, Attempts> attemptsByUsername;
 
-	// Fixed one-minute window of failed sign-ins over all usernames, guarded by this
+	// Fixed one-minute window of failed or running sign-ins over all usernames, guarded by this
 	private Instant windowStart = Instant.EPOCH;
-	private int failuresInWindow;
+	private int attemptsInWindow;
+	private boolean attackLogged;
 
 	@Autowired
 	public LoginAttemptService(AuthProperties properties) {
@@ -60,18 +66,24 @@ public class LoginAttemptService {
 	}
 
 	/**
-	 * Reserves one attempt for the username before its password is checked, so parallel requests cannot run
-	 * more guesses than allowed.
+	 * Reserves one attempt for the username before its password is checked. Every call must be followed by
+	 * {@link #recordSuccess}, {@link #recordFailure} or {@link #cancelAttempt}.
 	 *
-	 * @throws LoginBlockedException when the username is locked or the global limit is reached
+	 * @throws LoginBlockedException when the username is locked, or the site is under attack and this username
+	 *                               already has failed attempts
 	 */
 	public void beginAttempt(String username) {
 		Instant now = clock.instant();
-		checkGlobalLimit(now);
+		String key = key(username);
+		Attempts current = attemptsByUsername.getIfPresent(key);
+		if (current != null && current.isLocked(now)) {
+			throw new LoginBlockedException(LoginBlockedException.ACCOUNT_LOCKED, Duration.between(now, current.lockedUntil()));
+		}
+		reserveInWindow(now, current != null && !current.isLockOver(now) && current.started() > 0);
 
 		AtomicBoolean lockedNow = new AtomicBoolean();
-		Attempts attempts = attemptsByUsername.asMap().compute(key(username), (k, current) -> {
-			Attempts base = current == null || current.isLockOver(now) ? Attempts.NONE : current;
+		Attempts attempts = attemptsByUsername.asMap().compute(key, (normalizedUsername, existing) -> {
+			Attempts base = existing == null || existing.isLockOver(now) ? Attempts.NONE : existing;
 			if (base.isLocked(now)) {
 				return base;
 			}
@@ -85,9 +97,11 @@ public class LoginAttemptService {
 		});
 
 		if (lockedNow.get()) {
-			logLockout(username);
+			log.warn("Password sign-in locked for username '{}' for {}: more than {} attempts at the same time",
+					printable(username), lockoutDuration, maxFailedAttempts);
 		}
 		if (attempts.isLocked(now)) {
+			releaseInWindow();
 			throw new LoginBlockedException(LoginBlockedException.ACCOUNT_LOCKED, Duration.between(now, attempts.lockedUntil()));
 		}
 	}
@@ -95,14 +109,9 @@ public class LoginAttemptService {
 	/** The password was wrong (or the username unknown): locks the username once the limit is reached. */
 	public void recordFailure(String username) {
 		Instant now = clock.instant();
-		synchronized (this) {
-			rollWindow(now);
-			failuresInWindow++;
-		}
-
 		AtomicBoolean lockedNow = new AtomicBoolean();
-		attemptsByUsername.asMap().compute(key(username), (k, current) -> {
-			Attempts base = current == null ? new Attempts(1, null) : current;
+		attemptsByUsername.asMap().compute(key(username), (normalizedUsername, existing) -> {
+			Attempts base = existing == null ? new Attempts(1, null) : existing;
 			if (base.lockedUntil() != null || base.started() < maxFailedAttempts) {
 				return base;
 			}
@@ -111,34 +120,48 @@ public class LoginAttemptService {
 		});
 
 		if (lockedNow.get()) {
-			logLockout(username);
+			log.warn("Password sign-in locked for username '{}' for {} after {} failed attempts",
+					printable(username), lockoutDuration, maxFailedAttempts);
 		}
 	}
 
 	/** The password was right: the username starts from zero failures again. */
 	public void recordSuccess(String username) {
+		releaseInWindow();
 		attemptsByUsername.invalidate(key(username));
 	}
 
-	private void logLockout(String username) {
-		log.warn("Password sign-in locked for username '{}' for {} after {} failed attempts",
-				printable(username), lockoutDuration, maxFailedAttempts);
+	/** The password could not be checked (e.g. the database is down): the attempt does not count. */
+	public void cancelAttempt(String username) {
+		releaseInWindow();
+		attemptsByUsername.asMap().computeIfPresent(key(username), (normalizedUsername, existing) ->
+				existing.started() > 0 ? new Attempts(existing.started() - 1, existing.lockedUntil()) : existing);
 	}
 
-	private synchronized void checkGlobalLimit(Instant now) {
-		rollWindow(now);
-		if (failuresInWindow >= maxFailedLoginsPerMinute) {
-			throw new LoginBlockedException(LoginBlockedException.TOO_MANY_ATTEMPTS, Duration.between(now, windowStart.plus(WINDOW)));
-		}
-	}
-
-	private void rollWindow(Instant now) {
+	private synchronized void reserveInWindow(Instant now, boolean hasEarlierAttempts) {
 		if (!now.isBefore(windowStart.plus(WINDOW))) {
-			if (failuresInWindow >= maxFailedLoginsPerMinute) {
-				log.warn("Password sign-in paused for the rest of a minute after {} failed sign-ins in it", failuresInWindow);
-			}
 			windowStart = now;
-			failuresInWindow = 0;
+			attemptsInWindow = 0;
+			attackLogged = false;
+		}
+		if (attemptsInWindow >= maxFailedLoginsPerMinute) {
+			if (!attackLogged) {
+				attackLogged = true;
+				log.warn("More than {} failed password sign-ins in a minute: usernames with failed attempts wait for the next minute",
+						maxFailedLoginsPerMinute);
+			}
+			if (hasEarlierAttempts) {
+				throw new LoginBlockedException(LoginBlockedException.TOO_MANY_ATTEMPTS, Duration.between(now, windowStart.plus(WINDOW)));
+			}
+		}
+		attemptsInWindow++;
+	}
+
+	// Successful or cancelled sign-ins do not count towards the window; across a window boundary this may free a
+	// slot of the new window early, which only ever errs by one attempt
+	private synchronized void releaseInWindow() {
+		if (attemptsInWindow > 0) {
+			attemptsInWindow--;
 		}
 	}
 
@@ -148,8 +171,10 @@ public class LoginAttemptService {
 
 	// The username comes from the client: keep it on one log line and short
 	private static String printable(String username) {
-		String trimmed = key(username).replaceAll("\\p{Cntrl}", "?");
-		return trimmed.length() > MAX_LOGGED_USERNAME_LENGTH ? trimmed.substring(0, MAX_LOGGED_USERNAME_LENGTH) + "..." : trimmed;
+		String normalized = key(username).replaceAll("\\p{Cntrl}", "?");
+		return normalized.length() > MAX_LOGGED_USERNAME_LENGTH
+				? normalized.substring(0, MAX_LOGGED_USERNAME_LENGTH) + "..."
+				: normalized;
 	}
 
 	/**

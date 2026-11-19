@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import java.time.Duration;
@@ -105,6 +106,19 @@ class AuthServiceTest {
 		verify(jwtService, never()).generateToken(any());
 		verify(loginAttemptService).recordFailure("testuser");
 		verify(loginAttemptService, never()).recordSuccess(any());
+	}
+
+	@Test
+	void login_userLookupFails_doesNotCountAsAFailedAttempt() {
+		LoginRequest request = new LoginRequest("testuser", "password123");
+		when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+				.thenThrow(new InternalAuthenticationServiceException("database is down"));
+
+		assertThatThrownBy(() -> authService.login(request))
+				.isInstanceOf(InternalAuthenticationServiceException.class);
+
+		verify(loginAttemptService).cancelAttempt("testuser");
+		verify(loginAttemptService, never()).recordFailure(any());
 	}
 
 	@Test
