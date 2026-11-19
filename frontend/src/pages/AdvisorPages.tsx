@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {
   PageHeader, RiskIndicator, Tabs, Table, TD, LinkRow, CellLink, Btn, EmptyState,
-  FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable,
+  FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable, InsightPanel,
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
@@ -184,6 +184,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
       {tab === 'Overview' && (
         <>
           <RiskAndGpa dashboard={data} />
+          <InsightPanel studentId={studentId} />
           <CurrentCourses courses={data.courses} period={data.currentPeriod} fetchedAt={data.fetchedAt} sdu={sdu} />
           <RiskTrend points={data.riskHistory} pending={sduPending(sdu)} />
           <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3">Student Alerts</div>

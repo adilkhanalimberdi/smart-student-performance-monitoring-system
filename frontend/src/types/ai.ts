@@ -1,3 +1,5 @@
+import type { ApiRiskLevel } from './student';
+
 /** Which AI features the server has on (GET /ai/status). */
 export interface AiStatus {
   isEnabled: boolean;
@@ -5,4 +7,24 @@ export interface AiStatus {
   isChatEnabled: boolean;
   /** GEMINI or OPENROUTER; null while AI is off or for any other service. */
   provider: 'GEMINI' | 'OPENROUTER' | null;
+}
+
+export interface AdvisorInsight {
+  summary: string;
+  nextStep: string;
+  mainFactor: 'ABSENCE' | 'CURRENT_GRADE' | 'GPA' | null;
+  sourceRiskScore: number;
+  sourceRiskLevel: ApiRiskLevel | null;
+  generatedAt: string;
+}
+
+/** The AI insight panel of an advisor's student page (US18). */
+export interface AdvisorInsightState {
+  /** Insights are on; when false the panel is hidden. */
+  isEnabled: boolean;
+  /** A new insight is being written right now. */
+  isGenerating: boolean;
+  /** The score was recalculated after the insight was written. */
+  isStale: boolean;
+  insight: AdvisorInsight | null;
 }
