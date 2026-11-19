@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { RiskLevel } from '../types';
 import { cn } from '../utils/cn';
 
@@ -234,7 +235,8 @@ export function Table({ headers, children, className }: { headers: (string | Rea
 }
 
 export function TR({ children, riskLevel, onClick, className }: {
-  children: React.ReactNode; riskLevel?: RiskLevel; onClick?: () => void; className?: string;
+  children: React.ReactNode; riskLevel?: RiskLevel; onClick?: (event: React.MouseEvent<HTMLTableRowElement>) => void;
+  className?: string;
 }) {
   const riskBorder: Record<RiskLevel, string> = {
     low: 'border-l-risk-low',
@@ -254,6 +256,34 @@ export function TR({ children, riskLevel, onClick, className }: {
     >
       {children}
     </tr>
+  );
+}
+
+/**
+ * A table row that opens a page. The whole row is clickable with the mouse; keyboard and screen reader users get
+ * the real link that the row must put in its first cell with {@link CellLink}.
+ */
+export function LinkRow({ to, children, riskLevel, className }: {
+  to: string; children: React.ReactNode; riskLevel?: RiskLevel; className?: string;
+}) {
+  const navigate = useNavigate();
+  const open = (event: React.MouseEvent<HTMLTableRowElement>) => {
+    // The link handles its own clicks (also Ctrl/Cmd+click for a new tab); selecting text is not a click
+    if ((event.target as HTMLElement).closest('a, button, input, select, textarea')) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || window.getSelection()?.toString()) return;
+    navigate(to);
+  };
+  return <TR riskLevel={riskLevel} onClick={open} className={className}>{children}</TR>;
+}
+
+export function CellLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="font-medium text-fg no-underline hover:underline rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      {children}
+    </Link>
   );
 }
 
