@@ -152,21 +152,22 @@ jobs:
             echo "==> Restarting containers"
             docker compose up -d spms-backend spms-frontend
 
-            # У backend нет открытого health-эндпоинта (actuator отдаёт 404),
-            # поэтому считаем приложение живым, когда оно отвечает любым HTTP-кодом.
-            echo "==> Waiting for backend to answer"
+            # Открытый health-эндпоинт отвечает 200 только когда backend и база в порядке;
+            # любой другой код (503, 401, 404, нет ответа) за 3 минуты ведёт к откату.
+            echo "==> Waiting for backend health check"
             ok=0
+            code=""
             for i in $(seq 1 36); do
-              code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/v1/health || true)"
-              if [ "$code" != "000" ] && [ -n "$code" ]; then
-                echo "backend answered HTTP $code"
+              code="$(curl -s --connect-timeout 3 --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/v1/actuator/health || true)"
+              if [ "$code" = "200" ]; then
+                echo "backend is healthy (HTTP 200)"
                 ok=1; break
               fi
               sleep 5
             done
 
             if [ "$ok" != "1" ]; then
-              echo "!! Backend did not start, rolling back to ${PREV_TAG:-none}"
+              echo "!! Backend is not healthy (last HTTP ${code:-none}), rolling back to ${PREV_TAG:-none}"
               docker compose logs --tail 80 spms-backend || true
               if [ -n "$PREV_TAG" ]; then
                 sed -i "s/^SPMS_TAG=.*/SPMS_TAG=$PREV_TAG/" .env
