@@ -4,6 +4,7 @@ import com.pm.course.backend.dto.response.ErrorResponse;
 import com.pm.course.backend.integration.sdu.SduApiException;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -65,6 +66,21 @@ public class GlobalExceptionHandler {
 				.body(new ErrorResponse(
 						HttpStatus.UNAUTHORIZED.value(),
 						ex.getMessage()
+				));
+	}
+
+	@ExceptionHandler(LoginBlockedException.class)
+	public ResponseEntity<ErrorResponse> handleLoginBlockedException(LoginBlockedException ex) {
+		log.info("Password sign-in refused: {}", ex.getCode());
+		long retryAfterSeconds = ex.retryAfterSeconds();
+		return ResponseEntity
+				.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+				.body(ErrorResponse.withCode(
+						HttpStatus.TOO_MANY_REQUESTS.value(),
+						ex.getMessage(),
+						ex.getCode(),
+						Map.of("retryAfterSeconds", retryAfterSeconds)
 				));
 	}
 
