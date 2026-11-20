@@ -7,6 +7,10 @@ export interface ErrorResponse {
   statusCode: number;
   message: string;
   errors?: Record<string, string>;
+  /** Machine-readable code, e.g. ACCOUNT_LOCKED. */
+  code?: string;
+  /** Values that belong to the code, e.g. retryAfterSeconds. */
+  details?: Record<string, unknown>;
 }
 
 export interface PaginatedResult<T> {

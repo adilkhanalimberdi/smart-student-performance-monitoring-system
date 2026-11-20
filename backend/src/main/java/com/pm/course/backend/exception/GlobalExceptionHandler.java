@@ -4,6 +4,7 @@ import com.pm.course.backend.dto.response.ErrorResponse;
 import com.pm.course.backend.integration.sdu.SduApiException;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -68,6 +69,21 @@ public class GlobalExceptionHandler {
 				));
 	}
 
+	@ExceptionHandler(LoginBlockedException.class)
+	public ResponseEntity<ErrorResponse> handleLoginBlockedException(LoginBlockedException ex) {
+		log.info("Password sign-in refused: {}", ex.getCode());
+		long retryAfterSeconds = ex.retryAfterSeconds();
+		return ResponseEntity
+				.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+				.body(ErrorResponse.withCode(
+						HttpStatus.TOO_MANY_REQUESTS.value(),
+						ex.getMessage(),
+						ex.getCode(),
+						Map.of("retryAfterSeconds", retryAfterSeconds)
+				));
+	}
+
 	@ExceptionHandler(JwtException.class)
 	public ResponseEntity<ErrorResponse> handleJwtException(JwtException ex) {
 		log.error("JWT Exception: {}", ex.getMessage());
@@ -84,10 +100,10 @@ public class GlobalExceptionHandler {
 		log.info("SDU connection problem: {} ({})", ex.getMessage(), ex.getCode());
 		return ResponseEntity
 				.status(ex.getStatus())
-				.body(new ErrorResponse(
+				.body(ErrorResponse.withCode(
 						ex.getStatus().value(),
 						ex.getMessage(),
-						Map.of("code", ex.getCode())
+						ex.getCode()
 				));
 	}
 
@@ -96,10 +112,10 @@ public class GlobalExceptionHandler {
 		log.warn("SDU Platform error: {} ({})", ex.getMessage(), ex.getCode());
 		return ResponseEntity
 				.status(HttpStatus.BAD_GATEWAY)
-				.body(new ErrorResponse(
+				.body(ErrorResponse.withCode(
 						HttpStatus.BAD_GATEWAY.value(),
 						"SDU Platform is unavailable right now",
-						Map.of("code", ex.getCode())
+						ex.getCode()
 				));
 	}
 
