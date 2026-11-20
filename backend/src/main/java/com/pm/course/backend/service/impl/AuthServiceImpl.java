@@ -9,6 +9,7 @@ import com.pm.course.backend.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ public class AuthServiceImpl implements AuthService {
 	private final JwtService jwtService;
 	private final UserService userService;
 	private final RefreshTokenService refreshTokenService;
+	private final LoginAttemptService loginAttemptService;
 
 	@Override
 	@Transactional(rollbackFor = Exception.class)
@@ -29,7 +31,19 @@ public class AuthServiceImpl implements AuthService {
 				request.username(),
 				request.password()
 		);
-		authenticationManager.authenticate(authToken);
+		loginAttemptService.beginAttempt(request.username());
+		try {
+			authenticationManager.authenticate(authToken);
+		} catch (BadCredentialsException ex) {
+			// Also thrown for unknown usernames, so they are counted the same way
+			loginAttemptService.recordFailure(request.username());
+			throw ex;
+		} catch (RuntimeException ex) {
+			// Disabled account or the user lookup failed: no password was checked, so it is not a guess
+			loginAttemptService.cancelAttempt(request.username());
+			throw ex;
+		}
+		loginAttemptService.recordSuccess(request.username());
 
 		var user = userService.getByUsername(request.username());
 		String accessToken = jwtService.generateToken(user);
