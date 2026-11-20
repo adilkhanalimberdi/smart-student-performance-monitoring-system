@@ -95,6 +95,20 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
+	void handleSduConnectionException_putsCodeInCodeFieldAndKeepsMessage() {
+		SduConnectionException ex = new SduConnectionException(HttpStatus.CONFLICT, "sync_in_progress", "A sync is already running");
+
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleSduConnectionException(ex);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		assertThat(response.getBody()).isNotNull();
+		assertThat(response.getBody().code()).isEqualTo("sync_in_progress");
+		assertThat(response.getBody().message()).isEqualTo("A sync is already running");
+		// errors is for field validation only; the frontend joins its values into the shown message
+		assertThat(response.getBody().errors()).isNull();
+	}
+
+	@Test
 	void handleGenericException_returns500() {
 		Exception ex = new RuntimeException("Database down");
 

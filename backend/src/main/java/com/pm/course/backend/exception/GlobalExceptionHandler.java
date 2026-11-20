@@ -84,10 +84,10 @@ public class GlobalExceptionHandler {
 		log.info("SDU connection problem: {} ({})", ex.getMessage(), ex.getCode());
 		return ResponseEntity
 				.status(ex.getStatus())
-				.body(new ErrorResponse(
+				.body(ErrorResponse.withCode(
 						ex.getStatus().value(),
 						ex.getMessage(),
-						Map.of("code", ex.getCode())
+						ex.getCode()
 				));
 	}
 
@@ -96,10 +96,10 @@ public class GlobalExceptionHandler {
 		log.warn("SDU Platform error: {} ({})", ex.getMessage(), ex.getCode());
 		return ResponseEntity
 				.status(HttpStatus.BAD_GATEWAY)
-				.body(new ErrorResponse(
+				.body(ErrorResponse.withCode(
 						HttpStatus.BAD_GATEWAY.value(),
 						"SDU Platform is unavailable right now",
-						Map.of("code", ex.getCode())
+						ex.getCode()
 				));
 	}
 
