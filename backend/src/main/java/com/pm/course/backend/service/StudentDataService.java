@@ -2,6 +2,8 @@ package com.pm.course.backend.service;
 
 import com.pm.course.backend.dto.response.*;
 
+import org.springframework.data.domain.Page;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -30,6 +32,10 @@ public interface StudentDataService {
 
 	SduStatusResponse getSduStatus(UUID studentId);
 
+	/** The newest alerts of a user (dashboard, AI context). */
 	List<AlertResponse> getAlerts(UUID userId);
+
+	/** One page of a user's alerts, newest first; {@code unreadOnly} keeps the unread ones (US17). */
+	Page<AlertResponse> getAlertPage(UUID userId, boolean unreadOnly, int page, int size);
 
 }
