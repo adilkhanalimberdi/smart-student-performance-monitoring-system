@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {
   PageHeader, RiskIndicator, Tabs, Table, TD, LinkRow, CellLink, Btn, EmptyState,
-  FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable, InsightPanel,
+  FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable, InsightPanel, AssistantChat,
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
@@ -107,6 +107,7 @@ const tabLabels: Record<AdvisorStudentTab, string> = {
   overview: 'Overview',
   grades: 'Grades & Absences',
   transcript: 'Transcript',
+  assistant: 'Assistant',
 };
 
 export function AdvisorStudentDetail() {
@@ -179,7 +180,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
       )}
 
       <SduSyncSummary status={sdu} />
-      <Tabs tabs={['Overview', 'Grades & Absences', 'Transcript']} active={tab} onChange={onTab} />
+      <Tabs tabs={['Overview', 'Grades & Absences', 'Transcript', 'Assistant']} active={tab} onChange={onTab} />
 
       {tab === 'Overview' && (
         <>
@@ -203,6 +204,8 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
             </>
           )
       )}
+
+      {tab === 'Assistant' && <AssistantChat studentId={studentId} />}
 
       {tab === 'Transcript' && (
         transcript.loading && !transcript.data ? <LoadingBox /> : transcript.error
