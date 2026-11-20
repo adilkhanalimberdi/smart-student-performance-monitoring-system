@@ -5,6 +5,7 @@ import { Shell } from './components/Shell';
 import { Login } from './pages/Login';
 import { SduComplete, type SduCompleteResult } from './pages/SduComplete';
 import { NotFound } from './pages/NotFound';
+import { StudentAssistantPage } from './pages/AssistantPage';
 import { toDesignRole } from './utils';
 import { ThemeProvider, AuthProvider } from './context';
 import { useAuth } from './context/useAuth';
@@ -90,6 +91,7 @@ function AppRoutes() {
         <Route path={paths.studentAbsenceLimits} element={<AbsenceTracker />} />
         <Route path={paths.studentSchedule} element={<StudentSchedule />} />
         <Route path={paths.studentRecord} element={<StudentTranscript />} />
+        <Route path={paths.studentAssistant} element={<StudentAssistantPage />} />
 
         <Route path={paths.advisorHome} element={<AdvisorDashboard />} />
         <Route path={paths.advisorStudents} element={<Navigate to={paths.advisorHome} replace />} />

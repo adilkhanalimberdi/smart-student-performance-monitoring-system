@@ -6,3 +6,4 @@ export * from './advisorService';
 export * from './adminService';
 export * from './alertService';
 export * from './aiService';
+export * from './assistantService';
