@@ -3,11 +3,13 @@ package com.pm.course.backend.service;
 import com.pm.course.backend.dto.request.LoginRequest;
 import com.pm.course.backend.dto.request.RefreshRequest;
 import com.pm.course.backend.dto.response.AuthResponse;
+import com.pm.course.backend.exception.LoginBlockedException;
 import com.pm.course.backend.model.entity.RefreshToken;
 import com.pm.course.backend.model.entity.User;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.service.impl.AuthServiceImpl;
 import com.pm.course.backend.service.impl.JwtService;
+import com.pm.course.backend.service.impl.LoginAttemptService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +20,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -40,6 +43,9 @@ class AuthServiceTest {
 
 	@Mock
 	private RefreshTokenService refreshTokenService;
+
+	@Mock
+	private LoginAttemptService loginAttemptService;
 
 	@InjectMocks
 	private AuthServiceImpl authService;
@@ -80,6 +86,9 @@ class AuthServiceTest {
 		assertThat(response.accessToken()).isEqualTo("mock-access-token");
 		assertThat(response.refreshToken()).isEqualTo("mock-refresh-token");
 		verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
+		verify(loginAttemptService).beginAttempt("testuser");
+		verify(loginAttemptService).recordSuccess("testuser");
+		verify(loginAttemptService, never()).recordFailure(any());
 	}
 
 	@Test
@@ -94,6 +103,21 @@ class AuthServiceTest {
 				.hasMessage("Bad credentials");
 
 		verify(jwtService, never()).generateToken(any());
+		verify(loginAttemptService).recordFailure("testuser");
+		verify(loginAttemptService, never()).recordSuccess(any());
+	}
+
+	@Test
+	void login_lockedUsername_isRefusedWithoutCheckingThePassword() {
+		LoginRequest request = new LoginRequest("testuser", "password123");
+		doThrow(new LoginBlockedException(LoginBlockedException.ACCOUNT_LOCKED, Duration.ofMinutes(15)))
+				.when(loginAttemptService).beginAttempt("testuser");
+
+		assertThatThrownBy(() -> authService.login(request))
+				.isInstanceOf(LoginBlockedException.class);
+
+		verify(authenticationManager, never()).authenticate(any());
+		verify(loginAttemptService, never()).recordFailure(any());
 	}
 
 	@Test

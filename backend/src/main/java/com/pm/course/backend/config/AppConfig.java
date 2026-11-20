@@ -13,7 +13,7 @@ import static org.springframework.data.web.config.EnableSpringDataWebSupport.Pag
 @EnableAsync
 @EnableScheduling
 @EnableJpaAuditing
-@EnableConfigurationProperties(SduProperties.class)
+@EnableConfigurationProperties({SduProperties.class, AuthProperties.class})
 @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO)
 public class AppConfig {
 }

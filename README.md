@@ -113,7 +113,9 @@ The database schema is described in [docs/ERD.md](docs/ERD.md).
 
 ## API overview
 
-All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "data": ... }`.
+All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "data": ... }`. Errors use one
+shape: `{ "statusCode", "message", "errors" (validation errors per field), "code", "details" }`, where `code` is
+a machine-readable reason (e.g. `ACCOUNT_LOCKED`) and `details` holds its values (e.g. `retryAfterSeconds`).
 
 | Area | Endpoints |
 |---|---|
@@ -165,6 +167,11 @@ new registration and students must sign in again.
 - Set `SDU_REDIRECT_URI` and `SDU_FRONTEND_COMPLETE_URL` to the HTTPS domain and `SDU_SECURE_COOKIE=true`.
 - The reverse proxy must forward `/api/v1/auth/sdu/*` to the backend.
 - Run with the `prod` Spring profile.
+- Password sign-in (staff) is protected against guessing: a username is locked for
+  `APP_AUTH_LOCKOUT_DURATION` (default `15m`) after `APP_AUTH_MAX_FAILED_ATTEMPTS` (default `5`) consecutive
+  failures, and all password sign-ins pause until the next minute after `APP_AUTH_MAX_FAILED_LOGINS_PER_MINUTE`
+  (default `30`) failures in one minute. Refused sign-ins get HTTP 429 with code `ACCOUNT_LOCKED` or
+  `TOO_MANY_ATTEMPTS` and a `Retry-After` header. The counters live in memory (one backend instance).
 
 ## Tests
 
