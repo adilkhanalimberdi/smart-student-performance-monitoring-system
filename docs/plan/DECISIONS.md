@@ -305,3 +305,11 @@ waits for them; the chat's first-token target of 15 s (D4) is checked again in W
 (`AI_MODEL_ID=gemini-3.8-flash`, D3) may be needed. `reasoning_effort` is not sent, because OpenRouter models may
 reject it.
 
+## D27. List order: risk or name, not last sync. Accepted (WP-2.4, 20.11.26)
+
+WP-2.4 listed `sort=risk|name|lastSync` for the advisor's students. The last sync time lives in `sdu_connections`,
+which has no JPA association to `student_profiles`, so ordering by it needs a hand-written query beside the
+Specification-based search. The advisor list orders by risk (default) or name; each row shows the last successful
+sync and an out-of-date flag, and the `stale` filter lists exactly the students whose data needs attention, which
+is what a last-sync order would be used for. Admin students order the same way; accounts are newest first.
+

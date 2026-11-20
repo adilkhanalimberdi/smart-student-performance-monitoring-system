@@ -116,6 +116,10 @@ The database schema is described in [docs/ERD.md](docs/ERD.md).
 All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "data": ... }`. Errors use one
 shape: `{ "statusCode", "message", "errors" (validation errors per field), "code", "details" }`, where `code` is
 a machine-readable reason (e.g. `ACCOUNT_LOCKED`) and `details` holds its values (e.g. `retryAfterSeconds`).
+Lists are paged: `?page` (from 0) and `?size` (default 20, max 100) return `{ "content": [...], "page": { "size",
+"number", "totalElements", "totalPages" } }`. Search and filters run in the database: `/advisor/students?q&level&stale&sort=risk|name`,
+`/admin/students?q&advisorId&advisor=none&sduStatus&sort`, `/admin/users?q&role&active`, `/student/alerts` and
+`/advisor/alerts` with `?unread=true`.
 
 | Area | Endpoints |
 |---|---|
