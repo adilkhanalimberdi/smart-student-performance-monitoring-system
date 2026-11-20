@@ -168,7 +168,7 @@ new registration and students must sign in again.
 - The reverse proxy must forward `/api/v1/auth/sdu/*` to the backend.
 - Run with the `prod` Spring profile.
 - `GET /api/v1/actuator/health` is open without a token and answers `{"status":"UP"}` (200) or `DOWN` (503),
-  nothing more; every other actuator endpoint is closed. The deploy job rolls back unless it answers 200 within
+  nothing more; every other actuator endpoint is refused, also with a token. The deploy job rolls back unless it answers 200 within
   3 minutes.
 - The frontend nginx sends security headers and a Content-Security-Policy (`frontend/security-headers.conf`):
   scripts only from the site itself, styles and fonts also from Google Fonts. The CSP carries a per-request nonce
