@@ -23,7 +23,9 @@ CREATE TABLE ai_messages
     status            VARCHAR(16)                 NOT NULL,
     model             VARCHAR(128),
     client_message_id UUID,
+    attempt           INTEGER                     NOT NULL DEFAULT 1,
     created_at        TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    updated_at        TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT pk_ai_messages PRIMARY KEY (id),
     CONSTRAINT fk_ai_messages_conversation FOREIGN KEY (conversation_id) REFERENCES ai_conversations (id) ON DELETE CASCADE,
@@ -32,6 +34,17 @@ CREATE TABLE ai_messages
 );
 CREATE INDEX idx_ai_messages_conversation ON ai_messages (conversation_id, created_at);
 CREATE UNIQUE INDEX uq_ai_messages_client_id ON ai_messages (conversation_id, client_message_id) WHERE client_message_id IS NOT NULL;
+
+-- Questions per user and day; survives deleting a conversation, so the daily limit cannot be reset that way
+CREATE TABLE ai_daily_usage
+(
+    user_id    UUID    NOT NULL,
+    usage_date DATE    NOT NULL,
+    questions  INTEGER NOT NULL,
+
+    CONSTRAINT pk_ai_daily_usage PRIMARY KEY (user_id, usage_date),
+    CONSTRAINT fk_ai_daily_usage_user FOREIGN KEY (user_id) REFERENCES users (id)
+);
 
 CREATE TABLE ai_consents
 (
