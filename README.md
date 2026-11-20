@@ -167,6 +167,12 @@ new registration and students must sign in again.
 - Set `SDU_REDIRECT_URI` and `SDU_FRONTEND_COMPLETE_URL` to the HTTPS domain and `SDU_SECURE_COOKIE=true`.
 - The reverse proxy must forward `/api/v1/auth/sdu/*` to the backend.
 - Run with the `prod` Spring profile.
+- `GET /api/v1/actuator/health` is open without a token and answers `{"status":"UP"}` (200) or `DOWN` (503),
+  nothing more; every other actuator endpoint is closed. The deploy job rolls back unless it answers 200 within
+  3 minutes.
+- The frontend nginx sends security headers and a Content-Security-Policy (`frontend/security-headers.conf`):
+  scripts only from the site itself, styles and fonts also from Google Fonts. The CSP carries a per-request nonce
+  so the bot-detection script Cloudflare injects into HTML pages keeps working. HSTS is left to Cloudflare.
 - Password sign-in (staff) is protected against guessing: a username is locked for
   `APP_AUTH_LOCKOUT_DURATION` (default `15m`) after `APP_AUTH_MAX_FAILED_ATTEMPTS` (default `5`) consecutive
   failures. After `APP_AUTH_MAX_FAILED_LOGINS_PER_MINUTE` (default `30`) failed sign-ins in one minute, usernames
