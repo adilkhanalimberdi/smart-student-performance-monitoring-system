@@ -125,7 +125,7 @@ class LoginAttemptServiceTest {
 	}
 
 	@Test
-	void globalCapPausesEverySignInUntilTheNextMinute() {
+	void underAttackUsernamesWithFailedAttemptsWaitForTheNextMinute() {
 		service = newService(5, Duration.ofMinutes(15), 4);
 		fail("a");
 		fail("b");
@@ -133,14 +133,52 @@ class LoginAttemptServiceTest {
 		clock.advance(Duration.ofSeconds(20));
 		fail("d");
 
-		assertThatThrownBy(() -> service.beginAttempt("someone-else"))
+		assertThatThrownBy(() -> service.beginAttempt("a"))
 				.isInstanceOfSatisfying(LoginBlockedException.class, ex -> {
 					assertThat(ex.getCode()).isEqualTo(LoginBlockedException.TOO_MANY_ATTEMPTS);
 					assertThat(ex.retryAfterSeconds()).isEqualTo(40);
 				});
 
 		clock.advance(Duration.ofSeconds(40));
-		assertThatCode(() -> service.beginAttempt("someone-else")).doesNotThrowAnyException();
+		assertThatCode(() -> service.beginAttempt("a")).doesNotThrowAnyException();
+	}
+
+	@Test
+	void underAttackAUsernameWithoutFailedAttemptsCanStillSignIn() {
+		service = newService(5, Duration.ofMinutes(15), 3);
+		fail("a");
+		fail("b");
+		fail("c");
+
+		assertThatCode(() -> service.beginAttempt("admin")).doesNotThrowAnyException();
+		service.recordSuccess("admin");
+	}
+
+	@Test
+	void underAttackEachUsernameGetsOneGuess() {
+		service = newService(5, Duration.ofMinutes(15), 3);
+		fail("a");
+		fail("b");
+		fail("c");
+
+		fail("advisor");
+
+		assertThatThrownBy(() -> service.beginAttempt("advisor"))
+				.isInstanceOfSatisfying(LoginBlockedException.class,
+						ex -> assertThat(ex.getCode()).isEqualTo(LoginBlockedException.TOO_MANY_ATTEMPTS));
+	}
+
+	@Test
+	void runningAttemptsCountTowardsTheGlobalCapSoParallelRequestsCannotSkipIt() {
+		service = newService(5, Duration.ofMinutes(15), 3);
+		service.beginAttempt("a");
+		service.beginAttempt("b");
+		service.beginAttempt("c");
+		service.beginAttempt("d");
+
+		assertThatThrownBy(() -> service.beginAttempt("d"))
+				.isInstanceOfSatisfying(LoginBlockedException.class,
+						ex -> assertThat(ex.getCode()).isEqualTo(LoginBlockedException.TOO_MANY_ATTEMPTS));
 	}
 
 	@Test
@@ -150,8 +188,31 @@ class LoginAttemptServiceTest {
 			service.beginAttempt("admin");
 			service.recordSuccess("admin");
 		}
+		fail("advisor");
 
-		assertThatCode(() -> service.beginAttempt("admin")).doesNotThrowAnyException();
+		assertThatCode(() -> service.beginAttempt("advisor")).doesNotThrowAnyException();
+	}
+
+	@Test
+	void cancelledAttemptsDoNotCountAsFailures() {
+		for (int i = 0; i < 10; i++) {
+			service.beginAttempt("advisor");
+			service.cancelAttempt("advisor");
+		}
+
+		assertThatCode(() -> service.beginAttempt("advisor")).doesNotThrowAnyException();
+	}
+
+	@Test
+	void invalidSettingsStopTheStartup() {
+		assertThatThrownBy(() -> new AuthProperties(0, Duration.ofMinutes(15), 30))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new AuthProperties(5, Duration.ZERO, 30))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new AuthProperties(5, Duration.ofMinutes(15), -1))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThat(new AuthProperties(null, null, null))
+				.isEqualTo(new AuthProperties(5, Duration.ofMinutes(15), 30));
 	}
 
 	private static final class MutableClock extends Clock {

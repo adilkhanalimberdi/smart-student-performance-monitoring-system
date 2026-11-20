@@ -255,3 +255,16 @@ threads, small queue, rejection → `AI_BUSY` 503), separate from the SDU sync w
 syncs on the 256 MB production backend. No DB transaction is held while waiting for the model: read the
 context in a short read-only transaction, call the model, write the result in a second short transaction. When
 the client disconnects or a timeout fires, the upstream model call is cancelled.
+
+## D23. The global sign-in cap only stops usernames that already failed. Accepted (WP-1.1, 20.11.26)
+
+Refines D13. A global cap that refuses **every** password sign-in once it is reached lets anyone lock all staff
+out by sending 30 wrong passwords a minute, and the code review of WP-1.1 flagged it. Instead, once
+`app.auth.max-failed-logins-per-minute` sign-ins failed (or are still running) in a minute, only usernames
+that already have failed attempts wait for the next minute; a first attempt still goes through. A staff member
+typing the right password signs in even during an attack, while guessing one password across many usernames is
+held to one guess per username until its failures expire (15 minutes). Attempts are reserved before the
+password is checked so parallel requests cannot skip either limit, and only a wrong password counts (a database
+error or a disabled account does not). Accepted trade-off, as in D13: without a trusted client IP, someone who
+knows a staff username can keep it locked by sending 5 wrong passwords every 15 minutes; students are not
+affected because they sign in with SDU.

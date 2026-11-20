@@ -21,15 +21,23 @@ public record AuthProperties(
 ) {
 
 	public AuthProperties {
-		if (maxFailedAttempts == null || maxFailedAttempts < 1) {
-			maxFailedAttempts = 5;
-		}
-		if (lockoutDuration == null || lockoutDuration.isNegative() || lockoutDuration.isZero()) {
+		maxFailedAttempts = maxFailedAttempts == null ? 5 : requirePositive("max-failed-attempts", maxFailedAttempts);
+		maxFailedLoginsPerMinute = maxFailedLoginsPerMinute == null
+				? 30
+				: requirePositive("max-failed-logins-per-minute", maxFailedLoginsPerMinute);
+		if (lockoutDuration == null) {
 			lockoutDuration = Duration.ofMinutes(15);
+		} else if (lockoutDuration.isNegative() || lockoutDuration.isZero()) {
+			throw new IllegalArgumentException("app.auth.lockout-duration must be positive, was " + lockoutDuration);
 		}
-		if (maxFailedLoginsPerMinute == null || maxFailedLoginsPerMinute < 1) {
-			maxFailedLoginsPerMinute = 30;
+	}
+
+	// A wrong value must stop the startup instead of silently weakening or disabling the protection
+	private static int requirePositive(String name, int value) {
+		if (value < 1) {
+			throw new IllegalArgumentException("app.auth." + name + " must be at least 1, was " + value);
 		}
+		return value;
 	}
 
 }

@@ -169,9 +169,10 @@ new registration and students must sign in again.
 - Run with the `prod` Spring profile.
 - Password sign-in (staff) is protected against guessing: a username is locked for
   `APP_AUTH_LOCKOUT_DURATION` (default `15m`) after `APP_AUTH_MAX_FAILED_ATTEMPTS` (default `5`) consecutive
-  failures, and all password sign-ins pause until the next minute after `APP_AUTH_MAX_FAILED_LOGINS_PER_MINUTE`
-  (default `30`) failures in one minute. Refused sign-ins get HTTP 429 with code `ACCOUNT_LOCKED` or
-  `TOO_MANY_ATTEMPTS` and a `Retry-After` header. The counters live in memory (one backend instance).
+  failures. After `APP_AUTH_MAX_FAILED_LOGINS_PER_MINUTE` (default `30`) failed sign-ins in one minute, usernames
+  that already have failed attempts wait for the next minute, while a first attempt still goes through. Refused
+  sign-ins get HTTP 429 with code `ACCOUNT_LOCKED` or `TOO_MANY_ATTEMPTS` and a `Retry-After` header. The counters
+  live in memory (one backend instance).
 
 ## Tests
 

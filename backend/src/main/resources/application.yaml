@@ -34,7 +34,7 @@ app:
     # Password sign-in (staff): lock a username after this many consecutive failures
     max-failed-attempts: ${APP_AUTH_MAX_FAILED_ATTEMPTS:5}
     lockout-duration: ${APP_AUTH_LOCKOUT_DURATION:15m}
-    # Failed sign-ins over all usernames per minute before every password sign-in waits for the next minute
+    # Failed sign-ins over all usernames per minute after which usernames that already failed wait for the next minute
     max-failed-logins-per-minute: ${APP_AUTH_MAX_FAILED_LOGINS_PER_MINUTE:30}
   jwt:
     secret-key: ${JWT_SECRET}

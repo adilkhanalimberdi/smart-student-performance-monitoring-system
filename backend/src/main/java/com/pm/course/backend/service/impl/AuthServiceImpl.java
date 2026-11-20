@@ -9,7 +9,7 @@ import com.pm.course.backend.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,8 +34,13 @@ public class AuthServiceImpl implements AuthService {
 		loginAttemptService.beginAttempt(request.username());
 		try {
 			authenticationManager.authenticate(authToken);
-		} catch (AuthenticationException ex) {
+		} catch (BadCredentialsException ex) {
+			// Also thrown for unknown usernames, so they are counted the same way
 			loginAttemptService.recordFailure(request.username());
+			throw ex;
+		} catch (RuntimeException ex) {
+			// Disabled account or the user lookup failed: no password was checked, so it is not a guess
+			loginAttemptService.cancelAttempt(request.username());
 			throw ex;
 		}
 		loginAttemptService.recordSuccess(request.username());
