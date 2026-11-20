@@ -58,6 +58,9 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 						.requestMatchers("/error").permitAll()
 						.requestMatchers("/auth/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+						.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
+						.requestMatchers("/actuator/**").denyAll()
 						.anyRequest().authenticated()
 				)
 				.exceptionHandling(exception -> exception

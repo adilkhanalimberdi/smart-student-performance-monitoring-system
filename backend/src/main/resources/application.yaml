@@ -23,6 +23,16 @@ spring:
       chat:
         model: ${AI_MODEL_ID}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        # Only the health check is published; the deploy probe and uptime checks call it without a token
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 app:
   demo:
     enabled: ${APP_DEMO_ENABLED:false}

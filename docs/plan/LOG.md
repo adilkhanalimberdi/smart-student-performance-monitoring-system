@@ -14,3 +14,12 @@ and AI model `liquid/lfm-2.5-2.6b:free`; the host nginx config needs sudo to rea
 `gemini-4-hydrogen` (D3); demo simulator stays on prod (D12); dependency/schema/pom/package/application.yaml
 changes allowed when safe (D20); merges only through the production release gate (PLAN §0.4). The old
 `.env.bak.*` on the server was deleted. No SDU credentials are ever needed (WP-6.4).
+
+**20.11.26: WP-1.1 (PR #36, #37).** Error contract with `code`/`details` (D21), username lockout and a global cap
+that only stops usernames that already failed (D23, refines D13), anonymous `/actuator/health` gating the deploy
+probe, security headers and a CSP. Production HTML carries a Cloudflare JavaScript Detections inline script: the
+CSP has a per-response nonce (`$request_id`) that Cloudflare copies onto it, and `index.html` is `no-store`. In this
+session SSH to the server was refused by the permission classifier, so the schema-only dump (§0.4.3) and the
+backend log check need the owner to allow `ssh` to the host before the first WP with a migration (WP-1.2).
+`git remote set-head origin master` was needed for the security-review skill.
+
