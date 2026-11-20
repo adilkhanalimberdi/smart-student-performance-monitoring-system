@@ -1,3 +1,4 @@
+import type { PageParams } from './api';
 export type ApiRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 export type SduConnectionStatus = 'CONNECTED' | 'EXPIRED' | 'RECONNECT_REQUIRED' | 'REVOKED';
 export type SyncStatus = 'SUCCESS' | 'PARTIAL' | 'FAILED';
@@ -182,6 +183,7 @@ export interface SyncResult {
   finishedAt: string;
 }
 
+/** One row of the advisor's student list (US16). */
 export interface AdvisorStudent {
   id: string;
   fullName: string;
@@ -190,8 +192,27 @@ export interface AdvisorStudent {
   cumulativeGpa: number | null;
   riskScore: number | null;
   riskLevel: ApiRiskLevel;
+  /** Null while the score has never been calculated. */
+  riskComputedAt: string | null;
+  /** The largest part of the score; null when no part has data. */
+  mainFactor: { metric: 'ABSENCE' | 'CURRENT_GRADE' | 'GPA'; points: number; course: string | null; value: number | null } | null;
+  trend: 'RISING' | 'FALLING' | 'FLAT' | null;
   sduStatus: SduConnectionStatus | null;
   lastSyncAt: string | null;
+  lastSuccessAt: string | null;
+  /** The SDU connection does not work or a dataset failed, so the data may be old. */
+  isDataStale: boolean;
+}
+
+export interface AdviseeQuery extends PageParams {
+  q?: string;
+  level?: ApiRiskLevel;
+  stale?: boolean;
+  sort?: 'risk' | 'name';
+}
+
+export interface AlertQuery extends PageParams {
+  unread?: boolean;
 }
 
 export type AbsenceStatus = 'OK' | 'WARNING' | 'CRITICAL';

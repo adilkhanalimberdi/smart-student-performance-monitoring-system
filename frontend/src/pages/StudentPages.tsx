@@ -7,15 +7,15 @@ import {
   Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
-  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton, AiPrivacyNote,
+  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton, AiPrivacyNote, Pagination,
 } from '../components';
 import type {
   Period, StudentDashboard as Dashboard, Grade, Absence,
-  AcademicAlert, CourseRef, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
+  AcademicAlert, AlertQuery, CourseRef, Page, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams,
 } from '../utils';
 import { cn } from '../utils/cn';
 import { courseUrl, paths } from '../routes';
@@ -749,19 +749,58 @@ export function MarkAllReadButton({ alerts, onDone }: { alerts: AcademicAlert[] 
   return <Btn variant="secondary" size="sm" onClick={markAll} disabled={busy}>Mark all as read</Btn>;
 }
 
-export function StudentAlerts() {
-  const alerts = useLoad(() => studentService.getAlerts());
+/** A user's alerts, newest first, with an unread filter and pages (US17); shared by students and advisors. */
+export function AlertInbox({ description, load, onOpenStudent }: {
+  description: string;
+  load: (query: AlertQuery) => Promise<Page<AcademicAlert>>;
+  onOpenStudent?: (id: string) => void;
+}) {
+  const params = useListParams();
+  const unread = params.get('unread') === 'true';
+  const alerts = useLoad(() => load({ unread: unread || undefined, page: params.page }), [unread, params.page]);
+  const content = alerts.data?.content;
 
   return (
     <div>
-      <PageHeader
-        title="Alerts"
-        description="Changes in your risk level, absence limits and reminders about your SDU connection"
-        actions={<MarkAllReadButton alerts={alerts.data} onDone={alerts.reload} />}
-      />
-      {alerts.loading && !alerts.data ? <ListSkeleton rows={4} /> : alerts.error
+      <PageHeader title="Alerts" description={description} actions={<MarkAllReadButton alerts={content} onDone={alerts.reload} />} />
+      <div className="flex gap-1.5 mb-4" role="group" aria-label="Which alerts">
+        {([['all', 'All'], ['unread', 'Unread']] as const).map(([value, label]) => {
+          const active = (value === 'unread') === unread;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => params.set('unread', value === 'unread' ? 'true' : null)}
+              className={cn(
+                'px-2.5 py-1 border rounded-[2px] cursor-pointer text-xs font-inherit transition-colors',
+                active ? 'bg-surface-muted text-fg border-border font-medium' : 'bg-transparent text-fg-muted border-border font-normal hover:text-fg'
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      {alerts.loading && !alerts.data ? <ListSkeleton rows={4} /> : alerts.error && !alerts.data
         ? <ErrorBox message={alerts.error} onRetry={alerts.reload} />
-        : <AlertList alerts={alerts.data || []} />}
+        : unread && content?.length === 0
+          ? <EmptyState title="No unread alerts" description="You have read everything." />
+          : (
+            <>
+              <AlertList alerts={content || []} onOpenStudent={onOpenStudent} />
+              {alerts.data && <Pagination page={alerts.data.page} onPage={params.setPage} noun="alerts" />}
+            </>
+          )}
     </div>
+  );
+}
+
+export function StudentAlerts() {
+  return (
+    <AlertInbox
+      description="Changes in your risk level, absence limits and reminders about your SDU connection"
+      load={studentService.getAlerts}
+    />
   );
 }

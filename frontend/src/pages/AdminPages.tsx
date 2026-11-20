@@ -4,7 +4,6 @@ import {
   X,
   Copy,
   KeyRound,
-  Search,
   Plus,
   RefreshCw,
   UserCheck,
@@ -14,20 +13,21 @@ import {
 } from 'lucide-react';
 import {
   PageHeader, StatRow, Table, TR, TD, Divider, Btn, Input, Select, EmptyState, RiskIndicator,
-  LoadingBox, ErrorBox, SduSyncSummary,
+  LoadingBox, ErrorBox, SduSyncSummary, SearchInput, Pagination,
 } from '../components';
 import type {
   AdminOverviewStats,
   AdminUser,
   AdminUserRole,
   AdminStudent,
+  AdminStudentQuery,
   AdminRiskConfig,
   AdminPasswordReset,
   CreateUserPayload,
   UpdateRiskConfigPayload,
 } from '../types';
 import { adminService } from '../service';
-import { toRiskLevel, useLoad, fmtNum, fmtDateTime, datasetNames, datasetError, sduUsable } from '../utils';
+import { toRiskLevel, useLoad, useListParams, fmtNum, fmtDateTime, datasetNames, datasetError, sduUsable } from '../utils';
 import { cn } from '../utils/cn';
 
 // ==========================================
@@ -207,46 +207,23 @@ export function AdminOverview() {
 // 2. Staff & user accounts
 // ==========================================
 export function UserManagement() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [roleFilter, setRoleFilter] = useState<'all' | AdminUserRole>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const list = useListParams();
+  const search = list.get('q');
+  const roleParam = list.get('role');
+  const roleFilter: 'all' | AdminUserRole = roleParam === 'ADVISOR' || roleParam === 'ADMIN' || roleParam === 'STUDENT' ? roleParam : 'all';
+  const { data, error, loading, reload } = useLoad(
+    () => adminService.getUsers({ q: search || undefined, role: roleFilter === 'all' ? undefined : roleFilter, page: list.page }),
+    [search, roleFilter, list.page]
+  );
+  const users = data?.content || [];
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [resetResult, setResetResult] = useState<AdminPasswordReset | null>(null);
-
-  useEffect(() => {
-    let ignore = false;
-    const roleParam = roleFilter === 'all' ? undefined : roleFilter;
-    adminService
-      .getUsers(roleParam)
-      .then(data => {
-        if (!ignore) {
-          setUsers(data);
-          setLoading(false);
-        }
-      })
-      .catch(err => {
-        if (!ignore) {
-          const msg = err instanceof Error ? err.message : 'Failed to load users';
-          toast.error(msg);
-          setLoading(false);
-        }
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [roleFilter, refreshKey]);
-
-  const handleRefresh = () => {
-    setLoading(true);
-    setRefreshKey(k => k + 1);
-  };
+  const handleRefresh = reload;
 
   const handleToggleStatus = async (user: AdminUser) => {
     try {
       const updated = await adminService.toggleUserStatus(user.id);
-      setUsers(prev => prev.map(u => (u.id === user.id ? updated : u)));
+      reload();
       toast.success(`User ${user.fullName} is now ${updated.isActive ? 'active' : 'inactive'}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update user status';
@@ -271,21 +248,11 @@ export function UserManagement() {
     ADMIN: 'border-border text-fg-muted bg-surface-muted',
   };
 
-  const filteredUsers = users.filter(u => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      u.fullName.toLowerCase().includes(q) ||
-      u.username.toLowerCase().includes(q) ||
-      (u.email || '').toLowerCase().includes(q)
-    );
-  });
-
   return (
     <div>
       <PageHeader
         title="Accounts"
-        description={`${users.length} ${users.length === 1 ? 'account' : 'accounts'} · students are created automatically when they sign in with SDU`}
+        description={`${data?.page.totalElements ?? 0} ${data?.page.totalElements === 1 ? 'account' : 'accounts'} · students are created automatically when they sign in with SDU`}
         actions={
           <Btn variant="primary" size="sm" onClick={() => setIsModalOpen(true)}>
             <Plus size={14} />
@@ -301,10 +268,7 @@ export function UserManagement() {
           {(['all', 'ADVISOR', 'ADMIN', 'STUDENT'] as const).map(f => (
             <button
               key={f}
-              onClick={() => {
-                setLoading(true);
-                setRoleFilter(f);
-              }}
+              onClick={() => list.set('role', f === 'all' ? null : f)}
               className={cn(
                 'px-2.5 py-1 border rounded-[2px] cursor-pointer text-xs font-inherit transition-colors whitespace-nowrap',
                 roleFilter === f
@@ -317,28 +281,27 @@ export function UserManagement() {
           ))}
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search name, user, email..."
-            className="w-full pl-8 pr-3 py-1 text-xs border border-border rounded-[3px] bg-surface text-fg font-inherit outline-none focus:border-accent"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={value => list.set('q', value || null)}
+          placeholder="Search name, user, email..."
+          label="Search accounts"
+        />
       </div>
 
-      {loading ? (
-        <LoadingBox label="Loading accounts..." />
-      ) : filteredUsers.length === 0 ? (
+      {loading && !data ? (
+        <LoadingBox label="Loading accounts..." headers={['Name', 'Username', 'Email', 'Role', 'Status', 'Actions']} />
+      ) : error && !data ? (
+        <ErrorBox message={error} onRetry={reload} />
+      ) : users.length === 0 ? (
         <EmptyState
-          title={searchQuery ? 'No matching users found' : 'No accounts yet'}
-          description={searchQuery ? 'Try adjusting your search criteria.' : undefined}
+          title={search || roleFilter !== 'all' ? 'No matching accounts' : 'No accounts yet'}
+          description={search || roleFilter !== 'all' ? 'Try another search or role.' : undefined}
         />
       ) : (
+        <>
         <Table headers={['Name', 'Username', 'Email', 'Role', 'Status', 'Actions']}>
-          {filteredUsers.map(user => (
+          {users.map(user => (
             <TR key={user.id}>
               <TD><span className="font-medium text-fg">{user.fullName}</span></TD>
               <TD mono>{user.username}</TD>
@@ -366,6 +329,8 @@ export function UserManagement() {
             </TR>
           ))}
         </Table>
+        <Pagination page={data!.page} onPage={list.setPage} noun="accounts" />
+        </>
       )}
 
       {resetResult && <PasswordResetModal result={resetResult} onClose={() => setResetResult(null)} />}
@@ -482,11 +447,32 @@ function AdminSyncDetail({ student, onClose, onSync, submitting }: {
   </section>;
 }
 
+const SDU_STATUS_FILTERS: { value: string; label: string }[] = [
+  { value: '', label: 'Any SDU status' },
+  { value: 'CONNECTED', label: 'Connected' },
+  { value: 'RECONNECT_REQUIRED', label: 'Reconnect needed' },
+  { value: 'EXPIRED', label: 'Expired' },
+  { value: 'REVOKED', label: 'Disconnected' },
+  { value: 'NONE', label: 'Never connected' },
+];
+
 export function StudentManagement() {
-  const students = useLoad(() => adminService.getStudents());
-  const advisors = useLoad(() => adminService.getUsers('ADVISOR'));
+  const params = useListParams();
+  const search = params.get('q');
+  const advisorFilter = params.get('advisor');
+  const sduFilter = params.get('sdu');
+  const sort = params.get('sort') === 'name' ? 'name' : 'risk';
+  const students = useLoad(() => adminService.getStudents({
+    q: search || undefined,
+    advisorId: advisorFilter && advisorFilter !== 'none' ? advisorFilter : undefined,
+    advisor: advisorFilter === 'none' ? 'none' : undefined,
+    sduStatus: (sduFilter || undefined) as AdminStudentQuery['sduStatus'],
+    sort,
+    page: params.page,
+  }), [search, advisorFilter, sduFilter, sort, params.page]);
+  // Every active advisor fits in one page; the list is short
+  const advisors = useLoad(() => adminService.getUsers({ role: 'ADVISOR', active: true, size: 100 }));
   const [rows, setRows] = useState<AdminStudent[] | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
   const [syncingIds, setSyncingIds] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<AdminStudent | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
@@ -498,7 +484,7 @@ export function StudentManagement() {
     return () => window.clearInterval(timer);
   }, [reloadStudents]);
 
-  const list = rows ?? students.data ?? [];
+  const list = rows ?? students.data?.content ?? [];
   const replaceRow = (updated: AdminStudent) => setRows(list.map(s => (s.id === updated.id ? updated : s)));
 
   async function handleAssign(student: AdminStudent, advisorId: string) {
@@ -534,22 +520,22 @@ export function StudentManagement() {
     }
   }
 
-  const filtered = list.filter(s => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return s.fullName.toLowerCase().includes(q) || (s.sduStudentId || '').includes(q) || (s.program || '').toLowerCase().includes(q);
-  });
-
   const advisorOptions = [
     { value: '', label: 'Unassigned' },
-    ...(advisors.data || []).map(a => ({ value: a.id, label: a.fullName })),
+    ...(advisors.data?.content || []).map(a => ({ value: a.id, label: a.fullName })),
   ];
+  const advisorFilterOptions = [
+    { value: '', label: 'Any advisor' },
+    { value: 'none', label: 'Without advisor' },
+    ...(advisors.data?.content || []).map(a => ({ value: a.id, label: a.fullName })),
+  ];
+  const filtering = Boolean(search || advisorFilter || sduFilter);
 
   return (
     <div>
       <PageHeader
         title="Students"
-        description={`${list.length} students signed in with SDU`}
+        description={`${students.data?.page.totalElements ?? 0} ${students.data?.page.totalElements === 1 ? 'student' : 'students'} ${filtering ? 'match' : 'signed in with SDU'}`}
         actions={
           <Btn variant="secondary" size="sm" onClick={() => { setRows(null); students.reload(); }} disabled={students.loading}>
             <RefreshCw size={13} className={cn(students.loading && 'animate-spin')} />
@@ -558,14 +544,20 @@ export function StudentManagement() {
         }
       />
 
-      <div className="relative w-full sm:w-64 mb-4">
-        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          placeholder="Search name, student ID, program..."
-          className="w-full pl-8 pr-3 py-1 text-xs border border-border rounded-[3px] bg-surface text-fg font-inherit outline-none focus:border-accent"
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
+        <SearchInput
+          value={search}
+          onChange={value => { setRows(null); params.set('q', value || null); }}
+          placeholder="Search name or student ID..."
+          label="Search students"
+        />
+        <Select value={advisorFilter} onChange={v => { setRows(null); params.set('advisor', v || null); }} options={advisorFilterOptions} className="py-1 text-xs sm:w-48" />
+        <Select value={sduFilter} onChange={v => { setRows(null); params.set('sdu', v || null); }} options={SDU_STATUS_FILTERS} className="py-1 text-xs sm:w-44" />
+        <Select
+          value={sort}
+          onChange={v => { setRows(null); params.set('sort', v === 'name' ? 'name' : null); }}
+          options={[{ value: 'risk', label: 'Highest risk first' }, { value: 'name', label: 'By name' }]}
+          className="py-1 text-xs sm:w-44"
         />
       </div>
 
@@ -575,11 +567,14 @@ export function StudentManagement() {
         <LoadingBox label="Loading students..." />
       ) : students.error ? (
         <ErrorBox message={students.error} onRetry={students.reload} />
-      ) : filtered.length === 0 ? (
-        <EmptyState title="No students yet" description="Students appear here after their first sign-in with SDU." />
+      ) : list.length === 0 ? (
+        filtering
+          ? <EmptyState title="No matching students" description="Try another search or filter." />
+          : <EmptyState title="No students yet" description="Students appear here after their first sign-in with SDU." />
       ) : (
+        <>
         <Table headers={['Student', 'GPA', 'Risk', 'Advisor', 'Sync status', 'Last success', 'Actions']}>
-          {filtered.map(s => (
+          {list.map(s => (
             <TR key={s.id} riskLevel={s.riskScore != null && (s.lastSuccessAt || Number(s.riskScore) > 0) ? toRiskLevel(s.riskLevel) : undefined} className={cn(!s.isActive && 'opacity-60')}>
               <TD>
                 <div className="font-medium text-fg">{s.fullName}</div>
@@ -632,6 +627,8 @@ export function StudentManagement() {
             </TR>
           ))}
         </Table>
+        {students.data && <Pagination page={students.data.page} onPage={page => { setRows(null); params.setPage(page); }} noun="students" />}
+        </>
       )}
     </div>
   );

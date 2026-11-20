@@ -15,6 +15,8 @@ import type {
   StudentDashboard,
   SyncResult,
   TranscriptRecord,
+  AlertQuery,
+  Page,
 } from '../types';
 
 // A sync reads live from SDU and can take well over a minute
@@ -35,7 +37,7 @@ export const studentService = {
   getSchedule: () => get<Dataset<ScheduleEntry>>('/student/schedule'),
   getTranscript: () => get<Dataset<TranscriptRecord>>('/student/transcript'),
   getCurriculum: () => get<Dataset<CurriculumCourse>>('/student/curriculum'),
-  getAlerts: () => get<AcademicAlert[]>('/student/alerts'),
+  getAlerts: (query: AlertQuery = {}) => get<Page<AcademicAlert>>('/student/alerts', { ...query }),
   getSduStatus: () => get<SduStatus>('/student/sdu'),
 
   async sync(): Promise<SyncResult> {
