@@ -55,6 +55,10 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
   // The risk score needs this term's grades or absences, or at least the transcript
   const riskKnown = student.riskScore != null && (dashboard.sdu.riskUpToDate || dashboard.sdu.lastSuccessAt || dashboard.riskHistory.length > 0);
   const transcriptFailed = sduFailed(dashboard.sdu, 'transcript');
+  // History is oldest first and only grows when the score changes, so the newest point can be old
+  const riskComputedAt = student.riskComputedAt
+    || dashboard.riskHistory[dashboard.riskHistory.length - 1]?.computedAt
+    || dashboard.sdu.lastSuccessAt;
 
   return (
     <>
@@ -67,7 +71,7 @@ export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
               <RiskIndicator level={level} />
               <span className="text-xs text-fg-muted">score {fmtNum(student.riskScore)}/100</span>
             </div>
-            <div className="text-xs text-fg-muted">{dashboard.sdu.riskUpToDate ? riskCopy[level] : `Based on data from ${fmtDateTime(dashboard.riskHistory[0]?.computedAt || dashboard.sdu.lastSuccessAt)}`}</div>
+            <div className="text-xs text-fg-muted">{dashboard.sdu.riskUpToDate ? riskCopy[level] : `Based on data from ${fmtDateTime(riskComputedAt)}`}</div>
           </div>
         ) : pending ? <StatPlaceholder /> : (
           <>

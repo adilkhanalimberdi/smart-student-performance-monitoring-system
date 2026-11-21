@@ -65,9 +65,11 @@ public class RiskServiceImpl implements RiskService {
 		RiskEvaluator.Config config = loadConfig();
 		RiskEvaluator.Result result = RiskEvaluator.evaluate(basis(grades, attendance, gpa).inputs(), config);
 
+		Instant now = Instant.now();
 		RiskLevel previousLevel = profile.getRiskLevel();
 		profile.setCurrentRiskScore(result.score());
 		profile.setRiskLevel(result.level());
+		profile.setRiskComputedAt(now);
 		if (!transcript.isEmpty()) {
 			profile.setCumulativeGpa(gpa != null ? gpa.min(MAX_STORED_GPA) : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
 			profile.setTotalCredits(sumEarned(transcript, TranscriptRecord::getCredits));
@@ -75,7 +77,6 @@ public class RiskServiceImpl implements RiskService {
 		}
 		StudentProfile saved = studentProfileRepository.save(profile);
 
-		Instant now = Instant.now();
 		boolean changed = riskScoreSnapshotRepository.findFirstByUserIdOrderByComputedAtDesc(studentId)
 				.map(last -> last.getScore().compareTo(result.score()) != 0 || last.getLevel() != result.level())
 				.orElse(true);
@@ -227,11 +228,15 @@ public class RiskServiceImpl implements RiskService {
 		String severity = result.level() == RiskLevel.HIGH ? "CRITICAL" : "WARNING";
 		String studentName = profile.getUser().getFullName();
 
+		String level = levelWord(result.level());
+		String previous = levelWord(previousLevel);
+		String score = scoreText(result.score());
+
 		academicAlertRepository.save(AcademicAlert.builder()
 				.userId(profile.getUserId())
 				.relatedStudentId(profile.getUserId())
-				.title("Your academic risk is now " + result.level())
-				.message("Your risk score rose to " + result.score() + " (was " + previousLevel + "). "
+				.title("Your academic risk is now " + level)
+				.message("Your risk score rose to " + score + " out of 100 (risk was " + previous + "). "
 						+ "Check your absences and current grades, and talk to your advisor.")
 				.alertType("RISK_LEVEL_UP")
 				.severity(severity)
@@ -242,13 +247,23 @@ public class RiskServiceImpl implements RiskService {
 			academicAlertRepository.save(AcademicAlert.builder()
 					.userId(profile.getAdvisor().getId())
 					.relatedStudentId(profile.getUserId())
-					.title(studentName + " moved to " + result.level() + " risk")
-					.message(studentName + "'s risk score rose to " + result.score() + " (was " + previousLevel + ").")
+					.title(studentName + " moved to " + level + " risk")
+					.message(studentName + "'s risk score rose to " + score + " out of 100 (risk was " + previous + ").")
 					.alertType("RISK_LEVEL_UP")
 					.severity(severity)
 					.createdAt(now)
 					.build());
 		}
+	}
+
+	// Alert texts are read by people: "high", not "HIGH"
+	static String levelWord(RiskLevel level) {
+		return level.name().toLowerCase(java.util.Locale.ROOT);
+	}
+
+	// Whole points, as everywhere in the UI: "73", not "73.40"
+	static String scoreText(BigDecimal score) {
+		return score.setScale(0, RoundingMode.HALF_UP).toPlainString();
 	}
 
 }
