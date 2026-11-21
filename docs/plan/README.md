@@ -21,7 +21,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | WP | Title | Branch | Status | PR |
 |---|---|---|---|---|
 | 1.1 | Error codes, login protection, health check, security headers | `feat/error-codes-login-protection`, `fix/health-check-and-headers` | Done | #36, #37 |
-| 1.2 | Correctness fixes (B1, B2, B5, B10) | `fix/data-display` | Todo | |
+| 1.2 | Correctness fixes (B1, B2, B5, B10) | `fix/data-display` | Done | #38 |
 | 1.3 | Real URLs, keyboard rows | `feat/routing` | Todo | |
 | 1.4 | Vitest setup | `test/frontend-vitest` | Todo | |
 | 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | Todo | |

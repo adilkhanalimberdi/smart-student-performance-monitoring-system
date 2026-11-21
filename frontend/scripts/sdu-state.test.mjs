@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sduPending, sduDatasetReady, sduFailed, sduUsable, datasetError } from '../src/utils/sdu.ts';
+import { sduPending, sduDatasetReady, sduFailed, sduUsable, datasetError, riskDataAsOf } from '../src/utils/sdu.ts';
 
 const status = { connected: true, status: 'CONNECTED', syncing: false, lastSyncAt: '2026-10-22T03:00:00Z',
   lastSuccessAt: null, failedDatasets: [], datasets: [] };
@@ -34,4 +34,13 @@ test('every contract error has a plain-language message', () => {
     assert.ok(!datasetError(code).includes('_'));
   }
   assert.equal(datasetError('unknown'), 'Could not update this data');
+});
+
+test('risk data is as old as its oldest input, and unknown while an input never synced', () => {
+  const ok = (name, at) => ({ name, lastSuccessAt: at, failed: false });
+  const datasets = [ok('grades', '2026-11-19T03:00:00Z'), ok('attendance', '2026-11-05T03:00:00Z'),
+    ok('transcript', '2026-11-18T03:00:00Z'), ok('schedule', '2026-10-01T03:00:00Z')];
+  assert.equal(riskDataAsOf({ ...status, datasets }), '2026-11-05T03:00:00Z');
+  assert.equal(riskDataAsOf({ ...status, datasets: datasets.filter(d => d.name !== 'transcript') }), null);
+  assert.equal(riskDataAsOf(null), null);
 });
