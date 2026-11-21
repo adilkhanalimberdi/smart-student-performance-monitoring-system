@@ -58,7 +58,7 @@ public class DemoStudentSimulator {
         if (!user.isActive()) return;
         StudentProfile profile = profiles.findByUserId(user.getId()).orElseGet(() -> profiles.save(StudentProfile.builder()
                 .user(user).faculty("Demonstration").program("Computer Science").studyYear(2)
-                                // No transcript is simulated: null credits keep the GPA hidden instead of showing 0.00
+                // No transcript is simulated: null credits keep the GPA hidden instead of showing 0.00
                 .cumulativeGpa(BigDecimal.ZERO).totalCredits(null).totalEcts(null)
                 .currentRiskScore(BigDecimal.ZERO).riskLevel(RiskLevel.LOW).build()));
         // Serialize updates with normal risk recalculation for this student.

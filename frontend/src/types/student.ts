@@ -57,7 +57,10 @@ export interface StudentSummary {
   totalEcts: number | null;
   riskScore: number | null;
   riskLevel: ApiRiskLevel;
-  /** Last risk recalculation (also when the score did not change); null until the first one after the upgrade. */
+  /**
+   * When the score was last calculated, also when it did not change; not the age of its data (a formula change
+   * recalculates old data). Null until the first calculation after the upgrade.
+   */
   riskComputedAt: string | null;
 }
 
