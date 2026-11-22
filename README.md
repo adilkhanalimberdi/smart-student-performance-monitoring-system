@@ -128,7 +128,7 @@ a machine-readable reason (e.g. `ACCOUNT_LOCKED`) and `details` holds its values
 
 ## Running locally
 
-Requirements: JDK 21, Maven, Node 20+, PostgreSQL 16 (or Docker).
+Requirements: JDK 21, Maven, Node 22.13+, PostgreSQL 16 (or Docker).
 
 1. Copy `.env.example` to `.env` and fill it in:
    - `SDU_CLIENT_ID`: register the app once with SDU Platform (see below).
@@ -187,6 +187,8 @@ new registration and students must sign in again.
   verifier, two students isolated), sync failure handling, the risk formula and admin rules.
   `SduSyncIntegrationTest` runs the sync against a real PostgreSQL in Testcontainers and needs a running
   Docker engine.
-- Frontend: `cd frontend && npm run lint && npm run build && npm test`. `npm run test:ui` runs browser
+- Frontend: `cd frontend && npm run lint && npm run build && npm test`. `npm test` runs the Vitest unit and
+  component tests (`src/**/*.test.ts(x)`, jsdom + Testing Library; `npm run test:watch` while developing) and
+  then the node test script in `scripts/`. `npm run test:ui` runs browser
   checks of the SDU sync states against the production build with stubbed API responses (needs Chrome; set
   `CHROME_PATH` if it is not in the default location). See [docs/qa/QUL-6-ui-verification.md](docs/qa/QUL-6-ui-verification.md).
