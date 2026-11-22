@@ -9,9 +9,10 @@ describe('RiskIndicator', () => {
     expect(screen.getByText('High')).toBeInTheDocument();
   });
 
-  it('shows only the dot in table cells', () => {
-    render(<RiskDot level="medium" />);
+  it('shows only the colored dot in table cells', () => {
+    const { container } = render(<RiskDot level="medium" />);
 
     expect(screen.queryByText('Medium')).not.toBeInTheDocument();
+    expect(container.querySelector('.bg-risk-medium')).toBeInTheDocument();
   });
 });
