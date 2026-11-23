@@ -25,7 +25,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 1.3 | Real URLs, keyboard rows | `feat/routing` | Done | #40 |
 | 1.4 | Vitest setup | `test/frontend-vitest` | Done | #39 |
 | 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | Done | #41, #42, #43 |
-| 2.4 | Paging and search (US16, US17) | `feat/paging-search` | In progress (review fixes) | |
+| 2.4 | Paging and search (US16, US17) | `feat/paging-search` | Done | #45 |
 | 2.2 | US19 interventions | `feat/us19-interventions` | Todo | |
 | 2.3 | Advisor parity (US11) | `feat/advisor-student-views` | Todo | |
 | 2.5 | US10 semester GPA, US20 lists, US3 edit staff | 3 branches | Todo | |
@@ -33,8 +33,8 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 3.2 | Student pages | `feat/ui-student` | Todo | |
 | 3.3 | Advisor pages | `feat/ui-advisor` | Todo | |
 | 3.4 | Admin pages, Settings | `feat/ui-admin-settings` | Todo | |
-| 4.1 | Assistant backend | `feat/assistant` | In review | |
-| 4.2 | Assistant UI | `feat/assistant` | In review | |
+| 4.1 | Assistant backend | `feat/assistant` | Done | #44 |
+| 4.2 | Assistant UI | `feat/assistant` | Done | #44 |
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |

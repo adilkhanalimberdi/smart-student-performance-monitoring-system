@@ -305,6 +305,14 @@ waits for them; the chat's first-token target of 15 s (D4) is checked again in W
 (`AI_MODEL_ID=gemini-3.8-flash`, D3) may be needed. `reasoning_effort` is not sent, because OpenRouter models may
 reject it.
 
+## D27. List order: risk or name, not last sync. Accepted (WP-2.4, 20.11.26)
+
+WP-2.4 listed `sort=risk|name|lastSync` for the advisor's students. The last sync time lives in `sdu_connections`,
+which has no JPA association to `student_profiles`, so ordering by it needs a hand-written query beside the
+Specification-based search. The advisor list orders by risk (default) or name; each row shows the last successful
+sync and an out-of-date flag, and the `stale` filter lists exactly the students whose data needs attention, which
+is what a last-sync order would be used for. Admin students order the same way; accounts are newest first.
+
 ## D28. The chat answers in the background and the client polls; no SSE. Accepted (WP-4.1, 20.11.26)
 
 AI_ASSISTANT §3 planned streaming over SSE. Measured answers take 9-76 s (D26) and the model thinks before it writes,
@@ -315,7 +323,10 @@ reads the messages every 2 s while one is PENDING. One question at a time per co
 `CONVERSATION_BUSY`), a daily limit per user (429 `AI_LIMIT_REACHED`, 40 for students and 150 for advisors,
 `AI_STUDENT_DAILY_QUESTIONS`, `AI_ADVISOR_DAILY_QUESTIONS`), the AI notice must be accepted once (409
 `AI_CONSENT_REQUIRED`, stored in `ai_consents`), and a repeated `clientMessageId` returns the same answer instead of
-asking twice. An answer still PENDING after 4 minutes was lost in a restart and shows as FAILED with Try again.
-Conversations are visible only to their owner (404 for anyone else); an advisor's access to the student is checked
-on every question, so an unassigned advisor cannot continue an old conversation. The chat flag defaults to on
+asking twice. The limit is counted in `ai_daily_usage`, so deleting conversations does not reset it. An answer
+still PENDING 10 minutes after its last change (longer than the AI queue can take) was lost in a restart and
+shows as FAILED; Try again works on the newest answer only and gets a new attempt number, so a late result of an
+older attempt is dropped. Conversations are visible only to their owner (404 for anyone else); an advisor's
+access to the student is checked on every read and question, so an unassigned advisor cannot read or continue
+an old conversation. The chat flag defaults to on
 (`AI_CHAT_ENABLED`). Streaming can come later without changing the tables.

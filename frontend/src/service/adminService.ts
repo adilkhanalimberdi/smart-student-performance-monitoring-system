@@ -4,7 +4,9 @@ import type {
   SduStatus,
   AdminOverviewStats,
   AdminUser,
-  AdminUserRole,
+  AdminUserQuery,
+  AdminStudentQuery,
+  Page,
   AdminStudent,
   AdminRiskConfig,
   AdminPasswordReset,
@@ -22,10 +24,8 @@ export const adminService = {
     return response.data.data;
   },
 
-  async getUsers(role?: AdminUserRole): Promise<AdminUser[]> {
-    const response = await apiClient.get<ApiResponse<AdminUser[]>>('/admin/users', {
-      params: role ? { role } : undefined,
-    });
+  async getUsers(query: AdminUserQuery = {}): Promise<Page<AdminUser>> {
+    const response = await apiClient.get<ApiResponse<Page<AdminUser>>>('/admin/users', { params: query });
     return response.data.data;
   },
 
@@ -44,8 +44,8 @@ export const adminService = {
     return response.data.data;
   },
 
-  async getStudents(): Promise<AdminStudent[]> {
-    const response = await apiClient.get<ApiResponse<AdminStudent[]>>('/admin/students');
+  async getStudents(query: AdminStudentQuery = {}): Promise<Page<AdminStudent>> {
+    const response = await apiClient.get<ApiResponse<Page<AdminStudent>>>('/admin/students', { params: query });
     return response.data.data;
   },
 

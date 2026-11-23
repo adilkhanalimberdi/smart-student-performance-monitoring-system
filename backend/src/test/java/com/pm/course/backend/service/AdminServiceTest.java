@@ -216,11 +216,14 @@ class AdminServiceTest {
 				.lastSyncFailed("grades,transcript")
 				.connectedAt(Instant.now())
 				.build();
-		when(studentProfileRepository.findAllByOrderByCurrentRiskScoreDesc()).thenReturn(List.of(profile));
-		when(sduConnectionRepository.findAll()).thenReturn(List.of(connection));
+		when(studentProfileRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+				any(org.springframework.data.domain.Pageable.class)))
+				.thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(profile)));
+		when(sduConnectionRepository.findAllById(List.of(student.getId()))).thenReturn(List.of(connection));
 		when(sduSyncService.isSyncing(student.getId())).thenReturn(true);
 
-		List<AdminStudentResponse> students = adminService.getStudents();
+		List<AdminStudentResponse> students = adminService.getStudents(
+				new com.pm.course.backend.dto.request.AdminStudentFilter(null, null, null, null, false, "risk", 0, 20)).getContent();
 
 		assertThat(students).hasSize(1);
 		assertThat(students.getFirst().sduStudentId()).isEqualTo("200000001");

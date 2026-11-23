@@ -7,15 +7,15 @@ import {
   Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
-  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton, AiPrivacyNote,
+  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton, AiPrivacyNote, Pagination,
 } from '../components';
 import type {
   Period, StudentDashboard as Dashboard, Grade, Absence,
-  AcademicAlert, CourseRef, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
+  AcademicAlert, AlertQuery, CourseRef, Page, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
 } from '../utils';
 import { cn } from '../utils/cn';
 import { courseUrl, paths } from '../routes';
@@ -738,36 +738,78 @@ export function StudentTranscript() {
 }
 
 // ---- Alerts ----
-export function MarkAllReadButton({ alerts, onDone }: { alerts: AcademicAlert[] | null | undefined; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  if (!alerts?.some(a => !a.isRead)) return null;
+/** Shown while any alert is unread, on whichever page: the count is over all alerts, not the visible ones. */
+export function MarkAllReadButton({ version, onDone }: { version: unknown; onDone: () => void }) {
+  const unread = useLoad(() => alertService.unreadCount(), [version]);
+  const [isSaving, setIsSaving] = useState(false);
+  if (!unread.data) return null;
   const markAll = async () => {
-    setBusy(true);
+    setIsSaving(true);
     try {
       await alertService.markAllRead();
       onDone();
-    } catch {
-      toast.error('Could not mark the alerts as read');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not mark the alerts as read');
     } finally {
-      setBusy(false);
+      setIsSaving(false);
     }
   };
-  return <Btn variant="secondary" size="sm" onClick={markAll} disabled={busy}>Mark all as read</Btn>;
+  return <Btn variant="secondary" size="sm" onClick={markAll} disabled={isSaving}>Mark all as read</Btn>;
 }
 
-export function StudentAlerts() {
-  const alerts = useLoad(() => studentService.getAlerts());
+/** A user's alerts, newest first, with an unread filter and pages (US17); shared by students and advisors. */
+export function AlertInbox({ description, load, onOpenStudent }: {
+  description: string;
+  load: (query: AlertQuery) => Promise<Page<AcademicAlert>>;
+  onOpenStudent?: (id: string) => void;
+}) {
+  const params = useListParams();
+  const isUnreadOnly = params.get('isRead') === 'false';
+  const alerts = useLoad(() => load({ isRead: isUnreadOnly ? false : undefined, page: params.page }), [isUnreadOnly, params.page]);
+  usePageInRange(alerts.data?.page, params.setPage);
+  const content = alerts.data?.content;
 
   return (
     <div>
-      <PageHeader
-        title="Alerts"
-        description="Changes in your risk level, absence limits and reminders about your SDU connection"
-        actions={<MarkAllReadButton alerts={alerts.data} onDone={alerts.reload} />}
-      />
+      <PageHeader title="Alerts" description={description} actions={<MarkAllReadButton version={alerts.data} onDone={alerts.reload} />} />
+      <div className="flex gap-1.5 mb-4" role="group" aria-label="Which alerts">
+        {([['all', 'All'], ['unread', 'Unread']] as const).map(([value, label]) => {
+          const isActive = (value === 'unread') === isUnreadOnly;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => params.set('isRead', value === 'unread' ? 'false' : null)}
+              className={cn(
+                'px-2.5 py-1 border rounded-[2px] cursor-pointer text-xs font-inherit transition-colors',
+                isActive ? 'bg-surface-muted text-fg border-border font-medium' : 'bg-transparent text-fg-muted border-border font-normal hover:text-fg'
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
       {alerts.loading && !alerts.data ? <ListSkeleton rows={4} /> : alerts.error
         ? <ErrorBox message={alerts.error} onRetry={alerts.reload} />
-        : <AlertList alerts={alerts.data || []} />}
+        : isUnreadOnly && content?.length === 0
+          ? <EmptyState title="No unread alerts" description="You have read everything." />
+          : (
+            <>
+              <AlertList alerts={content || []} onOpenStudent={onOpenStudent} />
+              {alerts.data && <Pagination page={alerts.data.page} onPage={params.setPage} noun="alerts" />}
+            </>
+          )}
     </div>
+  );
+}
+
+export function StudentAlerts() {
+  return (
+    <AlertInbox
+      description="Changes in your risk level, absence limits and reminders about your SDU connection"
+      load={studentService.getAlerts}
+    />
   );
 }
