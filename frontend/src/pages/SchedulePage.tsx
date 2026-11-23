@@ -6,38 +6,8 @@ import {
 import type { ScheduleEntry } from '../types';
 import { studentService } from '../service';
 import { useLoad, useSduStatus, sduPending, sduFailed, sduDatasetReady, sduUsable } from '../utils';
+import { DAYS, dayNumber, minutes, normalizeTime } from '../utils/schedule';
 import { cn } from '../utils/cn';
-
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-// SDU may send the weekday as a number, an English name, or a Russian / Kazakh name
-const DAY_ALIASES: Record<string, number> = {
-  mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7,
-  пон: 1, вто: 2, сре: 3, чет: 4, пят: 5, суб: 6, вос: 7,
-  пн: 1, вт: 2, ср: 3, чт: 4, пт: 5, сб: 6, вс: 7,
-  дүй: 1, сей: 2, сәр: 3, бей: 4, жұм: 5, сен: 6, жек: 7,
-};
-
-/** 1 = Monday ... 7 = Sunday, 0 when unknown. */
-function dayNumber(day: string | null): number {
-  if (!day) return 0;
-  const value = day.trim().toLowerCase();
-  const numeric = Number(value);
-  if (!Number.isNaN(numeric)) return numeric >= 1 && numeric <= 7 ? numeric : 0;
-  return DAY_ALIASES[value.slice(0, 3)] ?? DAY_ALIASES[value.slice(0, 2)] ?? 0;
-}
-
-/** "9:00" -> "09:00", so times sort as strings. */
-function normalizeTime(time: string | null): string {
-  if (!time) return '';
-  const match = time.trim().match(/^(\d{1,2}):(\d{2})/);
-  return match ? `${match[1].padStart(2, '0')}:${match[2]}` : time.trim();
-}
-
-function minutes(time: string): number {
-  const [h, m] = time.split(':').map(Number);
-  return Number.isNaN(h) || Number.isNaN(m) ? 0 : h * 60 + m;
-}
 
 interface Slot {
   start: string;
