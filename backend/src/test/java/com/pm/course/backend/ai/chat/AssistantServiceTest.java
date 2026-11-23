@@ -135,7 +135,7 @@ class AssistantServiceTest {
 				new StudentContext.Freshness(true, NOW, List.of(), true),
 				new StudentContext.Risk(new BigDecimal("62"), RiskLevel.MEDIUM, NOW, List.of(), List.of()),
 				RiskEvaluator.Config.defaults(), null, List.of(), new StudentContext.Record(null, null, null),
-				List.of(), List.of(), List.of(), List.of());
+				List.of(), List.of(), List.of(), List.of(), List.of());
 	}
 
 	private AiMessage answer() {

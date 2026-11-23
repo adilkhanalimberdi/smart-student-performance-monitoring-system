@@ -53,6 +53,7 @@ public final class StudentContextRenderer {
 		studyPlan(out, context);
 		week(out, context.schedule());
 		alerts(out, context.alerts());
+		notes(out, context.interventions());
 		return out.toString();
 	}
 
@@ -296,6 +297,22 @@ public final class StudentContextRenderer {
 		}
 	}
 
+	/** Only in the advisor's context, and only when there are notes. */
+	private static void notes(StringBuilder out, List<StudentContext.Note> notes) {
+		if (notes == null || notes.isEmpty()) {
+			return;
+		}
+		out.append("\nADVISOR FOLLOW-UPS (newest first, written by advisors)\n");
+		for (StudentContext.Note note : notes) {
+			out.append("- ").append(date(note.createdAt())).append(note.isOpen() ? " (open): " : " (resolved): ")
+					.append(oneLine(note.note()));
+			if (note.outcome() != null) {
+				out.append(" Outcome: ").append(oneLine(note.outcome()));
+			}
+			out.append('\n');
+		}
+	}
+
 	private static String metricName(String metric) {
 		return switch (metric) {
 			case RiskEvaluator.ABSENCE -> "Absences";
@@ -307,6 +324,11 @@ public final class StudentContextRenderer {
 
 	private static String level(RiskLevel level) {
 		return level.name().toLowerCase(Locale.ROOT);
+	}
+
+	/** Free text written by people, on one line, so it cannot look like another line of the context. */
+	private static String oneLine(String value) {
+		return text(value).replaceAll("\\s+", " ");
 	}
 
 	private static String text(String value) {
