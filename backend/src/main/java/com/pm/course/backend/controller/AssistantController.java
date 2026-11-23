@@ -69,6 +69,12 @@ public class AssistantController {
 				.body(ApiResponse.success(assistantService.createConversation(viewer(me), studentId)));
 	}
 
+	/** Clears all of the user's conversations; the daily limit is not reset. */
+	@DeleteMapping("/conversations")
+	public ResponseEntity<ApiResponse<Map<String, Integer>>> deleteAllConversations(@AuthenticationPrincipal CustomUserDetails me) {
+		return ResponseEntity.ok(ApiResponse.success(Map.of("deleted", assistantService.deleteAllConversations(me.getId()))));
+	}
+
 	@DeleteMapping("/conversations/{conversationId}")
 	public ResponseEntity<Void> deleteConversation(@AuthenticationPrincipal CustomUserDetails me, @PathVariable UUID conversationId) {
 		assistantService.deleteConversation(viewer(me), conversationId);

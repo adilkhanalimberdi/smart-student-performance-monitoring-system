@@ -1,4 +1,4 @@
-import type { Absence, ApiRiskLevel, Grade } from '../types';
+import type { Absence, ApiRiskLevel, CourseDetail, Grade } from '../types';
 
 export interface CourseRow {
   year: number;
@@ -49,4 +49,11 @@ export function absenceStatus(percent: number, warn: number, crit: number): { la
   if (percent >= crit) return { label: 'Limit reached', className: 'text-risk-high' };
   if (percent >= warn) return { label: 'Close to the limit', className: 'text-risk-medium' };
   return { label: 'Within the limit', className: 'text-fg-muted' };
+}
+
+/** Which of the two parts makes the course risky, in words. */
+export function courseRiskReason(course: Pick<CourseDetail, 'absenceStatus' | 'riskLevel'>): string {
+  if (course.absenceStatus === 'CRITICAL' || course.absenceStatus === 'WARNING') return 'Because of absences';
+  if (course.riskLevel && course.riskLevel !== 'LOW') return 'Because of the current grade';
+  return 'Grade and absences are fine';
 }
