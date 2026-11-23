@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { RiskLevel } from '../types';
 import { cn } from '../utils/cn';
+import { FROM_APP } from '../utils/useBack';
 
 // ---- Risk badge (left-border style, no pill) ----
 export function RiskIndicator({ level, label }: { level: RiskLevel; label?: boolean }) {
@@ -271,7 +272,7 @@ export function LinkRow({ to, children, riskLevel, className }: {
     // The link handles its own clicks (also Ctrl/Cmd+click for a new tab); selecting text is not a click
     if ((event.target as HTMLElement).closest('a, button, input, select, textarea')) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || window.getSelection()?.toString()) return;
-    navigate(to);
+    navigate(to, { state: FROM_APP });
   };
   return <TR riskLevel={riskLevel} onClick={open} className={className}>{children}</TR>;
 }
@@ -280,6 +281,7 @@ export function CellLink({ to, children }: { to: string; children: React.ReactNo
   return (
     <Link
       to={to}
+      state={FROM_APP}
       className="font-medium text-fg no-underline hover:underline rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {children}

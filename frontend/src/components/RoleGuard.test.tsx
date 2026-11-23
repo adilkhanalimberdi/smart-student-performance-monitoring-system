@@ -10,13 +10,13 @@ function Where() {
   return <div data-testid="where">{location.pathname}|{JSON.stringify(location.state)}</div>;
 }
 
-function renderAt(path: string, role: Role | null) {
+function renderAt(path: string, role: Role | null, previousUser?: string) {
   cleanup();
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/login" element={<Where />} />
-        <Route path="*" element={<RoleGuard role={role}><Where /></RoleGuard>} />
+        <Route path="*" element={<RoleGuard role={role} previousUser={previousUser}><Where /></RoleGuard>} />
       </Routes>
     </MemoryRouter>
   );
@@ -27,6 +27,11 @@ describe('RoleGuard', () => {
   it('sends a visitor to the login page and remembers the page', () => {
     expect(renderAt('/student/courses/Algebra?year=2026&term=1', null))
       .toBe('/login|{"from":"/student/courses/Algebra?year=2026&term=1"}');
+  });
+
+  it('remembers whose session ended on the page', () => {
+    expect(renderAt('/advisor/students/1', null, 'advisor.a'))
+      .toBe('/login|{"from":"/advisor/students/1","fromUser":"advisor.a"}');
   });
 
   it('sends a visitor of the bare address to the login page without a return target', () => {

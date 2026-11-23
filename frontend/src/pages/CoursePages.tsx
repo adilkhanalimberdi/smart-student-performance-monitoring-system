@@ -1,12 +1,12 @@
 import { ArrowLeft } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   PageHeader, RiskIndicator, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState,
   FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, Skeleton, TableSkeleton,
 } from '../components';
 import type { AbsenceLimitCourse, AbsenceStatus, Period } from '../types';
 import { studentService } from '../service';
-import { toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed } from '../utils';
+import { toRiskLevel, useBack, useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed } from '../utils';
 import { cn } from '../utils/cn';
 import { courseRefFromLocation, courseUrl, paths } from '../routes';
 
@@ -51,13 +51,6 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 const dash = <div className="text-[28px] font-semibold text-fg-subtle">—</div>;
 
 // ---- Course detail ----
-
-/** "Back" returns to wherever the course was opened from; a course opened from a link goes back to Courses. */
-function useBack(fallback: string) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  return () => (location.key === 'default' ? navigate(fallback) : navigate(-1));
-}
 
 export function CourseDetailPage() {
   const location = useLocation();
