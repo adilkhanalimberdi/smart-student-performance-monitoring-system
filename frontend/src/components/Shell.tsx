@@ -9,7 +9,7 @@ import {
   LayoutDashboard, ClipboardList, FileText, Bell, CalendarDays,
   Users, Settings, LogOut, ChevronDown, AlertTriangle,
   Sun, Moon, PanelLeftClose, PanelLeftOpen,
-  GraduationCap, BarChart2, Sliders,
+  GraduationCap, BarChart2, Sliders, Sparkles,
 } from 'lucide-react';
 import { homePath, paths } from '../routes';
 
@@ -23,6 +23,7 @@ const navByRole: Record<Role, NavItem[]> = {
     { label: 'Absence Limits', to: paths.studentAbsenceLimits, icon: <AlertTriangle size={15} /> },
     { label: 'Schedule', to: paths.studentSchedule, icon: <CalendarDays size={15} /> },
     { label: 'Transcript', to: paths.studentRecord, icon: <FileText size={15} /> },
+    { label: 'Assistant', to: paths.studentAssistant, icon: <Sparkles size={15} /> },
     { label: 'Alerts', to: paths.notifications, icon: <Bell size={15} />, badge: true },
   ],
   advisor: [

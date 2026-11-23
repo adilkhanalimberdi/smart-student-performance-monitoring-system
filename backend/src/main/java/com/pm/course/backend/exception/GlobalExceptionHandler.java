@@ -101,6 +101,13 @@ public class GlobalExceptionHandler {
 						Map.of("retryAfterSeconds", retryAfterSeconds)));
 	}
 
+	@ExceptionHandler(AssistantException.class)
+	public ResponseEntity<ErrorResponse> handleAssistantException(AssistantException ex) {
+		return ResponseEntity
+				.status(ex.getStatus())
+				.body(ErrorResponse.withCode(ex.getStatus().value(), ex.getMessage(), ex.getCode()));
+	}
+
 	@ExceptionHandler(InsightCooldownException.class)
 	public ResponseEntity<ErrorResponse> handleInsightCooldownException(InsightCooldownException ex) {
 		long retryAfterSeconds = Math.max(1, ex.getRetryAfter().toSeconds());

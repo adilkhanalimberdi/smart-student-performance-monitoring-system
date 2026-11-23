@@ -7,3 +7,5 @@ export * from './RoleGuard';
 export * from './AiPrivacyNote';
 export * from './InsightPanel';
 export * from './list';
+export * from './AssistantChat';
+export * from './SafeText';

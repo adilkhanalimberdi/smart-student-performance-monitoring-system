@@ -13,6 +13,7 @@ export const paths = {
   studentAbsenceLimits: '/student/absence-limits',
   studentSchedule: '/student/schedule',
   studentRecord: '/student/record',
+  studentAssistant: '/student/assistant',
 
   advisorHome: '/advisor',
   advisorStudents: '/advisor/students',
@@ -91,7 +92,7 @@ function toInteger(value: string | null): number | undefined {
   return Number(value);
 }
 
-export const advisorStudentTabs = ['overview', 'grades', 'transcript'] as const;
+export const advisorStudentTabs = ['overview', 'grades', 'transcript', 'assistant'] as const;
 export type AdvisorStudentTab = typeof advisorStudentTabs[number];
 
 export function advisorStudentUrl(studentId: string, tab: AdvisorStudentTab = 'overview'): string {
