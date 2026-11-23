@@ -22,6 +22,8 @@ export function aiPrivacyText(status: Pick<AiStatus, 'provider' | 'isInsightsEna
   ].filter(Boolean).join(' and ');
   const received = 'It receives your synced grades, absences, timetable, transcript, study plan and risk factors'
     + (status.isChatEnabled ? ', and your first name in your own assistant chats' : '')
+    // Advisors' follow-up notes go into the advisor's insight and chats about the student, never into the student's
+    + (status.isInsightsEnabled || status.isChatEnabled ? '; for your advisor also their follow-up notes about you' : '')
     + ', not your email or SDU ID.';
   const freeTier = status.provider === 'GEMINI' ? ' On the free tier Google may use this content to improve its products.' : '';
   return `SSPMS uses ${service} ${uses || 'for its AI features'}. ${received}${freeTier}`;

@@ -6,11 +6,15 @@ import com.pm.course.backend.dto.response.SduStatusResponse;
 import com.pm.course.backend.dto.response.StudentDashboardResponse;
 import com.pm.course.backend.dto.response.StudentSummaryResponse;
 import com.pm.course.backend.exception.ResourceNotFoundException;
+import com.pm.course.backend.model.entity.Intervention;
 import com.pm.course.backend.model.entity.StudentProfile;
+import com.pm.course.backend.repository.InterventionRepository;
 import com.pm.course.backend.repository.StudentProfileRepository;
 import com.pm.course.backend.service.RiskService;
 import com.pm.course.backend.service.StudentDataService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,10 +38,12 @@ public class StudentContextBuilder {
 	static final ZoneId ZONE = ZoneId.of("Asia/Almaty");
 	private static final int TREND_POINTS = 10;
 	private static final int ALERTS = 5;
+	private static final int NOTES = 10;
 
 	private final StudentDataService studentDataService;
 	private final StudentProfileRepository studentProfileRepository;
 	private final RiskService riskService;
+	private final InterventionRepository interventionRepository;
 	private final Clock clock = Clock.system(ZONE);
 
 	@Transactional(readOnly = true)
@@ -70,7 +76,15 @@ public class StudentContextBuilder {
 				studentDataService.getAlerts(studentId).stream()
 						.limit(ALERTS)
 						.map(a -> new StudentContext.Alert(a.title(), a.createdAt(), a.isRead()))
-						.toList());
+						.toList(),
+				audience == Audience.ADVISOR ? notes(studentId) : List.of());
+	}
+
+	/** The newest intervention notes; advisors' private notes never reach the student's own context (§1.5). */
+	private List<StudentContext.Note> notes(UUID studentId) {
+		return interventionRepository.findByStudentId(studentId, PageRequest.of(0, NOTES, Sort.by(Sort.Direction.DESC, "createdAt")))
+				.map(i -> new StudentContext.Note(i.getNote(), i.getCreatedAt(), i.getStatus() == Intervention.Status.OPEN, i.getOutcome()))
+				.getContent();
 	}
 
 	/**

@@ -1,5 +1,11 @@
 package com.pm.course.backend.ai.context;
 
+import com.pm.course.backend.model.entity.Intervention;
+import com.pm.course.backend.repository.InterventionRepository;
+import org.springframework.data.domain.PageImpl;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import com.pm.course.backend.ai.context.StudentContext.Audience;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.entity.StudentProfile;
@@ -47,6 +53,8 @@ class StudentContextTest {
 	private StudentProfileRepository studentProfileRepository;
 	@Mock
 	private RiskService riskService;
+	@Mock
+	private InterventionRepository interventionRepository;
 	@InjectMocks
 	private StudentContextBuilder builder;
 
@@ -96,6 +104,10 @@ class StudentContextTest {
 				new AlertResponse(ALERT_ID, STUDENT_ID, "Your academic risk is now medium", "msg", "RISK_LEVEL_UP", "WARNING",
 						false, Instant.parse("2026-11-19T03:05:00Z"))));
 		when(riskService.loadConfig()).thenReturn(RiskEvaluator.Config.defaults());
+		// Only the advisor's context reads the notes
+		lenient().when(interventionRepository.findByStudentId(eq(STUDENT_ID), any())).thenReturn(new PageImpl<>(List.of(
+				Intervention.builder().studentId(STUDENT_ID).advisorId(ADVISOR_ID).status(Intervention.Status.RESOLVED)
+						.note("Met about Physics 1\nabsences").outcome("Attends labs again").createdAt(Instant.parse("2026-11-10T05:00:00Z")).build())));
 	}
 
 	private String render(Audience audience) {
@@ -110,6 +122,15 @@ class StudentContextTest {
 
 		assertThat(text).doesNotContain("Zarinaqx", "Pii-Lastname", SDU_ID, EMAIL, "leaktest", "Advisorqx", "Contactname",
 				"Teacherqx", "Secretname", STUDENT_ID.toString(), ADVISOR_ID.toString(), ALERT_ID.toString());
+	}
+
+	@Test
+	void advisorNotesReachOnlyTheAdvisorsContextOnOneLine() {
+		stubServices(FULL_NAME);
+
+		assertThat(render(Audience.ADVISOR)).contains("ADVISOR FOLLOW-UPS")
+				.contains("10 Nov 2026 (resolved): Met about Physics 1 absences Outcome: Attends labs again");
+		assertThat(render(Audience.STUDENT)).doesNotContain("FOLLOW-UPS", "Met about Physics");
 	}
 
 	@Test

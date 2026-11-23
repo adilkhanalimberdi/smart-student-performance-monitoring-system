@@ -129,7 +129,7 @@ function NewInterventionForm({ studentId, onCreated }: { studentId: string; onCr
         className="w-full resize-y px-2.5 py-1.5 border border-border rounded-[3px] bg-bg text-fg text-[13px] font-inherit outline-none focus:border-accent"
       />
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] text-fg-subtle">Only advisors see these notes; the student does not.</span>
+        <span className="text-[11px] text-fg-subtle">Notes are visible to advisors, not the student, and used by the AI assistant in your chats about this student.</span>
         <Btn type="submit" variant="primary" size="sm" disabled={isSaving || !note.trim()}>
           <Plus size={13} aria-hidden /> {isSaving ? 'Saving...' : 'Add'}
         </Btn>
