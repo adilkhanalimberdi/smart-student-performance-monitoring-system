@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayHeading, fmtTime, fmtDate, fmtDateTime, fmtGpa, fmtNum, fmtPercent, fmtRelative, fmtRiskScore, fmtShortDateTime, riskLevelText, termLabel } from './format';
+import { dayHeading, fmtTime, fmtDate, fmtDateTime, fmtGpa, fmtNum, fmtPercent, fmtRelative, fmtRiskScore, riskLevelText, termLabel } from './format';
 
 describe('fmtNum', () => {
   it('shows a dash for a missing value, never zero', () => {
@@ -76,7 +76,6 @@ describe('redesign formats', () => {
   });
 
   it('writes times in 24 hours', () => {
-    expect(fmtShortDateTime('2026-11-19T14:02:00', now)).toBe('19 Nov 14:02');
     expect(fmtDateTime('2026-11-19T14:02:00')).toBe('19 Nov 2026, 14:02');
     expect(fmtDate('2026-11-19T14:02:00')).toBe('19 Nov 2026');
   });

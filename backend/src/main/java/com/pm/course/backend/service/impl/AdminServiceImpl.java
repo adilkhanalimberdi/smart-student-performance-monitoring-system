@@ -164,7 +164,9 @@ public class AdminServiceImpl implements AdminService {
 				StudentProfileSpecifications.matches(filter.search()),
 				filter.advisorId() != null ? StudentProfileSpecifications.advisedBy(filter.advisorId()) : null,
 				StudentProfileSpecifications.hasAdvisor(filter.hasAdvisor()),
-				StudentProfileSpecifications.withConnectionStatus(filter.sduStatus(), filter.isNeverConnected()));
+				StudentProfileSpecifications.withConnectionStatus(filter.sduStatus(), filter.isNeverConnected()),
+				filter.isExpiringSoon() ? StudentProfileSpecifications.withAccessEndingSoon(Instant.now()) : null,
+				filter.hasFailedSync() ? StudentProfileSpecifications.withFailedLastSync() : null);
 		Page<StudentProfile> page = studentProfileRepository.findAll(spec,
 				PageRequests.of(filter.page(), filter.size(), order, "userId"));
 		// Connections of this page only, not of every student

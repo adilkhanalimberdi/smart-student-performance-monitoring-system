@@ -17,11 +17,16 @@ const DEFAULT_ABSENCE_CRIT = 25;
 
 /**
  * The sentence under the level in the student's status block, from the part that adds most to the score:
- * "Mainly because of absences in Physics: 22% of classes missed, the limit is 25%."
+ * "Mainly because of absences in Physics: 22% of classes missed, the limit is 25%." The overall level can be
+ * medium while every part is below its own warning, so the sentence follows the overall level, not the part's.
  */
-export function riskSentence(drivers: RiskDriver[]): string {
+export function riskSentence(level: string | null, drivers: RiskDriver[]): string {
   const top = drivers[0];
-  if (!top || top.level === 'LOW') return 'Your grades and absences are within the limits.';
+  const isOverallLow = !level || level.toUpperCase() === 'LOW';
+  if (!top || (isOverallLow && top.level === 'LOW')) return 'Your grades and absences are within the limits.';
+  if (top.level === 'LOW') {
+    return `No single part is past its warning, but together they raise the score; the largest is ${partName(top)}.`;
+  }
   switch (top.metric) {
     case 'ABSENCE':
       return `Mainly because of absences in ${top.course}: ${fmtPercent(top.courseValue)} of classes missed, the limit is ${fmtPercent(top.crit)}.`;
@@ -32,6 +37,12 @@ export function riskSentence(drivers: RiskDriver[]): string {
   }
 }
 
+function partName(driver: RiskDriver): string {
+  if (driver.metric === 'ABSENCE') return `absences in ${driver.course} (${fmtPercent(driver.courseValue)} missed)`;
+  if (driver.metric === 'CURRENT_GRADE') return `current grades (lowest ${driver.course}, ${fmtNum(driver.courseValue)})`;
+  return `the cumulative GPA (${fmtGpa(driver.value)})`;
+}
+
 /** The absence limits of the formula: from the score's absence part, or the defaults. */
 export function absenceLimits(drivers: RiskDriver[]): { warn: number; crit: number } {
   const absence = drivers.find(driver => driver.metric === 'ABSENCE');
@@ -40,8 +51,17 @@ export function absenceLimits(drivers: RiskDriver[]): { warn: number; crit: numb
 
 /** "2.5% left before the limit", or how far over it is. */
 export function absenceMargin(percent: number, crit: number): string {
-  const left = crit - percent;
+  const left = Math.round((crit - percent) * 10) / 10;
+  if (left === 0) return 'At the limit';
   return left > 0 ? `${fmtPercent(left)} left before the limit` : `${fmtPercent(-left)} over the limit`;
+}
+
+/** Why a course is in Needs attention: absences when they are past the warning, otherwise the grade. */
+export function attentionReason(course: CourseStatus, warn: number, crit: number): string {
+  const absences = course.absencePercent;
+  if (absences != null && Number(absences) >= warn) return absenceMargin(Number(absences), crit);
+  if (course.grade != null) return `Low current grade: ${fmtNum(course.grade)}`;
+  return absences != null ? absenceMargin(Number(absences), crit) : 'Course risk is raised';
 }
 
 /** Courses at warning or worse (absences or the course's own risk), riskiest first, at most `limit`. */

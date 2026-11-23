@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Absence, Grade } from '../types';
-import { absenceStatus, mergeCourses, sortCourses } from './courses';
+import { absenceStatus, courseRiskKey, mergeCourses, sortCourses } from './courses';
 
 const grade = (lesson: string, year = 2026, term = 1): Grade =>
   ({ year, term, lesson, grade: 80, letterGrade: null, credits: 5, ects: 6, pfGrade: null, finGrade: null });
@@ -19,6 +19,13 @@ describe('courses', () => {
 
     expect(sortCourses(rows, true).map(r => r.lesson)).toEqual(['Physics', 'Art', 'Calculus']);
     expect(sortCourses(rows, false).map(r => r.lesson)).toEqual(['Art', 'Physics', 'Calculus']);
+  });
+
+  it('puts a course at risk for its grade above one with more absences', () => {
+    const rows = mergeCourses([grade('Calculus'), grade('Physics')], [absence('Calculus', 0), absence('Physics', 12)]);
+    const risk = new Map([[courseRiskKey('Calculus'), 'HIGH' as const]]);
+
+    expect(sortCourses(rows, true, risk).map(r => r.lesson)).toEqual(['Calculus', 'Physics']);
   });
 
   it('names how close absences are to the limit', () => {

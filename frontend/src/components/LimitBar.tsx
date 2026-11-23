@@ -3,7 +3,7 @@ import { fmtPercent } from '../utils/format';
 
 /**
  * Absences against the limit: the bar fills up to the critical limit, with a tick where the warning starts.
- * Shared by Home, Courses and the course page.
+ * Shared by Home and Courses.
  */
 export function LimitBar({ value, warn, crit, className }: { value: number; warn: number; crit: number; className?: string }) {
   const width = crit > 0 ? Math.min(100, Math.max(0, (value / crit) * 100)) : 0;

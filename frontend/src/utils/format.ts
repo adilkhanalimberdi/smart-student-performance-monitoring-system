@@ -47,12 +47,6 @@ export function fmtShortDate(value: string | null | undefined, now: Date = new D
   return date.getFullYear() === now.getFullYear() ? DAY_MONTH.format(date) : DAY_MONTH_YEAR.format(date);
 }
 
-/** "19 Nov 14:02" (24 h). */
-export function fmtShortDateTime(value: string | null | undefined, now: Date = new Date()): string {
-  if (!value) return '—';
-  return `${fmtShortDate(value, now)} ${TIME_24H.format(new Date(value))}`;
-}
-
 /** "just now", "5 min ago", "2 h ago", "3 d ago" within a week; older ones as a short date. */
 export function fmtRelative(value: string | null | undefined, now: Date = new Date()): string {
   if (!value) return '—';

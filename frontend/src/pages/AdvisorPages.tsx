@@ -261,7 +261,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
           {isRiskKnown && (data.riskDrivers ?? []).length > 0 && (
             <section className="mb-8">
               <SectionTitle>How the risk is made</SectionTitle>
-              <p className="m-0 mb-3 text-sm text-fg">{riskSentence(data.riskDrivers ?? [])}</p>
+              <p className="m-0 mb-3 text-sm text-fg">{riskSentence(student.riskLevel, data.riskDrivers ?? [])}</p>
               <RiskDrivers drivers={data.riskDrivers ?? []} isBare />
             </section>
           )}

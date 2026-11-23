@@ -13,7 +13,7 @@ import {
 } from '../../utils';
 import { cn } from '../../utils/cn';
 import { fmtDateTime, fmtGpa, fmtPercent, fmtRiskScore, riskLevelText } from '../../utils/format';
-import { absenceLimits, absenceMargin, coursesNeedingAttention, riskSentence } from '../../utils/riskText';
+import { absenceLimits, attentionReason, coursesNeedingAttention, riskSentence } from '../../utils/riskText';
 import { nextClass } from '../../utils/schedule';
 import { courseUrl, paths } from '../../routes';
 import { CurrentCourses, RiskDrivers, RiskTrend } from '../StudentPages';
@@ -36,6 +36,12 @@ function usePolling(reload: () => void, intervalMs: number) {
   }, [reload, intervalMs]);
 }
 
+/** "Hello, Aruzhan"; just "Home" when SDU sent no name and the account carries the student id instead. */
+function greeting(fullName: string | null | undefined): string {
+  const firstName = fullName?.trim().split(/\s+/)[0];
+  return firstName && !/\d/.test(firstName) ? `Hello, ${firstName}` : 'Home';
+}
+
 function SectionTitle({ children, action }: { children: string; action?: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between mb-2.5">
@@ -45,11 +51,11 @@ function SectionTitle({ children, action }: { children: string; action?: React.R
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-[11px] text-fg-muted">{label}</dt>
-      <dd className="m-0 text-sm font-medium text-fg tabular-nums" title={hint}>{value}</dd>
+      <dd className="m-0 text-sm font-medium text-fg tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -81,7 +87,7 @@ function StatusBlock({ dashboard, isChatEnabled }: { dashboard: StudentDashboard
             <span aria-hidden className={cn('w-2.5 h-2.5 rounded-full shrink-0', LEVEL_DOT[level])} />
             <h2 id="status-title" className="m-0 text-lg font-semibold text-fg">{riskLevelText(student.riskLevel)}</h2>
           </div>
-          <p className="m-0 text-sm text-fg leading-relaxed max-w-[640px]">{riskSentence(drivers)}</p>
+          <p className="m-0 text-sm text-fg leading-relaxed max-w-[640px]">{riskSentence(student.riskLevel, drivers)}</p>
           {!sdu.riskUpToDate && dataDate && (
             <p className="m-0 mt-1 text-xs text-fg-muted">Based on data from {fmtDateTime(dataDate)}.</p>
           )}
@@ -98,8 +104,9 @@ function StatusBlock({ dashboard, isChatEnabled }: { dashboard: StudentDashboard
         <Stat label="GPA" value={fmtGpa(student.cumulativeGpa)} />
         <Stat
           label="Credits"
-          value={student.totalCredits != null ? String(student.totalCredits) : '—'}
-          hint={student.totalEcts != null ? `${student.totalEcts} ECTS` : undefined}
+          value={student.totalCredits != null
+            ? `${student.totalCredits}${student.totalEcts != null ? ` · ${student.totalEcts} ECTS` : ''}`
+            : '—'}
         />
       </dl>
 
@@ -156,9 +163,7 @@ export function NeedsAttention({ dashboard, hasCourseLinks = true }: { dashboard
             <li key={course.lesson}>
               <AttentionItem to={hasCourseLinks ? link(course) : undefined}>
                 <span className="text-sm font-medium truncate">{course.lesson}</span>
-                <span className="text-xs text-fg-muted tabular-nums sm:order-last">
-                  {course.absencePercent != null ? absenceMargin(Number(course.absencePercent), crit) : 'No absence data'}
-                </span>
+                <span className="text-xs text-fg-muted tabular-nums sm:order-last">{attentionReason(course, warn, crit)}</span>
                 {course.absencePercent != null && (
                   <span className="col-span-2 sm:col-span-1 flex items-center gap-2">
                     <LimitBar value={Number(course.absencePercent)} warn={warn} crit={crit} className="flex-1" />
@@ -264,7 +269,7 @@ export function StudentHome() {
   return (
     <div className="fade-in">
       <PageHeader
-        title={student.fullName ? `Hello, ${student.fullName.split(' ')[0]}` : 'Home'}
+        title={greeting(student.fullName)}
         description={[student.program, student.sduStudentId].filter(Boolean).join(' · ')}
         actions={sduUsable(status) ? (
           <div className="flex items-center gap-3">
