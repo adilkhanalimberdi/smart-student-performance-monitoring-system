@@ -5,6 +5,7 @@ import com.pm.course.backend.model.entity.SduSyncDataset;
 import com.pm.course.backend.model.entity.StudentProfile;
 import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.model.enums.SduConnectionStatus;
+import com.pm.course.backend.model.enums.SyncStatus;
 import com.pm.course.backend.util.PageRequests;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Root;
@@ -67,6 +68,31 @@ public final class StudentProfileSpecifications {
 					cb.equal(dataset.get("id").get("studentId"), root.get("userId")),
 					cb.isNotNull(dataset.get("errorCode")));
 			return cb.or(cb.exists(failed), cb.not(cb.exists(usableConnection(root, query, cb, now))));
+		};
+	}
+
+	/** Connected, with SDU access ending within the reminder window: the same students the overview counts. */
+	public static Specification<StudentProfile> withAccessEndingSoon(Instant now) {
+		return (root, query, cb) -> {
+			Subquery<UUID> connection = query.subquery(UUID.class);
+			Root<SduConnection> c = connection.from(SduConnection.class);
+			connection.select(c.get("userId")).where(
+					cb.equal(c.get("userId"), root.get("userId")),
+					cb.equal(c.get("status"), SduConnectionStatus.CONNECTED),
+					cb.between(c.get("expiresAt"), now, now.plus(SduConnection.EXPIRES_SOON_WINDOW)));
+			return cb.exists(connection);
+		};
+	}
+
+	/** The last sync failed: the same students the overview counts. */
+	public static Specification<StudentProfile> withFailedLastSync() {
+		return (root, query, cb) -> {
+			Subquery<UUID> connection = query.subquery(UUID.class);
+			Root<SduConnection> c = connection.from(SduConnection.class);
+			connection.select(c.get("userId")).where(
+					cb.equal(c.get("userId"), root.get("userId")),
+					cb.equal(c.get("lastSyncStatus"), SyncStatus.FAILED));
+			return cb.exists(connection);
 		};
 	}
 

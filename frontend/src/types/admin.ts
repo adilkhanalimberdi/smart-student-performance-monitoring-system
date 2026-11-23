@@ -99,5 +99,9 @@ export interface AdminStudentQuery extends PageParams {
   hasAdvisor?: boolean;
   /** A connection status, or NONE for never connected. */
   sduStatus?: SduConnectionStatus | 'NONE';
+  /** Connected students whose SDU access ends within 3 days. */
+  isExpiringSoon?: boolean;
+  /** Students whose last sync failed. */
+  hasFailedSync?: boolean;
   sort?: 'risk' | 'name';
 }

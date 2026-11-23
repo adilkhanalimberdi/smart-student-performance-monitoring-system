@@ -7,6 +7,7 @@ import com.pm.course.backend.dto.response.AdvisorStudentResponse;
 import com.pm.course.backend.model.entity.*;
 import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.model.enums.SduConnectionStatus;
+import com.pm.course.backend.model.enums.SyncStatus;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.repository.*;
 import com.pm.course.backend.service.AdminService;
@@ -175,27 +176,42 @@ class ListQueriesIntegrationTest {
 
 	@Test
 	void adminFiltersByAdvisorConnectionAndSearch() {
-		AdminStudentFilter unassigned = new AdminStudentFilter(tag, null, false, null, false, "risk", 0, 20);
+		AdminStudentFilter unassigned = new AdminStudentFilter(tag, null, false, null, false, false, false, "risk", 0, 20);
 		assertThat(adminService.getStudents(unassigned).getContent()).extracting("fullName")
 				.containsExactly("Ernar Unassigned " + tag);
 
-		AdminStudentFilter expired = new AdminStudentFilter(tag, null, null, SduConnectionStatus.EXPIRED, false, "risk", 0, 20);
+		AdminStudentFilter expired = new AdminStudentFilter(tag, null, null, SduConnectionStatus.EXPIRED, false, false, false, "risk", 0, 20);
 		assertThat(adminService.getStudents(expired).getContent()).extracting("fullName").containsExactly("Dana Ospan " + tag);
 
-		AdminStudentFilter neverConnected = new AdminStudentFilter(tag, null, null, null, true, "name", 0, 20);
+		AdminStudentFilter neverConnected = new AdminStudentFilter(tag, null, null, null, true, false, false, "name", 0, 20);
 		assertThat(adminService.getStudents(neverConnected).getTotalElements()).isEqualTo(2);
 
-		AdminStudentFilter ofOther = new AdminStudentFilter(null, otherAdvisor.getId(), null, null, false, "risk", 0, 20);
+		AdminStudentFilter ofOther = new AdminStudentFilter(null, otherAdvisor.getId(), null, null, false, false, false, "risk", 0, 20);
 		assertThat(adminService.getStudents(ofOther).getContent()).extracting("fullName").containsExactly("Farida Other " + tag);
 
-		AdminStudentFilter assigned = new AdminStudentFilter(tag, null, true, null, false, "risk", 0, 20);
-		long all = adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, "risk", 0, 20)).getTotalElements();
+		AdminStudentFilter assigned = new AdminStudentFilter(tag, null, true, null, false, false, false, "risk", 0, 20);
+		long all = adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, false, false, "risk", 0, 20)).getTotalElements();
 		assertThat(adminService.getStudents(assigned).getTotalElements()).isEqualTo(all - 1);
 	}
 
 	@Test
+	void adminListsAccessEndingSoonAndFailedSyncs() {
+		StudentProfile ending = student("Gulnar Ending " + tag, "210006", advisor, "20.00", RiskLevel.LOW, true);
+		connections.save(SduConnection.builder().user(ending.getUser()).status(SduConnectionStatus.CONNECTED).accessTokenEnc("enc")
+				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(2, ChronoUnit.DAYS)).build());
+		StudentProfile failed = student("Hamit Failed " + tag, "210007", advisor, "20.00", RiskLevel.LOW, true);
+		connections.save(SduConnection.builder().user(failed.getUser()).status(SduConnectionStatus.CONNECTED).accessTokenEnc("enc")
+				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(30, ChronoUnit.DAYS)).lastSyncStatus(SyncStatus.FAILED).build());
+
+		assertThat(adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, true, false, "name", 0, 20)).getContent())
+				.extracting("fullName").containsExactly("Gulnar Ending " + tag);
+		assertThat(adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, false, true, "name", 0, 20)).getContent())
+				.extracting("fullName").containsExactly("Hamit Failed " + tag);
+	}
+
+	@Test
 	void adminSearchFindsStudentsByProgram() {
-		AdminStudentFilter byProgram = new AdminStudentFilter("computer science " + tag, null, null, null, false, "risk", 0, 20);
+		AdminStudentFilter byProgram = new AdminStudentFilter("computer science " + tag, null, null, null, false, false, false, "risk", 0, 20);
 
 		assertThat(adminService.getStudents(byProgram).getTotalElements()).isEqualTo(students.size());
 	}

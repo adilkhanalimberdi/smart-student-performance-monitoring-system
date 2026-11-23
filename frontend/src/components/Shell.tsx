@@ -7,7 +7,7 @@ import { useMediaQuery } from '../utils/useMediaQuery';
 import { alertService, ALERTS_CHANGED } from '../service/alertService';
 import {
   House, BookOpen, FileText, CalendarDays,
-  Users, Settings, LogOut, ChevronDown, AlertTriangle,
+  Users, Settings, LogOut, ChevronDown,
   Sun, Moon, PanelLeftClose, PanelLeftOpen,
   GraduationCap, BarChart2, Sliders, Sparkles,
 } from 'lucide-react';
@@ -22,7 +22,6 @@ const navByRole: Record<Role, NavItem[]> = {
   student: [
     { label: 'Home', to: paths.studentHome, icon: <House size={15} />, end: true },
     { label: 'Courses', to: paths.studentCourses, icon: <BookOpen size={15} /> },
-    { label: 'Absence limits', to: paths.studentAbsenceLimits, icon: <AlertTriangle size={15} /> },
     { label: 'Schedule', to: paths.studentSchedule, icon: <CalendarDays size={15} /> },
     { label: 'Record', to: paths.studentRecord, icon: <FileText size={15} /> },
     { label: 'Assistant', to: paths.studentAssistant, icon: <Sparkles size={15} /> },

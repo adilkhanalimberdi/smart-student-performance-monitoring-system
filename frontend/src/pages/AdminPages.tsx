@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import {
   X,
   Copy,
@@ -12,8 +13,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import {
-  PageHeader, StatRow, Table, TR, TD, Divider, Btn, Input, Select, EmptyState, RiskIndicator,
-  LoadingBox, ErrorBox, SduSyncSummary, SearchInput, Pagination,
+  PageHeader, Table, TR, TD, Divider, Btn, Input, Select, EmptyState, RiskIndicator,
+  LoadingBox, ErrorBox, SduSyncSummary, SearchInput, Pagination, Skeleton, TableSkeleton,
 } from '../components';
 import type {
   AdminOverviewStats,
@@ -29,6 +30,8 @@ import type {
 import { adminService } from '../service';
 import { toRiskLevel, useLoad, useListParams, usePageInRange, fmtNum, fmtDateTime, datasetNames, datasetError, sduUsable } from '../utils';
 import { cn } from '../utils/cn';
+import { fmtRelative } from '../utils/format';
+import { paths } from '../routes';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -159,6 +162,96 @@ export function CreateUserModal({
 // ==========================================
 // 1. Admin Overview
 // ==========================================
+/** A counter that opens the Students list filtered to what it counts. */
+function Counter({ label, value, to, tone }: { label: string; value: number; to?: string; tone?: 'warn' | 'bad' }) {
+  const number = (
+    <span className={cn('block text-2xl font-semibold tabular-nums', value > 0 && tone === 'bad' ? 'text-risk-high' : value > 0 && tone === 'warn' ? 'text-risk-medium' : 'text-fg')}>
+      {value}
+    </span>
+  );
+  const body = <>{number}<span className="block text-xs text-fg-muted mt-0.5">{label}</span></>;
+  if (!to) return <div className="p-4">{body}</div>;
+  return (
+    <Link to={to} className="block p-4 no-underline hover:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+      {body}
+    </Link>
+  );
+}
+
+/** A short list of students who need the admin, each with Sync now (US20). */
+function AttentionTable({ title, emptyText, query, describe, moreTo }: {
+  title: string;
+  emptyText: string;
+  query: AdminStudentQuery;
+  describe: (student: AdminStudent) => string;
+  moreTo: string;
+}) {
+  const students = useLoad(() => adminService.getStudents({ ...query, size: 10 }), [JSON.stringify(query)]);
+  const [syncingIds, setSyncingIds] = useState<Set<string>>(new Set());
+
+  const sync = async (student: AdminStudent) => {
+    setSyncingIds(ids => new Set(ids).add(student.id));
+    try {
+      await adminService.syncStudent(student.id);
+      toast.success(`Sync started for ${student.fullName}`);
+      students.reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not start sync');
+    } finally {
+      setSyncingIds(ids => { const next = new Set(ids); next.delete(student.id); return next; });
+    }
+  };
+
+  const total = students.data?.page.totalElements ?? 0;
+  return (
+    <section className="mb-8">
+      <div className="flex items-baseline justify-between mb-2.5">
+        <h2 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{title}{students.data ? ` · ${total}` : ''}</h2>
+        {total > 10 && <Link to={moreTo} className="text-xs text-accent no-underline hover:underline">See all</Link>}
+      </div>
+      {students.loading && !students.data ? (
+        <div className="border border-border rounded-[3px] bg-surface"><TableSkeleton headers={['Student', 'Why', 'Action']} rows={3} /></div>
+      ) : students.error ? (
+        <ErrorBox message={students.error} onRetry={students.reload} />
+      ) : (students.data?.content.length ?? 0) === 0 ? (
+        <p className="m-0 text-sm text-fg-muted">{emptyText}</p>
+      ) : (
+        <Table headers={['Student', 'Why', '']}>
+          {students.data!.content.map(student => (
+            <TR key={student.id}>
+              <TD>
+                <Link to={`${paths.adminStudents}?search=${encodeURIComponent(student.sduStudentId || student.fullName)}`} className="font-medium text-fg no-underline hover:underline">
+                  {student.fullName}
+                </Link>
+                <div className="text-xs text-fg-muted">{[student.sduStudentId, student.advisorName].filter(Boolean).join(' · ') || '—'}</div>
+              </TD>
+              <TD muted><span className="text-xs">{describe(student)}</span></TD>
+              <TD>
+                <Btn
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => sync(student)}
+                  disabled={student.syncing || syncingIds.has(student.id) || student.sduStatus !== 'CONNECTED'}
+                  title={student.sduStatus !== 'CONNECTED' ? 'The student must sign in with SDU again' : 'Sync now'}
+                >
+                  <RefreshCw size={12} className={cn(syncingIds.has(student.id) && 'animate-spin')} />
+                  {student.syncing || syncingIds.has(student.id) ? 'Syncing' : 'Sync now'}
+                </Btn>
+              </TD>
+            </TR>
+          ))}
+        </Table>
+      )}
+    </section>
+  );
+}
+
+function failedText(student: AdminStudent): string {
+  const what = student.failedDatasets.length > 0 ? student.failedDatasets.map(name => datasetNames[name]).join(', ') : 'Sync';
+  return `${what} failed ${fmtRelative(student.lastSyncAt)}`;
+}
+
+/** Admin Overview (UX_REDESIGN §3.8): counters, then who needs attention, with Sync now. */
 export function AdminOverview() {
   const { data: stats, error, loading, reload } = useLoad<AdminOverviewStats>(() => adminService.getOverviewStats());
 
@@ -166,7 +259,7 @@ export function AdminOverview() {
     <div>
       <PageHeader
         title="Overview"
-        description="System status"
+        description="Accounts, SDU connections and risk across the university"
         actions={
           <Btn variant="secondary" size="sm" onClick={reload} disabled={loading}>
             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
@@ -176,31 +269,38 @@ export function AdminOverview() {
       />
 
       {loading && !stats ? (
-        <LoadingBox label="Loading system overview..." />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-border border border-border rounded-[3px] overflow-hidden mb-8">
+          {Array.from({ length: 8 }, (_, i) => <div key={i} className="bg-surface p-4"><Skeleton className="h-7 w-10 mb-1.5" /><Skeleton className="h-3 w-24" /></div>)}
+        </div>
       ) : error ? (
         <ErrorBox message={error} onRetry={reload} />
       ) : stats ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-7">
-          <div className="bg-surface border border-border rounded-[3px] p-5">
-            <Divider label="Users" />
-            <StatRow label="Students" value={stats.studentCount} />
-            <StatRow label="Academic Advisors" value={stats.advisorCount} />
-            <StatRow label="Administrators" value={stats.adminCount} />
-            <StatRow label="Active accounts" value={stats.activeAccountsCount} sub={`of ${stats.totalAccountsCount}`} />
-            <StatRow label="Students without advisor" value={stats.unassignedStudentsCount} />
-          </div>
-
-          <div className="bg-surface border border-border rounded-[3px] p-5">
-            <Divider label="SDU & Risk" />
-            <StatRow label="Connected to SDU" value={stats.sduConnectedCount} sub={`of ${stats.studentCount}`} />
-            <StatRow label="Need to reconnect SDU" value={stats.sduReconnectNeededCount} />
-            <StatRow label="SDU access ends within 3 days" value={stats.sduExpiringSoonCount} />
-            <StatRow label="Last sync failed" value={stats.syncFailedCount} />
-            <StatRow label="Students at HIGH risk" value={stats.highRiskStudentsCount} />
-            <StatRow label="Students at MEDIUM risk" value={stats.mediumRiskStudentsCount} />
-          </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-border border border-border rounded-[3px] overflow-hidden mb-8 [&>*]:bg-surface">
+          <Counter label={`Connected to SDU, of ${stats.studentCount} students`} value={stats.sduConnectedCount} to={`${paths.adminStudents}?sduStatus=CONNECTED`} />
+          <Counter label="Need to reconnect SDU" value={stats.sduReconnectNeededCount} to={`${paths.adminStudents}?sduStatus=RECONNECT_REQUIRED`} tone="warn" />
+          <Counter label="Last sync failed" value={stats.syncFailedCount} tone="bad" />
+          <Counter label="SDU access ends within 3 days" value={stats.sduExpiringSoonCount} tone="warn" />
+          <Counter label="High risk" value={stats.highRiskStudentsCount} tone="bad" />
+          <Counter label="Medium risk" value={stats.mediumRiskStudentsCount} tone="warn" />
+          <Counter label="Students without an advisor" value={stats.unassignedStudentsCount} to={`${paths.adminStudents}?hasAdvisor=false`} tone="warn" />
+          <Counter label={`Active accounts, of ${stats.totalAccountsCount}`} value={stats.activeAccountsCount} to={paths.adminStaff} />
         </div>
       ) : null}
+
+      <AttentionTable
+        title="Access ends within 3 days"
+        emptyText="No student's SDU access ends in the next 3 days."
+        query={{ isExpiringSoon: true, sort: 'name' }}
+        describe={student => `Access ends ${fmtDateTime(student.sduExpiresAt)}; the student should sign in with SDU again`}
+        moreTo={paths.adminStudents}
+      />
+      <AttentionTable
+        title="Last sync failed"
+        emptyText="Every student's last sync worked."
+        query={{ hasFailedSync: true, sort: 'name' }}
+        describe={failedText}
+        moreTo={paths.adminStudents}
+      />
     </div>
   );
 }

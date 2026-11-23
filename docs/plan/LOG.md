@@ -55,3 +55,13 @@ review fixes: errors on reload are shown, a page past the end moves back, deacti
 filter, 400 for malformed query values, program search, one name per filter across URL, API and code (`search`,
 `isDataStale`, `isRead`, `hasAdvisor`, `sduStatus`, `isActive`). The local `postgre_db` container had disappeared
 after the reboot; it was recreated from `docker-compose.db.yaml` on the existing volume, no data lost.
+
+**23.11.26: WP-3.1 (PR #46), WP-3.2-3.4 (PR #47).** Shell on production: SPMS wordmark, data chip, bell, new menus,
+§5 formats. Student Home rebuilt around one status block (level, main reason with course and limit, What can I
+do?), Needs attention, next class; Courses absorbs Absence limits (old URL redirects) with server course risk;
+Record with semester GPA (earned credits counted like the backend) and plan progress; notifications by day.
+Advisor student page: risk and freshness under the name, tabs Overview/Courses/Record/Assistant (old tab URLs
+redirect). Admin Overview: counters linking to filtered lists, and the US20 lists (access ending within the
+3-day reminder window, which the counter already used, not 7 days; failed last syncs) with Sync now. Deviation:
+the risk chart colors points by level instead of level bands, because students cannot read the level thresholds
+(admin-only config). The wmux browser window was minimized, so no screenshots this time; checks were by DOM.
