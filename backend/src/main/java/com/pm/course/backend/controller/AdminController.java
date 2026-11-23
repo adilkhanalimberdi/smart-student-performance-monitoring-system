@@ -2,6 +2,7 @@ package com.pm.course.backend.controller;
 
 import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
 import com.pm.course.backend.dto.request.AdminCreateUserRequest;
+import com.pm.course.backend.dto.request.AdminUpdateUserRequest;
 import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.enums.UserRole;
@@ -58,6 +59,15 @@ public class AdminController {
 	) {
 		AdminUserResponse created = adminService.createUser(request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(created));
+	}
+
+	/** Edits a staff account's full name and email (US3). */
+	@PatchMapping("/users/{userId}")
+	public ResponseEntity<ApiResponse<AdminUserResponse>> updateUser(
+			@PathVariable UUID userId,
+			@Valid @RequestBody AdminUpdateUserRequest request
+	) {
+		return ResponseEntity.ok(ApiResponse.success(adminService.updateUser(userId, request)));
 	}
 
 	@PatchMapping("/users/{userId}/toggle-status")

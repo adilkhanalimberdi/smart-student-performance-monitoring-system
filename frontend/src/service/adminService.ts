@@ -29,6 +29,11 @@ export const adminService = {
     return response.data.data;
   },
 
+  /** Changes a staff account's full name and email (US3). */
+  async updateUser(userId: string, payload: { fullName: string; email: string }): Promise<AdminUser> {
+    const response = await apiClient.patch<ApiResponse<AdminUser>>(`/admin/users/${userId}`, payload);
+    return response.data.data;
+  },
   async createUser(payload: CreateUserPayload): Promise<AdminUser> {
     const response = await apiClient.post<ApiResponse<AdminUser>>('/admin/users', payload);
     return response.data.data;
