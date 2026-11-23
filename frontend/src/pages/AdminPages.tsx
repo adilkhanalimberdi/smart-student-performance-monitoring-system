@@ -5,6 +5,7 @@ import {
   X,
   Copy,
   KeyRound,
+  Pencil,
   Plus,
   RefreshCw,
   UserCheck,
@@ -152,6 +153,56 @@ export function CreateUserModal({
             <Btn variant="primary" type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Creating...' : 'Create Account'}
             </Btn>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/** Edits a staff account's full name and email (US3); username and role stay. */
+function EditUserModal({ user, onClose, onSaved }: { user: AdminUser; onClose: () => void; onSaved: () => void }) {
+  const [fullName, setFullName] = useState(user.fullName);
+  const [email, setEmail] = useState(user.email || '');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim() || !email.trim()) {
+      toast.error('Full name and email are required');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await adminService.updateUser(user.id, { fullName: fullName.trim(), email: email.trim() });
+      toast.success(`Saved ${fullName.trim()}`);
+      onSaved();
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not save the account');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="edit-user-title">
+      <div className="bg-surface border border-border rounded-[4px] shadow-md w-full max-w-md my-auto">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+          <div>
+            <h2 id="edit-user-title" className="m-0 text-sm font-semibold text-fg">Edit account</h2>
+            <p className="m-0 text-xs text-fg-muted mt-0.5">{user.username} · {user.role.charAt(0) + user.role.slice(1).toLowerCase()}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-fg-muted hover:text-fg p-1 rounded-[3px] bg-transparent border-0 cursor-pointer hover:bg-surface-muted">
+            <X size={16} />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <Input label="Full Name" value={fullName} onChange={setFullName} required />
+          <Input label="Email Address" type="email" value={email} onChange={setEmail} required />
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <Btn variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Btn>
+            <Btn variant="primary" type="submit" disabled={isSaving}>{isSaving ? 'Saving...' : 'Save'}</Btn>
           </div>
         </form>
       </div>
@@ -321,6 +372,7 @@ export function UserManagement() {
   const users = data?.content || [];
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [resetResult, setResetResult] = useState<AdminPasswordReset | null>(null);
+  const [editing, setEditing] = useState<AdminUser | null>(null);
   const handleRefresh = reload;
 
   const handleToggleStatus = async (user: AdminUser) => {
@@ -365,6 +417,7 @@ export function UserManagement() {
       />
 
       <CreateUserModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onUserCreated={handleRefresh} />
+      {editing && <EditUserModal key={editing.id} user={editing} onClose={() => setEditing(null)} onSaved={reload} />}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -421,6 +474,11 @@ export function UserManagement() {
               </TD>
               <TD>
                 <div className="flex gap-1">
+                  {user.role !== 'STUDENT' && (
+                    <Btn variant="ghost" size="sm" onClick={() => setEditing(user)}>
+                      <Pencil size={12} className="inline mr-1" />Edit
+                    </Btn>
+                  )}
                   {user.role !== 'STUDENT' && (
                     <Btn variant="ghost" size="sm" onClick={() => handleResetPassword(user)}>
                       <KeyRound size={12} className="inline mr-1" />Reset password

@@ -32,7 +32,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 3.1 | UI shell | `feat/ui-shell` | Done | #46 |
 | 3.2 | Student pages | `feat/ui-student`, `feat/ui-course-settings` | Done | #47, #48 |
 | 3.3 | Advisor pages | `feat/ui-student` | Done (Schedule, Interventions tabs wait for WP-2.2/2.3) | #47 |
-| 3.4 | Admin pages, Settings | `feat/ui-student`, `feat/ui-course-settings` | In progress (staff edit left) | #47, #48 |
+| 3.4 | Admin pages, Settings | `feat/ui-student`, `feat/ui-course-settings`, `feat/staff-edit` | Done | #47, #48, #49 |
 | 4.1 | Assistant backend | `feat/assistant` | Done | #44 |
 | 4.2 | Assistant UI | `feat/assistant` | Done | #44 |
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
