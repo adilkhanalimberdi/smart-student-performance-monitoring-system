@@ -6,36 +6,36 @@ import { cn } from '../utils/cn';
 import { useMediaQuery } from '../utils/useMediaQuery';
 import { alertService, ALERTS_CHANGED } from '../service/alertService';
 import {
-  LayoutDashboard, ClipboardList, FileText, Bell, CalendarDays,
+  House, BookOpen, FileText, CalendarDays,
   Users, Settings, LogOut, ChevronDown, AlertTriangle,
   Sun, Moon, PanelLeftClose, PanelLeftOpen,
   GraduationCap, BarChart2, Sliders, Sparkles,
 } from 'lucide-react';
 import { homePath, paths } from '../routes';
+import { DataChip, NotificationBell } from './header';
 
 /** `end`: active only on exactly this URL (role homes), otherwise also on the pages below it. */
-type NavItem = { label: string; to: string; icon: React.ReactNode; end?: boolean; badge?: boolean };
+type NavItem = { label: string; to: string; icon: React.ReactNode; end?: boolean };
 
+// Alerts are not a menu item: the bell in the header opens them (UX_REDESIGN §2)
 const navByRole: Record<Role, NavItem[]> = {
   student: [
-    { label: 'Dashboard', to: paths.studentHome, icon: <LayoutDashboard size={15} />, end: true },
-    { label: 'Grades & Absences', to: paths.studentCourses, icon: <ClipboardList size={15} /> },
-    { label: 'Absence Limits', to: paths.studentAbsenceLimits, icon: <AlertTriangle size={15} /> },
+    { label: 'Home', to: paths.studentHome, icon: <House size={15} />, end: true },
+    { label: 'Courses', to: paths.studentCourses, icon: <BookOpen size={15} /> },
+    { label: 'Absence limits', to: paths.studentAbsenceLimits, icon: <AlertTriangle size={15} /> },
     { label: 'Schedule', to: paths.studentSchedule, icon: <CalendarDays size={15} /> },
-    { label: 'Transcript', to: paths.studentRecord, icon: <FileText size={15} /> },
+    { label: 'Record', to: paths.studentRecord, icon: <FileText size={15} /> },
     { label: 'Assistant', to: paths.studentAssistant, icon: <Sparkles size={15} /> },
-    { label: 'Alerts', to: paths.notifications, icon: <Bell size={15} />, badge: true },
   ],
   advisor: [
     // Not `end`: also active on a student's page, which belongs to the list
-    { label: 'My Students', to: paths.advisorHome, icon: <LayoutDashboard size={15} /> },
-    { label: 'Alerts', to: paths.notifications, icon: <Bell size={15} />, badge: true },
+    { label: 'Students', to: paths.advisorHome, icon: <Users size={15} /> },
   ],
   admin: [
     { label: 'Overview', to: paths.adminHome, icon: <BarChart2 size={15} />, end: true },
     { label: 'Students', to: paths.adminStudents, icon: <GraduationCap size={15} /> },
-    { label: 'Staff Accounts', to: paths.adminStaff, icon: <Users size={15} /> },
-    { label: 'Risk Settings', to: paths.adminRiskFormula, icon: <Sliders size={15} /> },
+    { label: 'Staff', to: paths.adminStaff, icon: <Users size={15} /> },
+    { label: 'Risk formula', to: paths.adminRiskFormula, icon: <Sliders size={15} /> },
   ],
 };
 
@@ -131,19 +131,22 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
           >
             {sidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
           </button>
-          <Link to={homePath(role)} className="flex items-center gap-2.5 min-w-0 no-underline">
-            <img
-              src="/favicon.svg"
-              alt="SPMS Logo"
-              className="w-[18px] h-[18px] mr-0.5 block shrink-0"
-            />
-            <span className="hidden md:inline font-semibold text-sm tracking-wide text-fg truncate">
-              Smart Student Performance Monitoring System
-            </span>
+          {/* The SPMS wordmark: plain text, small (DESIGN.md §4) */}
+          <Link
+            to={homePath(role)}
+            className="no-underline text-fg font-semibold text-[15px] tracking-[0.08em] leading-none px-1 py-1 rounded-[3px] hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            aria-label="SPMS, home"
+          >
+            SPMS
           </Link>
+          <span aria-hidden className="hidden sm:block w-px h-4 bg-border" />
+          <span className="hidden sm:inline text-xs text-fg-muted whitespace-nowrap">{roleLabels[role]}</span>
+          {role === 'student' && <DataChip pathname={pathname} />}
         </div>
 
         <div className="flex items-center gap-2">
+          {role !== 'admin' && <NotificationBell role={role} unread={unread} />}
+
           {/* Theme toggle */}
           <button
             onClick={onToggleDark}
@@ -222,14 +225,6 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
                     <>
                       <span className={isActive ? 'opacity-100' : 'opacity-65'}>{item.icon}</span>
                       {item.label}
-                      {item.badge && unread > 0 && (
-                        <span
-                          className="ml-auto min-w-[18px] px-1.5 py-px rounded-full bg-risk-high text-white text-[10px] font-semibold text-center leading-4"
-                          aria-label={`${unread} unread alerts`}
-                        >
-                          {unread > 99 ? '99+' : unread}
-                        </span>
-                      )}
                     </>
                   )}
                 </NavLink>
