@@ -202,6 +202,21 @@ export interface AdvisorStudent {
   lastSuccessAt: string | null;
   /** The SDU connection does not work or a dataset failed, so the data may be old. */
   isDataStale: boolean;
+  /** Interventions (US19) not resolved yet. */
+  openInterventionCount: number;
+}
+
+/** An advisor's logged follow-up with a student (US19). */
+export interface Intervention {
+  id: string;
+  studentId: string;
+  studentName: string | null;
+  advisorName: string | null;
+  note: string;
+  status: 'OPEN' | 'RESOLVED';
+  outcome: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
 }
 
 export interface AdviseeQuery extends PageParams {

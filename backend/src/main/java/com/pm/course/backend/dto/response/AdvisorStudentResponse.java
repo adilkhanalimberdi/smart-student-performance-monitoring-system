@@ -32,7 +32,9 @@ public record AdvisorStudentResponse(
 		SduConnectionStatus sduStatus,
 		Instant lastSyncAt,
 		Instant lastSuccessAt,
-		boolean isDataStale
+		boolean isDataStale,
+		/* Interventions (US19) not resolved yet */
+		long openInterventionCount
 ) {
 
 	/**
