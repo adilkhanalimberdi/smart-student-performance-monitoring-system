@@ -26,7 +26,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 1.4 | Vitest setup | `test/frontend-vitest` | Done | #39 |
 | 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | Done | #41, #42, #43 |
 | 2.4 | Paging and search (US16, US17) | `feat/paging-search` | Done | #45 |
-| 2.2 | US19 interventions | `feat/us19-interventions` | In review | #50 |
+| 2.2 | US19 interventions | `feat/us19-interventions`, `feat/ai-intervention-notes` | Done | #50, #51 |
 | 2.3 | Advisor parity (US11) | `feat/advisor-student-views` | Todo | |
 | 2.5 | US10 semester GPA, US20 lists, US3 edit staff | 3 branches | Todo | |
 | 3.1 | UI shell | `feat/ui-shell` | Done | #46 |

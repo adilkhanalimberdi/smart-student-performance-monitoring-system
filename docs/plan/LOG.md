@@ -70,6 +70,5 @@ the risk chart colors points by level instead of level bands, because students c
 the course risk; Settings can clear all assistant conversations (daily usage kept); staff name/email edit (US3).
 US19: V12 (updated_at, status check, indexes), log per student (open first), resolve with outcome, Follow-ups page
 of the advisor's open entries, open count in the roster; only the currently assigned advisor reads or writes.
-Deviation: the notes are not yet given to the AI assistant (AI_ASSISTANT §1.5), so the hint under the note says
-"Only advisors see these notes" instead of mentioning the assistant; adding them to the advisor's context is a small
-follow-up. Production had no rows in `interventions` before V12 (checked read-only).
+PR #51 gives the newest notes to the advisor's chat and insight context (§1.5), never to the student's own chat;
+the advisor's chat notice, the hint under the note and the students' privacy note say so. Production had no rows in `interventions` before V12 (checked read-only).
