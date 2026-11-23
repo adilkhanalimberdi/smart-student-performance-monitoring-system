@@ -1,12 +1,14 @@
 import { ArrowLeft } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  PageHeader, RiskIndicator, Table, TR, TD, Divider, EmptyState,
+  PageHeader, RiskIndicator, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState,
   FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, Skeleton, TableSkeleton,
 } from '../components';
-import type { AbsenceLimitCourse, AbsenceStatus, CourseRef, Page } from '../types';
+import type { AbsenceLimitCourse, AbsenceStatus, Period } from '../types';
 import { studentService } from '../service';
 import { toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed } from '../utils';
 import { cn } from '../utils/cn';
+import { courseRefFromLocation, courseUrl, paths } from '../routes';
 
 const SCHEDULE_HEADERS = ['Day', 'Time', 'Type', 'Room', 'Teacher'];
 const LIMIT_HEADERS = ['Course', 'Absences', 'Limit used', 'Left before limit', 'Status'];
@@ -50,11 +52,17 @@ const dash = <div className="text-[28px] font-semibold text-fg-subtle">—</div>
 
 // ---- Course detail ----
 
-export function CourseDetailPage({ course, onBack, onNavigate }: {
-  course: CourseRef | null;
-  onBack: () => void;
-  onNavigate: (p: Page) => void;
-}) {
+/** "Back" returns to wherever the course was opened from; a course opened from a link goes back to Courses. */
+function useBack(fallback: string) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return () => (location.key === 'default' ? navigate(fallback) : navigate(-1));
+}
+
+export function CourseDetailPage() {
+  const location = useLocation();
+  const course = courseRefFromLocation(location.pathname, location.search);
+  const onBack = useBack(paths.studentCourses);
   const { data, error, loading, reload } = useLoad(
     () => (course ? studentService.getCourse(course) : Promise.resolve(null)),
     [course?.lesson, course?.year, course?.term]
@@ -65,7 +73,7 @@ export function CourseDetailPage({ course, onBack, onNavigate }: {
       onClick={onBack}
       className="inline-flex items-center gap-1 bg-transparent border-0 p-0 mb-4 text-xs text-accent cursor-pointer font-inherit hover:underline"
     >
-      <ArrowLeft size={12} /> Back to grades
+      <ArrowLeft size={12} /> Back
     </button>
   );
 
@@ -73,7 +81,7 @@ export function CourseDetailPage({ course, onBack, onNavigate }: {
     return (
       <div>
         {back}
-        <EmptyState title="No course selected" description="Open a course from the Dashboard or Grades & Absences." />
+        <EmptyState title="Course not found" description="This link does not point to a course. Open one from the Dashboard or Grades & Absences." />
       </div>
     );
   }
@@ -198,27 +206,25 @@ export function CourseDetailPage({ course, onBack, onNavigate }: {
         <EmptyState title="Not in your study plan" description="SDU's curriculum has no entry matching this course." />
       )}
 
-      <button
-        onClick={() => onNavigate('student-transcript')}
-        className="bg-transparent border-0 p-0 text-xs text-accent cursor-pointer font-inherit hover:underline"
-      >
+      <Link to={paths.studentRecord} className="text-xs text-accent no-underline hover:underline">
         Open full transcript and study plan
-      </button>
+      </Link>
     </div>
   );
 }
 
 // ---- Absence limit tracker ----
 
-function LimitRow({ course, criticalPercent, onOpen }: {
+function LimitRow({ course, criticalPercent, period }: {
   course: AbsenceLimitCourse;
   criticalPercent: number;
-  onOpen: (ref: CourseRef) => void;
+  period: Period | null;
 }) {
   const level = course.status === 'CRITICAL' ? 'high' : course.status === 'WARNING' ? 'medium' : 'low';
+  const to = courseUrl({ lesson: course.lesson, year: period?.year, term: period?.term });
   return (
-    <TR riskLevel={level} onClick={() => onOpen({ lesson: course.lesson })}>
-      <TD><span className="font-medium text-fg">{course.lesson}</span></TD>
+    <LinkRow to={to} riskLevel={level}>
+      <TD><CellLink to={to}>{course.lesson}</CellLink></TD>
       <TD mono>{fmtNum(course.absencePercent, 0)}%</TD>
       <TD>
         <div className="flex items-center gap-2">
@@ -230,11 +236,11 @@ function LimitRow({ course, criticalPercent, onOpen }: {
         {course.status === 'CRITICAL' ? `Over the ${fmtNum(criticalPercent, 0)}% limit` : `${fmtNum(course.remainingPercent, 0)}%`}
       </TD>
       <TD><StatusLabel status={course.status} /></TD>
-    </TR>
+    </LinkRow>
   );
 }
 
-export function AbsenceTracker({ onOpenCourse }: { onOpenCourse: (ref: CourseRef) => void }) {
+export function AbsenceTracker() {
   const limits = useLoad(() => studentService.getAbsenceLimits());
   const sdu = useSduStatus(limits.reload);
   const manual = useManualSync(limits.reload);
@@ -277,7 +283,7 @@ export function AbsenceTracker({ onOpenCourse }: { onOpenCourse: (ref: CourseRef
         </div>
         <Table headers={LIMIT_HEADERS}>
           {courses.map(c => (
-            <LimitRow key={c.lesson} course={c} criticalPercent={data.criticalPercent} onOpen={onOpenCourse} />
+            <LimitRow key={c.lesson} course={c} criticalPercent={data.criticalPercent} period={data.period} />
           ))}
         </Table>
         <p className="text-[11px] text-fg-subtle mt-2">

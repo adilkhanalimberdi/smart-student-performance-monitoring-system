@@ -10,7 +10,8 @@ import toast from 'react-hot-toast';
 import { cn } from '../utils/cn';
 
 interface LoginProps {
-  onLogin: (role: Role) => void;
+  /** Called after a successful staff sign-in; the router already sends the user on. */
+  onLogin?: (role: Role) => void;
   dark: boolean;
   onToggleDark: () => void;
   initialError?: string | null;
@@ -77,7 +78,7 @@ export function Login({ onLogin, dark, onToggleDark, initialError }: LoginProps)
     try {
       const authUser = await login({ username: username.trim(), password: password.trim() });
       toast.success(`Welcome back, ${authUser.fullName || authUser.username}!`);
-      onLogin(toDesignRole(authUser.role));
+      onLogin?.(toDesignRole(authUser.role));
     } catch (err: unknown) {
       let serverMsg: string | undefined;
       if (axios.isAxiosError(err)) {
