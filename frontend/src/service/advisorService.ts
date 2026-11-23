@@ -10,6 +10,7 @@ import type {
   Page,
   Dataset,
   Grade,
+  Intervention,
   StudentDashboard,
   TranscriptRecord,
 } from '../types';
@@ -26,6 +27,16 @@ export const advisorService = {
   getGrades: (id: string) => get<Dataset<Grade>>(`/advisor/students/${id}/grades`),
   getAbsences: (id: string) => get<Dataset<Absence>>(`/advisor/students/${id}/absences`),
   getTranscript: (id: string) => get<Dataset<TranscriptRecord>>(`/advisor/students/${id}/transcript`),
+  getInterventions: (id: string, page = 0) => get<Page<Intervention>>(`/advisor/students/${id}/interventions`, { page }),
+  getOpenInterventions: (page = 0) => get<Page<Intervention>>('/advisor/interventions', { page }),
+  async createIntervention(studentId: string, note: string): Promise<Intervention> {
+    const response = await apiClient.post<ApiResponse<Intervention>>(`/advisor/students/${studentId}/interventions`, { note });
+    return response.data.data;
+  },
+  async resolveIntervention(id: string, outcome: string): Promise<Intervention> {
+    const response = await apiClient.patch<ApiResponse<Intervention>>(`/advisor/interventions/${id}/resolve`, { outcome });
+    return response.data.data;
+  },
   getInsight: (id: string) => get<AdvisorInsightState>(`/advisor/students/${id}/insight`),
   /** Starts a new AI insight; it appears in getInsight once written. */
   async requestInsight(id: string): Promise<AdvisorInsightState> {
