@@ -9,120 +9,24 @@ import {
   Skeleton, TableSkeleton, ListSkeleton, Pagination,
 } from '../components';
 import type {
-  Period, StudentDashboard as Dashboard, Grade, Absence,
+  Period,
   AcademicAlert, AlertQuery, CourseRef, Page, CourseStatus, CurriculumCourse, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDateTime, fmtShortDate, riskLevelText, fmtPercent, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDateTime, fmtShortDate, riskLevelText, fmtPercent, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, useListParams, usePageInRange,
 } from '../utils';
 import { cn } from '../utils/cn';
-import { mergeCourses, sortCourses } from '../utils/courses';
 import { bySemester, creditsOf, gpaOf, planProgress } from '../utils/record';
 import { dayHeading, fmtGpa, fmtRelative, fmtTime } from '../utils/format';
 import { useSearchParams } from 'react-router-dom';
 
-const riskCopy = {
-  low: 'Your grades and absences are within acceptable ranges. Keep it up.',
-  medium: 'Some courses need attention: check your absences and current grades.',
-  high: 'You are at risk in one or more courses. Talk to your advisor soon.',
-};
-
 // ---- Building blocks shared with the advisor's student view ----
 
 const COURSE_HEADERS = ['Course', 'Grade', 'Letter', 'Credits', 'Absences', 'Risk'];
-const GRADE_HEADERS = ['Course', 'Term', 'Grade', 'Letter', 'Final', 'Credits', 'ECTS', 'Absences'];
 
 function StatLabel({ children }: { children: string }) {
   return <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-2">{children}</div>;
-}
-
-function StatPlaceholder() {
-  return (
-    <>
-      <Skeleton className="h-7 w-20 mb-2.5 mt-1" />
-      <Skeleton className="h-2.5 w-36 max-w-full" />
-    </>
-  );
-}
-
-/**
- * Risk, GPA and credits. A value SDU has not delivered yet is shown as a placeholder while a sync runs and as
- * "—" afterwards, never as a made-up 0.
- */
-export function RiskAndGpa({ dashboard }: { dashboard: Dashboard }) {
-  const { student } = dashboard;
-  const pending = sduPending(dashboard.sdu);
-  const level = toRiskLevel(student.riskLevel);
-  const hasTranscript = student.totalCredits != null;
-  // The risk score needs this term's grades or absences, or at least the transcript
-  const riskKnown = student.riskScore != null && (dashboard.sdu.riskUpToDate || dashboard.sdu.lastSuccessAt || dashboard.riskHistory.length > 0);
-  const transcriptFailed = sduFailed(dashboard.sdu, 'transcript');
-  // The age of the data, not of the calculation: a formula change recalculates old data too. Without SDU data
-  // (the demo student) the calculation time is all there is; risk history is oldest first.
-  const riskDataDate = riskDataAsOf(dashboard.sdu)
-    || dashboard.sdu.lastSuccessAt
-    || student.riskComputedAt
-    || dashboard.riskHistory[dashboard.riskHistory.length - 1]?.computedAt;
-
-  return (
-    <>
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
-      <div className="p-5 sm:px-6 border-b sm:border-b-0 sm:border-r border-border">
-        <StatLabel>Risk Status</StatLabel>
-        {riskKnown ? (
-          <div className="fade-in">
-            <div className="flex items-center gap-3 mb-1.5">
-              <RiskIndicator level={level} />
-              <span className="text-xs text-fg-muted">score {fmtNum(student.riskScore)}/100</span>
-            </div>
-            <div className="text-xs text-fg-muted">{dashboard.sdu.riskUpToDate ? riskCopy[level] : `Based on data from ${fmtDateTime(riskDataDate)}`}</div>
-          </div>
-        ) : pending ? <StatPlaceholder /> : (
-          <>
-            <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
-            <div className="text-xs text-fg-muted">Not enough data from SDU to assess risk yet.</div>
-          </>
-        )}
-      </div>
-      <div className="p-5 sm:px-6 border-b sm:border-b-0 sm:border-r border-border">
-        <StatLabel>Cumulative GPA</StatLabel>
-        {student.cumulativeGpa != null ? (
-          <div className="fade-in">
-            <div className="text-[28px] font-semibold mb-1 text-fg">{fmtNum(student.cumulativeGpa, 2)}</div>
-            <div className="text-xs text-fg-muted">From your SDU transcript</div>
-          </div>
-        ) : pending ? <StatPlaceholder /> : (
-          <>
-            <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
-            <div className="text-xs text-fg-muted">
-              {transcriptFailed ? 'SDU did not return the transcript' : sduDatasetReady(dashboard.sdu, 'transcript') ? 'No graded courses in the transcript yet' : 'Transcript has not synced yet'}
-            </div>
-          </>
-        )}
-      </div>
-      <div className="p-5 sm:px-6">
-        <StatLabel>Credits Earned</StatLabel>
-        {hasTranscript ? (
-          <div className="fade-in">
-            <div className="text-[28px] font-semibold mb-1 text-fg">{student.totalCredits}</div>
-            <div className="text-xs text-fg-muted">
-              {student.totalEcts != null ? `${student.totalEcts} ECTS` : 'ECTS not available'}
-            </div>
-          </div>
-        ) : pending ? <StatPlaceholder /> : (
-          <>
-            <div className="text-[28px] font-semibold mb-1 text-fg-subtle">—</div>
-            <div className="text-xs text-fg-muted">
-              {transcriptFailed ? 'SDU did not return the transcript' : sduDatasetReady(dashboard.sdu, 'transcript') ? 'No earned credits in the transcript yet' : 'Transcript has not synced yet'}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-    {riskKnown && <RiskDrivers drivers={dashboard.riskDrivers ?? []} />}
-    </>
-  );
 }
 
 const DRIVER_LABEL: Record<RiskDriver['metric'], string> = {
@@ -374,48 +278,6 @@ export function AlertList({ alerts, onOpenStudent, isGroupedByDay = false }: {
 }
 
 // ---- Grades & Absences ----
-
-export function GradesTable({ grades, absences, courseLink }: {
-  grades: Grade[]; absences: Absence[]; courseLink?: (ref: CourseRef) => string;
-}) {
-  const rows = sortCourses(mergeCourses(grades, absences), false);
-  if (rows.length === 0) {
-    return <EmptyState title="No grades for this term" description="SDU has not returned any grades or absences for this term." />;
-  }
-  return (
-    <Table headers={GRADE_HEADERS} className="fade-in">
-      {rows.map(row => {
-        const key = `${row.year}-${row.term}-${row.lesson}`;
-        const cells = (
-          <>
-            <TD muted>{termLabel(row.year, row.term)}</TD>
-            <TD mono>{fmtNum(row.grade?.grade, 1)}</TD>
-            <TD muted>{row.grade?.letterGrade || row.grade?.pfGrade || '—'}</TD>
-            <TD mono>{fmtNum(row.grade?.finGrade, 1)}</TD>
-            <TD muted>{fmtNum(row.grade?.credits)}</TD>
-            <TD muted>{fmtNum(row.grade?.ects)}</TD>
-            <TD><AbsenceValue value={row.absence?.absencePercent ?? null} /></TD>
-          </>
-        );
-        if (!courseLink) {
-          return (
-            <TR key={key}>
-              <TD><span className="font-medium text-fg">{row.lesson}</span></TD>
-              {cells}
-            </TR>
-          );
-        }
-        const to = courseLink({ lesson: row.lesson, year: row.year, term: row.term });
-        return (
-          <LinkRow key={key} to={to}>
-            <TD><CellLink to={to}>{row.lesson}</CellLink></TD>
-            {cells}
-          </LinkRow>
-        );
-      })}
-    </Table>
-  );
-}
 
 // ---- Transcript & Curriculum ----
 
