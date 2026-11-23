@@ -228,6 +228,20 @@ class AssistantServiceTest {
 	}
 
 	@Test
+	void clearingConversationsDeletesOnlyTheUsersOwnAndKeepsTheLimit() {
+		service = newService(true, 1);
+		when(gateway.complete(any())).thenReturn("ok");
+		when(conversations.deleteAllByOwnerId(STUDENT)).thenReturn(3);
+		service.ask(student, conversation.getId(), "First", null);
+		queued.removeFirst().run();
+
+		assertThat(service.deleteAllConversations(STUDENT)).isEqualTo(3);
+		verify(conversations).deleteAllByOwnerId(STUDENT);
+		assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Second", null))
+				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.LIMIT_REACHED));
+	}
+
+	@Test
 	void anotherUsersConversationDoesNotExist() {
 		assertThatThrownBy(() -> service.ask(advisor, conversation.getId(), "Hi", null)).isInstanceOf(ResourceNotFoundException.class);
 		assertThatThrownBy(() -> service.getMessages(advisor, conversation.getId())).isInstanceOf(ResourceNotFoundException.class);

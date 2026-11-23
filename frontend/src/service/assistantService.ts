@@ -18,6 +18,11 @@ export const assistantService = {
     const response = await apiClient.post<ApiResponse<AssistantConversation>>('/assistant/conversations', { studentId });
     return response.data.data;
   },
+  /** Deletes all of the user's conversations; returns how many. The daily question limit is not reset. */
+  async deleteAllConversations(): Promise<number> {
+    const response = await apiClient.delete<ApiResponse<{ deleted: number }>>('/assistant/conversations');
+    return response.data.data.deleted;
+  },
   async deleteConversation(id: string): Promise<void> {
     await apiClient.delete(`/assistant/conversations/${id}`);
   },
