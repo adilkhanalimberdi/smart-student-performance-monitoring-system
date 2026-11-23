@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDate, fmtDateTime, fmtNum, termLabel } from './format';
+import { fmtDate, fmtDateTime, fmtGpa, fmtNum, fmtPercent, fmtRelative, fmtRiskScore, fmtShortDateTime, riskLevelText, termLabel } from './format';
 
 describe('fmtNum', () => {
   it('shows a dash for a missing value, never zero', () => {
@@ -35,5 +35,49 @@ describe('dates', () => {
 describe('termLabel', () => {
   it('names the academic year and the term', () => {
     expect(termLabel(2026, 1)).toBe('2026-2027 · Term 1');
+  });
+});
+
+describe('redesign formats', () => {
+  const now = new Date('2026-11-20T12:00:00');
+
+  it('shows risk scores as whole numbers out of 100', () => {
+    expect(fmtRiskScore(62)).toBe('62 / 100');
+    expect(fmtRiskScore(61.6)).toBe('62 / 100');
+    expect(fmtRiskScore(null)).toBe('—');
+  });
+
+  it('names the risk level in words', () => {
+    expect(riskLevelText('MEDIUM')).toBe('Medium risk');
+    expect(riskLevelText('low')).toBe('Low risk');
+    expect(riskLevelText(null)).toBe('Risk not calculated');
+  });
+
+  it('shows a decimal in percents only below 10', () => {
+    expect(fmtPercent(22.4)).toBe('22%');
+    expect(fmtPercent(2.5)).toBe('2.5%');
+    expect(fmtPercent(2)).toBe('2%');
+    expect(fmtPercent(0)).toBe('0%');
+    expect(fmtPercent(undefined)).toBe('—');
+  });
+
+  it('keeps two decimals in a GPA', () => {
+    expect(fmtGpa(3.1)).toBe('3.10');
+    expect(fmtGpa(null)).toBe('—');
+  });
+
+  it('says how long ago within a week, a short date after', () => {
+    expect(fmtRelative('2026-11-20T11:59:40', now)).toBe('just now');
+    expect(fmtRelative('2026-11-20T11:35:00', now)).toBe('25 min ago');
+    expect(fmtRelative('2026-11-20T09:30:00', now)).toBe('2 h ago');
+    expect(fmtRelative('2026-11-17T12:00:00', now)).toBe('3 d ago');
+    expect(fmtRelative('2026-11-02T12:00:00', now)).toBe('2 Nov');
+    expect(fmtRelative('2025-11-02T12:00:00', now)).toBe('2 Nov 2025');
+  });
+
+  it('writes times in 24 hours', () => {
+    expect(fmtShortDateTime('2026-11-19T14:02:00', now)).toBe('19 Nov 14:02');
+    expect(fmtDateTime('2026-11-19T14:02:00')).toBe('19 Nov 2026, 14:02');
+    expect(fmtDate('2026-11-19T14:02:00')).toBe('19 Nov 2026');
   });
 });
