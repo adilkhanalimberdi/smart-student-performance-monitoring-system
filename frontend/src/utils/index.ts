@@ -7,3 +7,4 @@ export * from './sdu';
 export * from './useMediaQuery';
 export * from './useSduStatus';
 export * from './useManualSync';
+export * from './useBack';
