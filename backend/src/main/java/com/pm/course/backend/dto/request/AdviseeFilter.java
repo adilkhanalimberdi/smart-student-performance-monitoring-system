@@ -7,9 +7,9 @@ import com.pm.course.backend.model.enums.RiskLevel;
  *
  * @param search     part of a name or SDU student id
  * @param level      only this risk level
- * @param staleOnly  only students whose data may be old
+ * @param isDataStale only students whose data may be old
  * @param sort       {@code risk} (highest first, the default) or {@code name}
  * @param page       zero-based page
  * @param size       rows per page, 1..100
  */
-public record AdviseeFilter(String search, RiskLevel level, boolean staleOnly, String sort, int page, int size) {}
+public record AdviseeFilter(String search, RiskLevel level, boolean isDataStale, String sort, int page, int size) {}

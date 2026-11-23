@@ -27,8 +27,8 @@ public final class UserSpecifications {
 		return role == null ? null : (root, query, cb) -> cb.equal(root.get("role"), role);
 	}
 
-	public static Specification<User> isActive(Boolean active) {
-		return active == null ? null : (root, query, cb) -> cb.equal(root.get("isActive"), active);
+	public static Specification<User> isActive(Boolean isActive) {
+		return isActive == null ? null : (root, query, cb) -> cb.equal(root.get("isActive"), isActive);
 	}
 
 }

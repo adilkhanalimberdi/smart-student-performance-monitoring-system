@@ -74,7 +74,7 @@ class ListQueriesIntegrationTest {
 	private StudentProfile student(String name, String sduId, User assigned, String score, RiskLevel level, boolean computed) {
 		User user = user("s-" + sduId, name, UserRole.STUDENT, sduId + tag);
 		students.add(user.getId());
-		return profiles.save(StudentProfile.builder().user(user).advisor(assigned).program("CS")
+		return profiles.save(StudentProfile.builder().user(user).advisor(assigned).program("Computer Science " + tag)
 				.cumulativeGpa(BigDecimal.ZERO).currentRiskScore(new BigDecimal(score)).riskLevel(level)
 				.riskComputedAt(computed ? Instant.now() : null).build());
 	}
@@ -175,18 +175,29 @@ class ListQueriesIntegrationTest {
 
 	@Test
 	void adminFiltersByAdvisorConnectionAndSearch() {
-		AdminStudentFilter unassigned = new AdminStudentFilter(tag, null, true, null, false, "risk", 0, 20);
+		AdminStudentFilter unassigned = new AdminStudentFilter(tag, null, false, null, false, "risk", 0, 20);
 		assertThat(adminService.getStudents(unassigned).getContent()).extracting("fullName")
 				.containsExactly("Ernar Unassigned " + tag);
 
-		AdminStudentFilter expired = new AdminStudentFilter(tag, null, false, SduConnectionStatus.EXPIRED, false, "risk", 0, 20);
+		AdminStudentFilter expired = new AdminStudentFilter(tag, null, null, SduConnectionStatus.EXPIRED, false, "risk", 0, 20);
 		assertThat(adminService.getStudents(expired).getContent()).extracting("fullName").containsExactly("Dana Ospan " + tag);
 
-		AdminStudentFilter neverConnected = new AdminStudentFilter(tag, null, false, null, true, "name", 0, 20);
+		AdminStudentFilter neverConnected = new AdminStudentFilter(tag, null, null, null, true, "name", 0, 20);
 		assertThat(adminService.getStudents(neverConnected).getTotalElements()).isEqualTo(2);
 
-		AdminStudentFilter ofOther = new AdminStudentFilter(null, otherAdvisor.getId(), false, null, false, "risk", 0, 20);
+		AdminStudentFilter ofOther = new AdminStudentFilter(null, otherAdvisor.getId(), null, null, false, "risk", 0, 20);
 		assertThat(adminService.getStudents(ofOther).getContent()).extracting("fullName").containsExactly("Farida Other " + tag);
+
+		AdminStudentFilter assigned = new AdminStudentFilter(tag, null, true, null, false, "risk", 0, 20);
+		long all = adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, "risk", 0, 20)).getTotalElements();
+		assertThat(adminService.getStudents(assigned).getTotalElements()).isEqualTo(all - 1);
+	}
+
+	@Test
+	void adminSearchFindsStudentsByProgram() {
+		AdminStudentFilter byProgram = new AdminStudentFilter("computer science " + tag, null, null, null, false, "risk", 0, 20);
+
+		assertThat(adminService.getStudents(byProgram).getTotalElements()).isEqualTo(students.size());
 	}
 
 	@Test
@@ -205,9 +216,9 @@ class ListQueriesIntegrationTest {
 					.severity("WARNING").isRead(i % 2 == 0).createdAt(Instant.now().minus(i, ChronoUnit.HOURS)).build());
 		}
 
-		assertThat(studentDataService.getAlertPage(owner, false, 1, 20).getContent()).hasSize(5);
-		assertThat(studentDataService.getAlertPage(owner, false, 0, 20).getContent().getFirst().title()).isEqualTo("Alert 0");
-		assertThat(studentDataService.getAlertPage(owner, true, 0, 100).getTotalElements()).isEqualTo(12);
+		assertThat(studentDataService.getAlertPage(owner, null, 1, 20).getContent()).hasSize(5);
+		assertThat(studentDataService.getAlertPage(owner, null, 0, 20).getContent().getFirst().title()).isEqualTo("Alert 0");
+		assertThat(studentDataService.getAlertPage(owner, false, 0, 100).getTotalElements()).isEqualTo(12);
 	}
 
 	@Test

@@ -15,7 +15,7 @@ import type {
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
 } from '../utils';
 import { cn } from '../utils/cn';
 import { courseUrl, paths } from '../routes';
@@ -738,21 +738,23 @@ export function StudentTranscript() {
 }
 
 // ---- Alerts ----
-export function MarkAllReadButton({ alerts, onDone }: { alerts: AcademicAlert[] | null | undefined; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  if (!alerts?.some(a => !a.isRead)) return null;
+/** Shown while any alert is unread, on whichever page: the count is over all alerts, not the visible ones. */
+export function MarkAllReadButton({ version, onDone }: { version: unknown; onDone: () => void }) {
+  const unread = useLoad(() => alertService.unreadCount(), [version]);
+  const [isSaving, setIsSaving] = useState(false);
+  if (!unread.data) return null;
   const markAll = async () => {
-    setBusy(true);
+    setIsSaving(true);
     try {
       await alertService.markAllRead();
       onDone();
-    } catch {
-      toast.error('Could not mark the alerts as read');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not mark the alerts as read');
     } finally {
-      setBusy(false);
+      setIsSaving(false);
     }
   };
-  return <Btn variant="secondary" size="sm" onClick={markAll} disabled={busy}>Mark all as read</Btn>;
+  return <Btn variant="secondary" size="sm" onClick={markAll} disabled={isSaving}>Mark all as read</Btn>;
 }
 
 /** A user's alerts, newest first, with an unread filter and pages (US17); shared by students and advisors. */
@@ -762,25 +764,26 @@ export function AlertInbox({ description, load, onOpenStudent }: {
   onOpenStudent?: (id: string) => void;
 }) {
   const params = useListParams();
-  const unread = params.get('unread') === 'true';
-  const alerts = useLoad(() => load({ unread: unread || undefined, page: params.page }), [unread, params.page]);
+  const isUnreadOnly = params.get('isRead') === 'false';
+  const alerts = useLoad(() => load({ isRead: isUnreadOnly ? false : undefined, page: params.page }), [isUnreadOnly, params.page]);
+  usePageInRange(alerts.data?.page, params.setPage);
   const content = alerts.data?.content;
 
   return (
     <div>
-      <PageHeader title="Alerts" description={description} actions={<MarkAllReadButton alerts={content} onDone={alerts.reload} />} />
+      <PageHeader title="Alerts" description={description} actions={<MarkAllReadButton version={alerts.data} onDone={alerts.reload} />} />
       <div className="flex gap-1.5 mb-4" role="group" aria-label="Which alerts">
         {([['all', 'All'], ['unread', 'Unread']] as const).map(([value, label]) => {
-          const active = (value === 'unread') === unread;
+          const isActive = (value === 'unread') === isUnreadOnly;
           return (
             <button
               key={value}
               type="button"
-              aria-pressed={active}
-              onClick={() => params.set('unread', value === 'unread' ? 'true' : null)}
+              aria-pressed={isActive}
+              onClick={() => params.set('isRead', value === 'unread' ? 'false' : null)}
               className={cn(
                 'px-2.5 py-1 border rounded-[2px] cursor-pointer text-xs font-inherit transition-colors',
-                active ? 'bg-surface-muted text-fg border-border font-medium' : 'bg-transparent text-fg-muted border-border font-normal hover:text-fg'
+                isActive ? 'bg-surface-muted text-fg border-border font-medium' : 'bg-transparent text-fg-muted border-border font-normal hover:text-fg'
               )}
             >
               {label}
@@ -788,9 +791,9 @@ export function AlertInbox({ description, load, onOpenStudent }: {
           );
         })}
       </div>
-      {alerts.loading && !alerts.data ? <ListSkeleton rows={4} /> : alerts.error && !alerts.data
+      {alerts.loading && !alerts.data ? <ListSkeleton rows={4} /> : alerts.error
         ? <ErrorBox message={alerts.error} onRetry={alerts.reload} />
-        : unread && content?.length === 0
+        : isUnreadOnly && content?.length === 0
           ? <EmptyState title="No unread alerts" description="You have read everything." />
           : (
             <>

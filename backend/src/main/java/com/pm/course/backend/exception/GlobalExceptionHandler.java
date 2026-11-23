@@ -12,6 +12,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -158,6 +159,18 @@ public class GlobalExceptionHandler {
 						HttpStatus.BAD_GATEWAY.value(),
 						"SDU Platform is unavailable right now",
 						ex.getCode()
+				));
+	}
+
+	/** A query or path value of the wrong type (e.g. {@code advisorId=abc}) is the client's mistake, not a 500. */
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+		log.warn("Bad request: parameter {} has an invalid value", ex.getName());
+		return ResponseEntity
+				.status(HttpStatus.BAD_REQUEST)
+				.body(new ErrorResponse(
+						HttpStatus.BAD_REQUEST.value(),
+						"Invalid value for " + ex.getName()
 				));
 	}
 

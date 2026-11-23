@@ -35,11 +35,14 @@ public final class StudentProfileSpecifications {
 		return (root, query, cb) -> cb.equal(root.get("advisor").get("id"), advisorId);
 	}
 
-	public static Specification<StudentProfile> withoutAdvisor() {
-		return (root, query, cb) -> cb.isNull(root.get("advisor"));
+	public static Specification<StudentProfile> hasAdvisor(Boolean hasAdvisor) {
+		if (hasAdvisor == null) {
+			return null;
+		}
+		return (root, query, cb) -> hasAdvisor ? cb.isNotNull(root.get("advisor")) : cb.isNull(root.get("advisor"));
 	}
 
-	/** Name or SDU student id contains the search text, ignoring case. */
+	/** Name, SDU student id or program contains the search text, ignoring case. */
 	public static Specification<StudentProfile> matches(String search) {
 		String pattern = PageRequests.likePattern(search);
 		if (pattern == null) {
@@ -47,7 +50,8 @@ public final class StudentProfileSpecifications {
 		}
 		return (root, query, cb) -> cb.or(
 				cb.like(cb.lower(root.get("user").get("fullName")), pattern, '\\'),
-				cb.like(cb.lower(root.get("user").get("sduStudentId")), pattern, '\\'));
+				cb.like(cb.lower(root.get("user").get("sduStudentId")), pattern, '\\'),
+				cb.like(cb.lower(root.get("program")), pattern, '\\'));
 	}
 
 	public static Specification<StudentProfile> atLevel(RiskLevel level) {
@@ -67,8 +71,8 @@ public final class StudentProfileSpecifications {
 	}
 
 	/** Has a connection with this status; {@code null} status means no connection at all. */
-	public static Specification<StudentProfile> withConnectionStatus(SduConnectionStatus status, boolean none) {
-		if (status == null && !none) {
+	public static Specification<StudentProfile> withConnectionStatus(SduConnectionStatus status, boolean isNeverConnected) {
+		if (status == null && !isNeverConnected) {
 			return null;
 		}
 		return (root, query, cb) -> {
@@ -76,8 +80,8 @@ public final class StudentProfileSpecifications {
 			Root<SduConnection> c = connection.from(SduConnection.class);
 			connection.select(c.get("userId")).where(
 					cb.equal(c.get("userId"), root.get("userId")),
-					none ? cb.conjunction() : cb.equal(c.get("status"), status));
-			return none ? cb.not(cb.exists(connection)) : cb.exists(connection);
+					isNeverConnected ? cb.conjunction() : cb.equal(c.get("status"), status));
+			return isNeverConnected ? cb.not(cb.exists(connection)) : cb.exists(connection);
 		};
 	}
 

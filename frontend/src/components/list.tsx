@@ -51,7 +51,8 @@ export function Pagination({ page, onPage, noun = 'rows' }: {
   onPage: (page: number) => void;
   noun?: string;
 }) {
-  if (page.totalPages <= 1) return null;
+  // Past the end, usePageInRange is already moving back
+  if (page.totalPages <= 1 || page.number >= page.totalPages) return null;
   const first = page.number * page.size + 1;
   const last = Math.min(page.totalElements, first + page.size - 1);
   const button = 'inline-flex items-center gap-1 px-2.5 py-1 border border-border rounded-[3px] bg-surface text-xs text-fg cursor-pointer font-inherit hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-accent';

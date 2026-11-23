@@ -21,7 +21,20 @@ export function useListParams() {
     }, { replace: true });
   }, [setParams]);
 
+  /** Changes several params in one step (one history entry, one load). */
+  const setMany = useCallback((values: Record<string, string | null>) => {
+    setParams(previous => {
+      const next = new URLSearchParams(previous);
+      for (const [name, value] of Object.entries(values)) {
+        if (value) next.set(name, value);
+        else next.delete(name);
+      }
+      next.delete('page');
+      return next;
+    }, { replace: true });
+  }, [setParams]);
+
   const setPage = useCallback((value: number) => set('page', value > 0 ? String(value) : null), [set]);
 
-  return { get, set, page, setPage };
+  return { get, set, setMany, page, setPage };
 }

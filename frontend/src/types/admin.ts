@@ -87,16 +87,16 @@ export interface AdminPasswordReset {
 }
 
 export interface AdminUserQuery extends PageParams {
-  q?: string;
+  search?: string;
   role?: AdminUserRole;
-  active?: boolean;
+  isActive?: boolean;
 }
 
 export interface AdminStudentQuery extends PageParams {
-  q?: string;
+  search?: string;
   advisorId?: string;
-  /** 'none' for students without an advisor. */
-  advisor?: 'none';
+  /** false: only students without an advisor. */
+  hasAdvisor?: boolean;
   /** A connection status, or NONE for never connected. */
   sduStatus?: SduConnectionStatus | 'NONE';
   sort?: 'risk' | 'name';

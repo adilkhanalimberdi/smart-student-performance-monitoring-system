@@ -16,7 +16,7 @@ public interface StudentGradeRepository extends JpaRepository<StudentGrade, UUID
 	List<StudentGrade> findByStudentIdOrderByYearDescTermDescLessonAsc(UUID studentId);
 
 	/** Rows of several students at once, for one page of a list. */
-	List<StudentGrade> findByStudentIdIn(Collection<UUID> studentIds);
+	List<StudentGrade> findByStudentIdInOrderByYearDescTermDescLessonAsc(Collection<UUID> studentIds);
 
 	List<StudentGrade> findByStudentIdAndYearAndTermOrderByLessonAsc(UUID studentId, int year, int term);
 

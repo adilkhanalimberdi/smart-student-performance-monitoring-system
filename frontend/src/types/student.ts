@@ -205,14 +205,15 @@ export interface AdvisorStudent {
 }
 
 export interface AdviseeQuery extends PageParams {
-  q?: string;
+  search?: string;
   level?: ApiRiskLevel;
-  stale?: boolean;
+  isDataStale?: boolean;
   sort?: 'risk' | 'name';
 }
 
 export interface AlertQuery extends PageParams {
-  unread?: boolean;
+  /** false: only unread alerts; left out: all. */
+  isRead?: boolean;
 }
 
 export type AbsenceStatus = 'OK' | 'WARNING' | 'CRITICAL';
