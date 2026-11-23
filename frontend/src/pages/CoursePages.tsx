@@ -1,17 +1,16 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  PageHeader, RiskIndicator, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState,
-  FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, Skeleton, TableSkeleton,
+  PageHeader, RiskIndicator, Table, TR, TD, Divider, EmptyState,
+  FetchedAt, ErrorBox, Skeleton, TableSkeleton,
 } from '../components';
-import type { AbsenceLimitCourse, AbsenceStatus, Period } from '../types';
+import type { AbsenceStatus } from '../types';
 import { studentService } from '../service';
-import { toRiskLevel, useBack, useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed } from '../utils';
+import { toRiskLevel, useBack, useLoad, fmtNum, termLabel } from '../utils';
 import { cn } from '../utils/cn';
-import { courseRefFromLocation, courseUrl, paths } from '../routes';
+import { courseRefFromLocation, paths } from '../routes';
 
 const SCHEDULE_HEADERS = ['Day', 'Time', 'Type', 'Room', 'Teacher'];
-const LIMIT_HEADERS = ['Course', 'Absences', 'Limit used', 'Left before limit', 'Status'];
 
 const statusStyle: Record<AbsenceStatus, { label: string; text: string; bar: string }> = {
   OK: { label: 'Safe', text: 'text-risk-low', bar: 'bg-risk-low' },
@@ -202,100 +201,6 @@ export function CourseDetailPage() {
       <Link to={paths.studentRecord} className="text-xs text-accent no-underline hover:underline">
         Open full transcript and study plan
       </Link>
-    </div>
-  );
-}
-
-// ---- Absence limit tracker ----
-
-function LimitRow({ course, criticalPercent, period }: {
-  course: AbsenceLimitCourse;
-  criticalPercent: number;
-  period: Period | null;
-}) {
-  const level = course.status === 'CRITICAL' ? 'high' : course.status === 'WARNING' ? 'medium' : 'low';
-  const to = courseUrl({ lesson: course.lesson, year: period?.year, term: period?.term });
-  return (
-    <LinkRow to={to} riskLevel={level}>
-      <TD><CellLink to={to}>{course.lesson}</CellLink></TD>
-      <TD mono>{fmtNum(course.absencePercent, 0)}%</TD>
-      <TD>
-        <div className="flex items-center gap-2">
-          <LimitBar used={course.usedPercent} status={course.status} />
-          <span className="text-[11px] text-fg-muted whitespace-nowrap">{fmtNum(course.usedPercent, 0)}%</span>
-        </div>
-      </TD>
-      <TD muted>
-        {course.status === 'CRITICAL' ? `Over the ${fmtNum(criticalPercent, 0)}% limit` : `${fmtNum(course.remainingPercent, 0)}%`}
-      </TD>
-      <TD><StatusLabel status={course.status} /></TD>
-    </LinkRow>
-  );
-}
-
-export function AbsenceTracker() {
-  const limits = useLoad(() => studentService.getAbsenceLimits());
-  const sdu = useSduStatus(limits.reload);
-  const manual = useManualSync(limits.reload);
-  const pending = sduPending(sdu) || manual.syncing;
-  const data = limits.data;
-  const courses = data?.courses || [];
-  const atRisk = courses.filter(c => c.status !== 'OK').length;
-
-  let body;
-  if (limits.loading && !data) {
-    body = (
-      <div className="border border-border rounded-[3px] bg-surface">
-        <TableSkeleton headers={LIMIT_HEADERS} rows={5} label="Loading absences..." />
-      </div>
-    );
-  } else if (limits.error) {
-    body = <ErrorBox message={limits.error} onRetry={limits.reload} />;
-  } else if (courses.length === 0 && pending) {
-    body = (
-      <div className="border border-border rounded-[3px] bg-surface">
-        <TableSkeleton headers={LIMIT_HEADERS} rows={5} label="Loading absences from SDU..." />
-      </div>
-    );
-  } else if (courses.length === 0 && sduFailed(sdu, 'attendance')) {
-    body = <SduUnavailable what="absences" onRetry={manual.run} busy={manual.syncing} />;
-  } else if (data && courses.length === 0) {
-    body = <EmptyState title="No absences this term" description="SDU returned no absences for the current term." />;
-  } else if (data) {
-    body = (
-      <div className="fade-in">
-        <div
-          className={cn(
-            'mb-4 px-4 py-3 border border-border rounded-[3px] bg-surface text-[13px] border-l-[3px]',
-            atRisk > 0 ? 'border-l-risk-medium' : 'border-l-risk-low'
-          )}
-        >
-          {atRisk > 0
-            ? `${atRisk} of ${courses.length} courses are at or near the ${fmtNum(data.criticalPercent, 0)}% absence limit.`
-            : `All ${courses.length} courses are well within the ${fmtNum(data.criticalPercent, 0)}% absence limit.`}
-        </div>
-        <Table headers={LIMIT_HEADERS}>
-          {courses.map(c => (
-            <LimitRow key={c.lesson} course={c} criticalPercent={data.criticalPercent} period={data.period} />
-          ))}
-        </Table>
-        <p className="text-[11px] text-fg-subtle mt-2">
-          A course is flagged from {fmtNum(data.warnPercent, 0)}% missed classes; {fmtNum(data.criticalPercent, 0)}% is the critical limit.
-          Click a course to see its details.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <PageHeader
-        title="Absence Limits"
-        description={data?.period ? `How close your absences are to the critical limit · ${termLabel(data.period.year, data.period.term)}` : 'How close your absences are to the critical limit'}
-        actions={<FetchedAt value={data?.fetchedAt} pending={sdu?.syncing || manual.syncing} />}
-      />
-      {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
-      {body}
     </div>
   );
 }

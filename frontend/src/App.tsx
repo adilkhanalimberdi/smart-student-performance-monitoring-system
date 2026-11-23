@@ -11,9 +11,10 @@ import { ThemeProvider, AuthProvider } from './context';
 import { useAuth } from './context/useAuth';
 import { useTheme } from './context/useTheme';
 import { AppToaster } from './components/AppToaster';
-import { StudentGrades, StudentTranscript, StudentAlerts } from './pages/StudentPages';
+import { StudentTranscript, StudentAlerts } from './pages/StudentPages';
+import { StudentCourses } from './pages/student/StudentCourses';
 import { StudentHome } from './pages/student/StudentHome';
-import { CourseDetailPage, AbsenceTracker } from './pages/CoursePages';
+import { CourseDetailPage } from './pages/CoursePages';
 import { StudentSchedule } from './pages/SchedulePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdvisorDashboard, AdvisorStudentDetail, AdvisorAlerts } from './pages/AdvisorPages';
@@ -87,9 +88,10 @@ function AppRoutes() {
         <Route index element={role ? <Navigate to={homePath(role)} replace /> : null} />
 
         <Route path={paths.studentHome} element={<StudentHome />} />
-        <Route path={paths.studentCourses} element={<StudentGrades />} />
+        <Route path={paths.studentCourses} element={<StudentCourses />} />
         <Route path={`${paths.studentCourses}/:lesson`} element={<CourseDetailPage />} />
-        <Route path={paths.studentAbsenceLimits} element={<AbsenceTracker />} />
+        {/* Absence limits became part of Courses; old links still work */}
+        <Route path={paths.studentAbsenceLimits} element={<Navigate to={paths.studentCourses} replace />} />
         <Route path={paths.studentSchedule} element={<StudentSchedule />} />
         <Route path={paths.studentRecord} element={<StudentTranscript />} />
         <Route path={paths.studentAssistant} element={<StudentAssistantPage />} />

@@ -3,7 +3,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { ChevronRight, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
-  Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState, Select,
+  Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady,
   Skeleton, TableSkeleton, ListSkeleton, Pagination,
@@ -17,7 +17,7 @@ import {
   toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, fmtShortDate, riskLevelText, fmtPercent, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
 } from '../utils';
 import { cn } from '../utils/cn';
-import { courseUrl } from '../routes';
+import { mergeCourses, sortCourses } from '../utils/courses';
 
 const riskCopy = {
   low: 'Your grades and absences are within acceptable ranges. Keep it up.',
@@ -362,23 +362,10 @@ export function AlertList({ alerts, onOpenStudent }: { alerts: AcademicAlert[]; 
 
 // ---- Grades & Absences ----
 
-function mergeGradesAndAbsences(grades: Grade[], absences: Absence[]) {
-  const rows = new Map<string, { year: number; term: number; lesson: string; grade?: Grade; absence?: Absence }>();
-  const key = (year: number, term: number, lesson: string) => `${year}|${term}|${lesson.trim().toLowerCase()}`;
-  grades.forEach(g => rows.set(key(g.year, g.term, g.lesson), { year: g.year, term: g.term, lesson: g.lesson, grade: g }));
-  absences.forEach(a => {
-    const k = key(a.year, a.term, a.lesson);
-    const row = rows.get(k);
-    if (row) row.absence = a;
-    else rows.set(k, { year: a.year, term: a.term, lesson: a.lesson, absence: a });
-  });
-  return [...rows.values()].sort((a, b) => b.year - a.year || b.term - a.term || a.lesson.localeCompare(b.lesson));
-}
-
 export function GradesTable({ grades, absences, courseLink }: {
   grades: Grade[]; absences: Absence[]; courseLink?: (ref: CourseRef) => string;
 }) {
-  const rows = mergeGradesAndAbsences(grades, absences);
+  const rows = sortCourses(mergeCourses(grades, absences), false);
   if (rows.length === 0) {
     return <EmptyState title="No grades for this term" description="SDU has not returned any grades or absences for this term." />;
   }
@@ -414,94 +401,6 @@ export function GradesTable({ grades, absences, courseLink }: {
         );
       })}
     </Table>
-  );
-}
-
-function GradesSkeleton({ label = 'Loading grades from SDU...' }: { label?: string }) {
-  return (
-    <div className="border border-border rounded-[3px] bg-surface">
-      <TableSkeleton headers={GRADE_HEADERS} rows={6} label={label} />
-    </div>
-  );
-}
-
-export function StudentGrades() {
-  const periods = useLoad(() => studentService.getPeriods());
-  const [selected, setSelected] = useState<string>('');
-
-  const period: Period | undefined = useMemo(() => {
-    const list = periods.data || [];
-    const value = selected || (list[0] ? `${list[0].year}-${list[0].term}` : '');
-    if (!value || value === 'all') return undefined;
-    const [year, term] = value.split('-').map(Number);
-    return { year, term };
-  }, [periods.data, selected]);
-
-  const data = useLoad(
-    () => Promise.all([studentService.getGrades(period), studentService.getAbsences(period)]),
-    [period?.year, period?.term]
-  );
-
-  const reloadAll = () => {
-    periods.reload();
-    data.reload();
-  };
-  const sdu = useSduStatus(reloadAll);
-  const manual = useManualSync(reloadAll);
-  const pending = sduPending(sdu) || manual.syncing;
-
-  const options = [
-    ...(periods.data || []).map(p => ({ value: `${p.year}-${p.term}`, label: termLabel(p.year, p.term) })),
-    { value: 'all', label: 'All terms' },
-  ];
-  const noTerms = (periods.data || []).length === 0;
-  const rowCount = data.data ? data.data[0].items.length + data.data[1].items.length : 0;
-
-  let body;
-  if ((data.loading && !data.data) || (periods.loading && !periods.data)) {
-    body = <GradesSkeleton label="Loading grades..." />;
-  } else if (data.error || periods.error) {
-    body = <ErrorBox message={data.error || periods.error || 'Could not load terms'} onRetry={reloadAll} />;
-  } else if (rowCount === 0 && pending) {
-    body = <GradesSkeleton />;
-  } else if (rowCount === 0 && sduFailed(sdu, 'grades', 'attendance')) {
-    body = <SduUnavailable what="grades and absences" onRetry={sduUsable(sdu) ? manual.run : undefined} busy={manual.syncing} />;
-  } else if (rowCount === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')) {
-    body = <SduNotReady />;
-  } else if (data.data) {
-    body = <GradesTable grades={data.data[0].items} absences={data.data[1].items} courseLink={courseUrl} />;
-  }
-
-  return (
-    <div>
-      <PageHeader
-        title="Grades & Absences"
-        description="As reported by SDU for each course"
-        actions={<FetchedAt value={data.data?.[0].fetchedAt} pending={sdu?.syncing || manual.syncing} />}
-      />
-
-      <SduConnectionBanner status={sdu} />
-      {sdu && <SduSyncSummary status={sdu} />}
-      {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
-
-      <div className="max-w-[240px] mb-4">
-        {noTerms && (pending || (periods.loading && !periods.data)) ? (
-          <div aria-hidden>
-            <div className="text-xs font-medium text-fg-muted mb-1">Term</div>
-            <Skeleton className="h-[30px] w-full" />
-          </div>
-        ) : (
-          <Select
-            label="Term"
-            value={selected || options[0]?.value}
-            onChange={setSelected}
-            options={options}
-          />
-        )}
-      </div>
-
-      {body}
-    </div>
   );
 }
 
