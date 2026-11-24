@@ -22,9 +22,9 @@ The implementing agent updates this table in every PR (status, PR number, date).
 |---|---|---|---|---|
 | 1.1 | Error codes, login protection, health check, security headers | `feat/error-codes-login-protection`, `fix/health-check-and-headers` | Done | #36, #37 |
 | 1.2 | Correctness fixes (B1, B2, B5, B10) | `fix/data-display` | Done | #38 |
-| 1.3 | Real URLs, keyboard rows | `feat/routing` | In review | |
+| 1.3 | Real URLs, keyboard rows | `feat/routing` | Done | #40 |
 | 1.4 | Vitest setup | `test/frontend-vitest` | Done | #39 |
-| 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | Todo | |
+| 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | In progress | |
 | 2.4 | Paging and search (US16, US17) | `feat/paging-search` | Todo | |
 | 2.2 | US19 interventions | `feat/us19-interventions` | Todo | |
 | 2.3 | Advisor parity (US11) | `feat/advisor-student-views` | Todo | |

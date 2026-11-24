@@ -279,3 +279,18 @@ transcript; `riskDataAsOf` in `utils/sdu.ts`), then the last fully successful sy
 (the demo student) the calculation time. `risk_computed_at` stays in the API as the calculation time for later
 features (data chip, AI context).
 
+## D25. The AI endpoint follows the model id until `AI_BASE_URL` is set. Accepted (WP-2.1, 20.11.26)
+
+D3 makes Gemini the default endpoint, but production still runs an OpenRouter key and model
+(`liquid/lfm-2.5-2.6b:free`, owner action O2 pending) and its compose file passes only `AI_MODEL_API_KEY` and
+`AI_MODEL_ID`. A fixed Gemini default would break AI on production until the owner switches the key. So an empty
+`AI_BASE_URL` means: OpenRouter when the model id looks like `vendor/model` (every OpenRouter id does, no Gemini id
+does), Gemini otherwise. Production works before and after O2 with no compose change; an explicit `AI_BASE_URL`
+always wins. Implementation notes for WP-2.1: Spring AI 2.0's OpenAI module uses the official openai-java client,
+which appends `/chat/completions` to the base URL itself, so `AI_COMPLETIONS_PATH` from AI_ASSISTANT §1.2 is not
+needed; Spring AI's chat auto-configuration is switched off (`spring.ai.model.chat: none`) and `AiConfiguration`
+builds the model only when key and model are set. The AI context is built from the same `StudentDataService`
+responses the pages use (dashboard, transcript, plan, schedule), so it explains the score with the same drivers
+as the dashboard and the advisor view; a separate `RiskExplanationService` (AI_ASSISTANT §1.3) was not needed.
+B6 did not reproduce on master (the app started without the variables), but the old placeholders are gone.
+

@@ -29,3 +29,9 @@ plus the data of `flyway_schema_history` only (without it Flyway starts at V1), 
 Postgres; the new branch migrates and validates, and the previous release still starts on the migrated schema
 (Flyway ignores future migrations). SSH works now (owner allowed it for read-only checks).
 
+**20.11.26: WP-1.4 (PR #39), WP-1.3 (PR #40).** Vitest 5 + jsdom 29 (jsdom 30 needs Node 22.22+); npm 10.9 crashes
+on adding vitest (`edgesOut` arborist bug), so the lock file was written with `npx npm@11.21.1`, and `npm ci` on npm
+10 installs from it. Frontend Docker builder is Node 22. Routing: course URLs are decoded from the raw pathname
+(react-router decodes params twice), detail pages go Back only when opened from inside the app (`FROM_APP` history
+state), nginx serves the app for `/student|/advisor|/admin` paths before the static-file regex.
+
