@@ -7,7 +7,7 @@ import {
   Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
-  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton,
+  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton, AiPrivacyNote,
 } from '../components';
 import type {
   Period, StudentDashboard as Dashboard, Grade, Absence,
@@ -428,6 +428,7 @@ export function StudentDashboard() {
       <SduConnectionBanner status={status} />
       <SduSyncSummary status={status} />
       {status.connected && !status.lastSyncAt && <FirstSyncNotice />}
+      <AiPrivacyNote dismissible />
 
       <RiskAndGpa dashboard={data} />
       <CurrentCourses

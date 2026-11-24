@@ -1,0 +1,62 @@
+import { useState } from 'react';
+import { Info, X } from 'lucide-react';
+import { aiService } from '../service/aiService';
+import { useAuth } from '../context/useAuth';
+import { aiPrivacyText } from '../utils/aiPrivacy';
+import { useLoad } from '../utils/useLoad';
+import { Divider } from './ui';
+
+function seenKey(username: string | undefined) {
+  return `sspms.aiPrivacyNoteSeen.${username || 'anonymous'}`;
+}
+
+function readSeen(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tells students which AI service receives their data (D4). Shown only while AI is on. On the dashboard it can be
+ * dismissed once per user; in Settings it stays.
+ */
+export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: boolean; heading?: string }) {
+  const { user } = useAuth();
+  const key = seenKey(user?.username);
+  const status = useLoad(() => aiService.getStatus());
+  const [hidden, setHidden] = useState(() => dismissible && readSeen(key));
+
+  // The note is extra information: while the status is loading or failed, nothing is shown
+  if (hidden || !status.data?.isEnabled) return null;
+
+  const dismiss = () => {
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      // Without storage the note just comes back next time
+    }
+    setHidden(true);
+  };
+
+  return (
+    <>
+    {heading && <Divider label={heading} />}
+    <div className="flex items-start gap-2.5 mb-5 px-3.5 py-3 border border-border border-l-[3px] border-l-accent rounded-[3px] bg-surface text-xs text-fg-muted">
+      <Info size={14} className="shrink-0 mt-px text-accent" aria-hidden />
+      <p className="m-0 flex-1 leading-relaxed">{aiPrivacyText(status.data.provider)}</p>
+      {dismissible && (
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss the AI privacy note"
+          className="shrink-0 bg-transparent border-0 p-0.5 text-fg-subtle cursor-pointer rounded-[2px] hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
+    </>
+  );
+}
