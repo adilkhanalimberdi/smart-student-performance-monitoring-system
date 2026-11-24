@@ -84,6 +84,31 @@ public class GlobalExceptionHandler {
 				));
 	}
 
+	@ExceptionHandler(AiUnavailableException.class)
+	public ResponseEntity<ErrorResponse> handleAiUnavailableException(AiUnavailableException ex) {
+		return ResponseEntity
+				.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.body(ErrorResponse.withCode(HttpStatus.SERVICE_UNAVAILABLE.value(), ex.getMessage(), AiUnavailableException.CODE));
+	}
+
+	@ExceptionHandler(AiBusyException.class)
+	public ResponseEntity<ErrorResponse> handleAiBusyException(AiBusyException ex) {
+		long retryAfterSeconds = Math.max(1, ex.getRetryAfter().toSeconds());
+		return ResponseEntity
+				.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+				.body(ErrorResponse.withCode(HttpStatus.SERVICE_UNAVAILABLE.value(), ex.getMessage(), AiBusyException.CODE,
+						Map.of("retryAfterSeconds", retryAfterSeconds)));
+	}
+
+	@ExceptionHandler(AiProviderException.class)
+	public ResponseEntity<ErrorResponse> handleAiProviderException(AiProviderException ex) {
+		// Already logged with its reason by the gateway
+		return ResponseEntity
+				.status(HttpStatus.BAD_GATEWAY)
+				.body(ErrorResponse.withCode(HttpStatus.BAD_GATEWAY.value(), ex.getMessage(), AiProviderException.CODE));
+	}
+
 	@ExceptionHandler(JwtException.class)
 	public ResponseEntity<ErrorResponse> handleJwtException(JwtException ex) {
 		log.error("JWT Exception: {}", ex.getMessage());

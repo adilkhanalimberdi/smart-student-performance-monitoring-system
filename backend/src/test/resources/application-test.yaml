@@ -1,10 +1,4 @@
 spring:
-  ai:
-    openai:
-      api-key: test-key
-      chat:
-        model: test-model
-
   jpa:
     hibernate:
       ddl-auto: validate
