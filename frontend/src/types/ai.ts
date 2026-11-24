@@ -3,6 +3,6 @@ export interface AiStatus {
   isEnabled: boolean;
   isInsightsEnabled: boolean;
   isChatEnabled: boolean;
-  /** Name of the AI service for the privacy note; null while AI is off. */
-  provider: string | null;
+  /** GEMINI or OPENROUTER; null while AI is off or for any other service. */
+  provider: 'GEMINI' | 'OPENROUTER' | null;
 }
