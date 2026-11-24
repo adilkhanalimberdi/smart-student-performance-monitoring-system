@@ -180,7 +180,38 @@ class StudentContextTest {
 
 		assertThat(text).contains("Courses with a grade point below 2.00: Calculus (semester 1, D)");
 		assertThat(text).contains("Next semester (2): Physics 1");
-		assertThat(text).contains("MONDAY 09:00-10:50: Physics 1 (lecture), room F105");
+		assertThat(text).contains("Monday 09:00-10:50: Physics 1 (lecture), room F105");
+	}
+
+
+	@Test
+	void aMissingTranscriptIsUnknownNotAnEmptyRecord() {
+		stubServices(FULL_NAME);
+		when(studentDataService.getTranscript(STUDENT_ID)).thenReturn(new DatasetResponse<>(List.of(), null));
+
+		String text = render(Audience.ADVISOR);
+
+		assertThat(text).contains("Transcript rows: " + StudentContextRenderer.UNKNOWN);
+		assertThat(text).doesNotContain("Semesters in the transcript: 0", "Next semester (1)", "grade point below 2.00: none");
+	}
+
+	@Test
+	void staleScorePartsAreLabelledAsComputedFromCurrentData() {
+		riskUpToDate = false;
+		stubServices(FULL_NAME);
+
+		assertThat(render(Audience.ADVISOR)).contains("Parts computed from the current data (may not add up to the stored score)");
+	}
+
+	@Test
+	void weekdaysAreOrderedAndNamedWhateverFormSduSends() {
+		assertThat(StudentContextRenderer.dayNumber("3")).isEqualTo(3);
+		assertThat(StudentContextRenderer.dayNumber("MONDAY")).isEqualTo(1);
+		assertThat(StudentContextRenderer.dayNumber("Пятница")).isEqualTo(5);
+		assertThat(StudentContextRenderer.dayNumber("Сәрсенбі")).isEqualTo(3);
+		assertThat(StudentContextRenderer.dayNumber("someday")).isEqualTo(8);
+		assertThat(StudentContextRenderer.time("9:00")).isEqualTo("09:00");
+		assertThat(StudentContextRenderer.time("14:30:00")).isEqualTo("14:30");
 	}
 
 }

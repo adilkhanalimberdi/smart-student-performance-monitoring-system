@@ -48,8 +48,9 @@ app:
     insight-model: ${AI_INSIGHT_MODEL_ID:}
     insights-enabled: ${AI_INSIGHTS_ENABLED:true}
     chat-enabled: ${AI_CHAT_ENABLED:true}
-    insight-timeout: 20s
-    insight-max-tokens: 600
+    # Free-tier Gemini answers in 10-80 s and thinking counts towards the tokens (D26)
+    insight-timeout: 90s
+    insight-max-tokens: 2000
     insight-regenerate-cooldown: 10m
   demo:
     enabled: ${APP_DEMO_ENABLED:false}

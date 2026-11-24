@@ -11,11 +11,14 @@ import com.pm.course.backend.util.RiskEvaluator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -41,7 +44,7 @@ public final class StudentContextRenderer {
 		out.append("Today is ").append(context.today().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)))
 				.append(" (Asia/Almaty).\n");
 		student(out, context);
-		freshness(out, context);
+		freshness(out, context.freshness());
 		risk(out, context);
 		formula(out, context.formula());
 		trend(out, context.risk().trend());
@@ -53,70 +56,72 @@ public final class StudentContextRenderer {
 		return out.toString();
 	}
 
-	private static void student(StringBuilder out, StudentContext c) {
+	private static void student(StringBuilder out, StudentContext context) {
 		out.append("\nSTUDENT\n");
-		if (c.firstName() != null) {
-			out.append("- First name: ").append(c.firstName()).append('\n');
+		if (context.firstName() != null) {
+			out.append("- First name: ").append(context.firstName()).append('\n');
 		}
-		out.append("- Program: ").append(text(c.program())).append('\n');
-		out.append("- Faculty: ").append(text(c.faculty())).append('\n');
-		out.append("- Year of study: ").append(c.studyYear() != null ? c.studyYear() : UNKNOWN).append('\n');
-		out.append("- Place: ").append(text(c.grantType())).append('\n');
+		out.append("- Program: ").append(text(context.program())).append('\n');
+		out.append("- Faculty: ").append(text(context.faculty())).append('\n');
+		out.append("- Year of study: ").append(context.studyYear() != null ? context.studyYear() : UNKNOWN).append('\n');
+		out.append("- Place: ").append(text(context.grantType())).append('\n');
 	}
 
-	private static void freshness(StringBuilder out, StudentContext c) {
-		StudentContext.Freshness f = c.freshness();
+	private static void freshness(StringBuilder out, StudentContext.Freshness freshness) {
 		out.append("\nDATA FRESHNESS\n");
-		out.append("- SDU connection: ").append(f.connected() ? "active" : "not active, data may be out of date").append('\n');
-		out.append("- Last complete sync: ").append(dateTime(f.lastSuccessAt())).append('\n');
+		out.append("- SDU connection: ").append(freshness.connected() ? "active" : "not active, data may be out of date").append('\n');
+		out.append("- Last complete sync: ").append(dateTime(freshness.lastSuccessAt())).append('\n');
+		List<String> failed = freshness.failedDatasets();
 		out.append("- Data that failed to update in the last sync: ")
-				.append(f.failedDatasets() == null || f.failedDatasets().isEmpty() ? "none" : String.join(", ", f.failedDatasets()))
-				.append('\n');
+				.append(failed == null || failed.isEmpty() ? "none" : String.join(", ", failed)).append('\n');
 	}
 
-	private static void risk(StringBuilder out, StudentContext c) {
-		StudentContext.Risk r = c.risk();
-		RiskEvaluator.Config cfg = c.formula();
+	private static void risk(StringBuilder out, StudentContext context) {
+		StudentContext.Risk risk = context.risk();
 		out.append("\nRISK NOW (computed by a fixed formula, not by AI)\n");
-		if (r.score() == null || r.level() == null) {
+		if (risk.score() == null || risk.level() == null) {
 			out.append("- Not computed yet: not enough data from SDU.\n");
 			return;
 		}
-		out.append("- Score: ").append(whole(r.score())).append(" out of 100, level: ").append(level(r.level())).append('\n');
-		out.append("- Computed on: ").append(dateTime(r.computedAt())).append('\n');
-		if (!c.freshness().riskUpToDate()) {
-			out.append("- Note: the score was computed on ").append(date(r.computedAt()))
+		out.append("- Score: ").append(whole(risk.score())).append(" out of 100, level: ").append(level(risk.level())).append('\n');
+		out.append("- Computed on: ").append(dateTime(risk.computedAt())).append('\n');
+		boolean upToDate = context.freshness().riskUpToDate();
+		if (!upToDate) {
+			out.append("- Note: the score was computed on ").append(date(risk.computedAt()))
 					.append("; some data has changed since and the score has not been updated yet.\n");
 		}
-		if (r.drivers() == null || r.drivers().isEmpty()) {
+		if (risk.drivers() == null || risk.drivers().isEmpty()) {
 			out.append("- Parts of the score: none, no metric has data.\n");
 			return;
 		}
-		out.append("- Parts of the score, largest first:\n");
-		for (RiskDriverResponse d : r.drivers()) {
-			out.append("  - ").append(driver(d, cfg)).append('\n');
+		// The parts are recomputed from the current data, so they match the stored score only while it is up to date
+		out.append(upToDate ? "- Parts of the score, largest first:\n"
+				: "- Parts computed from the current data (may not add up to the stored score), largest first:\n");
+		for (RiskDriverResponse driver : risk.drivers()) {
+			out.append("  - ").append(driver(driver)).append('\n');
 		}
 	}
 
-	private static String driver(RiskDriverResponse d, RiskEvaluator.Config cfg) {
-		String head = metricName(d.metric()) + " [" + d.metric() + "]: " + whole(d.points()) + " points, level " + level(d.level()) + "; ";
-		return head + switch (d.metric()) {
-			case RiskEvaluator.ABSENCE -> "highest share of classes missed is " + percent(d.courseValue()) + " in " + text(d.course())
-					+ " (warning at " + percent(d.warn()) + ", critical limit " + percent(d.crit()) + ")";
-			case RiskEvaluator.CURRENT_GRADE -> "average current grade " + number(d.value(), 1) + " this term; lowest is "
-					+ text(d.course()) + " with " + number(d.courseValue(), 1) + " (warning below " + number(d.warn(), 0)
-					+ ", critical below " + number(d.crit(), 0) + ")";
-			default -> "cumulative GPA " + number(d.value(), 2) + " (warning below " + number(d.warn(), 2)
-					+ ", critical below " + number(d.crit(), 2) + ")";
+	private static String driver(RiskDriverResponse driver) {
+		String head = metricName(driver.metric()) + " [" + driver.metric() + "]: " + whole(driver.points()) + " points, level "
+				+ level(driver.level()) + "; ";
+		return head + switch (driver.metric()) {
+			case RiskEvaluator.ABSENCE -> "highest share of classes missed is " + percent(driver.courseValue()) + " in "
+					+ text(driver.course()) + " (warning at " + percent(driver.warn()) + ", critical limit " + percent(driver.crit()) + ")";
+			case RiskEvaluator.CURRENT_GRADE -> "average current grade " + number(driver.value(), 1) + " this term; lowest is "
+					+ text(driver.course()) + " with " + number(driver.courseValue(), 1) + " (warning below " + number(driver.warn(), 0)
+					+ ", critical below " + number(driver.crit(), 0) + ")";
+			default -> "cumulative GPA " + number(driver.value(), 2) + " (warning below " + number(driver.warn(), 2)
+					+ ", critical below " + number(driver.crit(), 2) + ")";
 		};
 	}
 
-	private static void formula(StringBuilder out, RiskEvaluator.Config cfg) {
+	private static void formula(StringBuilder out, RiskEvaluator.Config config) {
 		out.append("\nRISK FORMULA\n");
-		out.append("- Weights: absences ").append(whole(cfg.absenceWeight())).append("%, current grades ")
-				.append(whole(cfg.gradeWeight())).append("%, GPA ").append(whole(cfg.gpaWeight())).append("%\n");
-		out.append("- Level: medium from ").append(whole(cfg.mediumThreshold())).append(", high from ")
-				.append(whole(cfg.highThreshold())).append(" points\n");
+		out.append("- Weights: absences ").append(whole(config.absenceWeight())).append("%, current grades ")
+				.append(whole(config.gradeWeight())).append("%, GPA ").append(whole(config.gpaWeight())).append("%\n");
+		out.append("- Level: medium from ").append(whole(config.mediumThreshold())).append(", high from ")
+				.append(whole(config.highThreshold())).append(" points\n");
 	}
 
 	private static void trend(StringBuilder out, List<RiskPointResponse> trend) {
@@ -125,9 +130,9 @@ public final class StudentContextRenderer {
 			out.append("- No history yet.\n");
 			return;
 		}
-		for (RiskPointResponse p : trend) {
-			out.append("- ").append(date(p.computedAt())).append(": ").append(whole(p.score())).append(" (")
-					.append(level(p.level())).append(")\n");
+		for (RiskPointResponse point : trend) {
+			out.append("- ").append(date(point.computedAt())).append(": ").append(whole(point.score())).append(" (")
+					.append(level(point.level())).append(")\n");
 		}
 		out.append("- Direction: ").append(direction(trend)).append('\n');
 	}
@@ -136,81 +141,88 @@ public final class StudentContextRenderer {
 		if (trend.size() < 2) {
 			return "flat";
 		}
-		int cmp = trend.getLast().score().compareTo(trend.get(trend.size() - 2).score());
-		return cmp > 0 ? "rising" : cmp < 0 ? "falling" : "flat";
+		int comparison = trend.getLast().score().compareTo(trend.get(trend.size() - 2).score());
+		return comparison > 0 ? "rising" : comparison < 0 ? "falling" : "flat";
 	}
 
-	private static void thisTerm(StringBuilder out, StudentContext c) {
-		RiskEvaluator.Config cfg = c.formula();
+	private static void thisTerm(StringBuilder out, StudentContext context) {
 		out.append("\nTHIS TERM");
-		if (c.period() != null) {
-			out.append(" (").append(c.period().year()).append('-').append(c.period().year() + 1).append(", term ")
-					.append(c.period().term()).append(')');
+		if (context.period() != null) {
+			out.append(" (").append(context.period().year()).append('-').append(context.period().year() + 1).append(", term ")
+					.append(context.period().term()).append(')');
 		}
 		out.append('\n');
-		if (c.courses() == null || c.courses().isEmpty()) {
+		if (context.courses() == null || context.courses().isEmpty()) {
 			out.append("- No courses with grades or absences this term.\n");
 			return;
 		}
-		for (CourseStatusResponse course : c.courses()) {
+		for (CourseStatusResponse course : context.courses()) {
 			out.append("- ").append(text(course.lesson())).append(": grade ").append(number(course.grade(), 1))
 					.append(", letter ").append(text(course.letterGrade()))
 					.append(", credits ").append(number(course.credits(), 0))
-					.append(", share of classes missed ").append(absence(course.absencePercent(), cfg))
+					.append(", share of classes missed ").append(absence(course.absencePercent(), context.formula()))
 					.append(", course risk ").append(course.riskLevel() != null ? level(course.riskLevel()) : UNKNOWN)
 					.append('\n');
 		}
 	}
 
-	private static String absence(BigDecimal percent, RiskEvaluator.Config cfg) {
+	private static String absence(BigDecimal percent, RiskEvaluator.Config config) {
 		if (percent == null) {
 			return UNKNOWN;
 		}
-		String status = percent.compareTo(cfg.absenceCrit()) >= 0 ? "at or over the critical limit"
-				: percent.compareTo(cfg.absenceWarn()) >= 0 ? "past the warning level" : "safe";
-		BigDecimal left = cfg.absenceCrit().subtract(percent).max(BigDecimal.ZERO);
-		return percent(percent) + " (" + status + "; " + left.stripTrailingZeros().toPlainString() + " percentage points left before the "
-				+ percent(cfg.absenceCrit()) + " limit)";
+		String status = percent.compareTo(config.absenceCrit()) >= 0 ? "at or over the critical limit"
+				: percent.compareTo(config.absenceWarn()) >= 0 ? "past the warning level" : "safe";
+		BigDecimal left = config.absenceCrit().subtract(percent).max(BigDecimal.ZERO);
+		return percent(percent) + " (" + status + "; " + left.stripTrailingZeros().toPlainString()
+				+ " percentage points left before the " + percent(config.absenceCrit()) + " limit)";
 	}
 
-	private static void record(StringBuilder out, StudentContext c) {
-		StudentContext.Record r = c.record();
+	private static void record(StringBuilder out, StudentContext context) {
+		StudentContext.Record record = context.record();
 		out.append("\nRECORD (transcript)\n");
-		out.append("- Cumulative GPA: ").append(number(r.cumulativeGpa(), 2)).append('\n');
-		out.append("- Credits earned: ").append(r.totalCredits() != null ? r.totalCredits() : UNKNOWN)
-				.append(", ECTS: ").append(r.totalEcts() != null ? r.totalEcts() : UNKNOWN).append('\n');
-		List<TranscriptRecordResponse> transcript = c.transcript() == null ? List.of() : c.transcript();
+		out.append("- Cumulative GPA: ").append(number(record.cumulativeGpa(), 2)).append('\n');
+		out.append("- Credits earned: ").append(record.totalCredits() != null ? record.totalCredits() : UNKNOWN)
+				.append(", ECTS: ").append(record.totalEcts() != null ? record.totalEcts() : UNKNOWN).append('\n');
+		List<TranscriptRecordResponse> transcript = context.transcript() == null ? List.of() : context.transcript();
+		if (transcript.isEmpty()) {
+			// Not synced (or failed) is not the same as an empty record
+			out.append("- Transcript rows: ").append(UNKNOWN).append('\n');
+			return;
+		}
 		long semesters = transcript.stream().map(TranscriptRecordResponse::semester).filter(Objects::nonNull).distinct().count();
 		out.append("- Semesters in the transcript: ").append(semesters).append('\n');
 		List<String> low = transcript.stream()
-				.filter(t -> t.gradePoint() != null && t.gradePoint().compareTo(LOW_GRADE_POINT) < 0)
-				.map(t -> text(t.courseName()) + " (semester " + t.semester() + ", " + text(t.letterGrade()) + ")")
+				.filter(row -> row.gradePoint() != null && row.gradePoint().compareTo(LOW_GRADE_POINT) < 0)
+				.map(row -> text(row.courseName()) + " (semester " + row.semester() + ", " + text(row.letterGrade()) + ")")
 				.toList();
 		out.append("- Courses with a grade point below 2.00: ").append(low.isEmpty() ? "none" : String.join("; ", low)).append('\n');
 	}
 
-	private static void studyPlan(StringBuilder out, StudentContext c) {
-		List<CurriculumCourseResponse> plan = c.studyPlan() == null ? List.of() : c.studyPlan();
+	private static void studyPlan(StringBuilder out, StudentContext context) {
+		List<CurriculumCourseResponse> plan = context.studyPlan() == null ? List.of() : context.studyPlan();
 		out.append("\nSTUDY PLAN (as SDU returns it; not a statement of the degree's official requirements)\n");
 		if (plan.isEmpty()) {
 			out.append("- ").append(UNKNOWN).append('\n');
 			return;
 		}
-		long passed = plan.stream().filter(p -> Boolean.TRUE.equals(p.passed())).count();
+		long passed = plan.stream().filter(course -> Boolean.TRUE.equals(course.passed())).count();
 		BigDecimal listedCredits = sum(plan.stream().map(CurriculumCourseResponse::credits).toList());
-		BigDecimal passedCredits = sum(plan.stream().filter(p -> Boolean.TRUE.equals(p.passed()))
+		BigDecimal passedCredits = sum(plan.stream().filter(course -> Boolean.TRUE.equals(course.passed()))
 				.map(CurriculumCourseResponse::credits).toList());
 		out.append("- Courses listed: ").append(plan.size()).append(", passed: ").append(passed).append('\n');
 		out.append("- Credits listed: ").append(whole(listedCredits)).append(", passed: ").append(whole(passedCredits)).append('\n');
-		int lastSemester = c.transcript() == null ? 0 : c.transcript().stream()
-				.map(TranscriptRecordResponse::semester).filter(Objects::nonNull).max(Integer::compare).orElse(0);
-		String next = plan.stream()
-				.filter(p -> p.semester() != null && p.semester() == lastSemester + 1)
-				.map(p -> text(p.courseName()))
-				.collect(Collectors.joining("; "));
-		if (!next.isEmpty()) {
-			out.append("- Next semester (").append(lastSemester + 1).append("): ").append(next).append('\n');
-		}
+		// The next semester follows the last one in the transcript; without a transcript it is not known
+		List<TranscriptRecordResponse> transcript = context.transcript() == null ? List.of() : context.transcript();
+		transcript.stream().map(TranscriptRecordResponse::semester).filter(Objects::nonNull).max(Integer::compare)
+				.ifPresent(lastSemester -> {
+					String next = plan.stream()
+							.filter(course -> course.semester() != null && course.semester() == lastSemester + 1)
+							.map(course -> text(course.courseName()))
+							.collect(Collectors.joining("; "));
+					if (!next.isEmpty()) {
+						out.append("- Next semester (").append(lastSemester + 1).append("): ").append(next).append('\n');
+					}
+				});
 	}
 
 	private static void week(StringBuilder out, List<ScheduleEntryResponse> schedule) {
@@ -220,14 +232,56 @@ public final class StudentContextRenderer {
 			return;
 		}
 		schedule.stream()
-				.sorted(Comparator.comparing((ScheduleEntryResponse s) -> text(s.dayOfWeek()))
-						.thenComparing(s -> text(s.startTime())))
-				.forEach(s -> out.append("- ").append(text(s.dayOfWeek())).append(' ')
-						.append(text(s.startTime())).append('-').append(text(s.endTime())).append(": ")
-						.append(text(s.courseName() != null ? s.courseName() : s.courseCode()))
-						.append(s.lessonType() != null ? " (" + s.lessonType() + ")" : "")
-						.append(", ").append(Boolean.TRUE.equals(s.isOnline()) ? "online" : "room " + text(s.room()))
+				.sorted(Comparator.comparing((ScheduleEntryResponse entry) -> dayNumber(entry.dayOfWeek()))
+						.thenComparing(entry -> time(entry.startTime())))
+				.forEach(entry -> out.append("- ").append(dayName(entry.dayOfWeek())).append(' ')
+						.append(time(entry.startTime())).append('-').append(time(entry.endTime())).append(": ")
+						.append(text(entry.courseName() != null ? entry.courseName() : entry.courseCode()))
+						.append(entry.lessonType() != null ? " (" + entry.lessonType() + ")" : "")
+						.append(", ").append(Boolean.TRUE.equals(entry.isOnline()) ? "online" : "room " + text(entry.room()))
 						.append('\n'));
+	}
+
+	/** Weekday name beginnings in English, Russian and Kazakh, as on the timetable page (SchedulePage.tsx). */
+	private static final Map<String, Integer> DAY_ALIASES = Map.ofEntries(
+			Map.entry("mon", 1), Map.entry("tue", 2), Map.entry("wed", 3), Map.entry("thu", 4), Map.entry("fri", 5),
+			Map.entry("sat", 6), Map.entry("sun", 7),
+			Map.entry("пон", 1), Map.entry("вто", 2), Map.entry("сре", 3), Map.entry("чет", 4), Map.entry("пят", 5),
+			Map.entry("суб", 6), Map.entry("вос", 7),
+			Map.entry("пн", 1), Map.entry("вт", 2), Map.entry("ср", 3), Map.entry("чт", 4), Map.entry("пт", 5),
+			Map.entry("сб", 6), Map.entry("вс", 7),
+			Map.entry("дүй", 1), Map.entry("сей", 2), Map.entry("сәр", 3), Map.entry("бей", 4), Map.entry("жұм", 5),
+			Map.entry("сен", 6), Map.entry("жек", 7));
+
+	/**
+	 * SDU sends the weekday as a number (1 = Monday) or as a name; anything unknown sorts last. Same rule as the
+	 * timetable page.
+	 */
+	static int dayNumber(String day) {
+		if (day == null || day.isBlank()) {
+			return 8;
+		}
+		String value = day.trim().toLowerCase(Locale.ROOT);
+		if (value.matches("[1-7]")) {
+			return Integer.parseInt(value);
+		}
+		Integer byThree = value.length() >= 3 ? DAY_ALIASES.get(value.substring(0, 3)) : null;
+		Integer byTwo = value.length() >= 2 ? DAY_ALIASES.get(value.substring(0, 2)) : null;
+		return byThree != null ? byThree : byTwo != null ? byTwo : 8;
+	}
+
+	private static String dayName(String day) {
+		int number = dayNumber(day);
+		return number <= 7 ? DayOfWeek.of(number).getDisplayName(TextStyle.FULL, Locale.ENGLISH) : text(day);
+	}
+
+	/** "9:00" and "09:00:00" both become "09:00", so times sort and read the same way. */
+	static String time(String value) {
+		if (value == null || !value.trim().matches("\\d{1,2}:\\d{2}(:\\d{2})?")) {
+			return text(value);
+		}
+		String[] parts = value.trim().split(":");
+		return String.format("%02d:%s", Integer.parseInt(parts[0]), parts[1]);
 	}
 
 	private static void alerts(StringBuilder out, List<StudentContext.Alert> alerts) {
@@ -236,9 +290,9 @@ public final class StudentContextRenderer {
 			out.append("- none\n");
 			return;
 		}
-		for (StudentContext.Alert a : alerts) {
-			out.append("- ").append(date(a.createdAt())).append(": ").append(text(a.title()))
-					.append(a.read() ? "" : " (unread)").append('\n');
+		for (StudentContext.Alert alert : alerts) {
+			out.append("- ").append(date(alert.createdAt())).append(": ").append(text(alert.title()))
+					.append(alert.read() ? "" : " (unread)").append('\n');
 		}
 	}
 

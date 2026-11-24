@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 
 /**
  * Chooses the AI gateway at startup. Spring AI's own chat model auto-configuration is switched off in
@@ -22,9 +23,25 @@ public class AiConfiguration {
 			log.info("AI features are off: AI_MODEL_API_KEY or AI_MODEL_ID is not set");
 			return new DisabledAiGateway();
 		}
-		log.info("AI features are on: model {} at {} (insights {}, chat {})", properties.chatModel(),
-				URI.create(properties.effectiveBaseUrl()).getHost(), properties.insightsOn(), properties.chatOn());
+		String host = httpHost(properties.effectiveBaseUrl());
+		if (host == null) {
+			log.warn("AI features are off: AI_BASE_URL is not a valid http(s) URL");
+			return new DisabledAiGateway();
+		}
+		log.info("AI features are on: model {} at {} (insights {}, chat {})", properties.chatModel(), host,
+				properties.insightsOn(), properties.chatOn());
 		return new SpringAiGateway(properties);
+	}
+
+	/** The host of an http(s) URL, or null when the URL is not one. */
+	static String httpHost(String url) {
+		try {
+			URI uri = new URI(url);
+			boolean http = "https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme());
+			return http && uri.getHost() != null ? uri.getHost() : null;
+		} catch (URISyntaxException ex) {
+			return null;
+		}
 	}
 
 }

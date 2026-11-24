@@ -9,6 +9,7 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
@@ -53,7 +54,12 @@ public class SpringAiGateway implements AiGateway {
 		long started = System.nanoTime();
 		try {
 			ChatResponse response = chatModel.call(prompt);
-			String text = response == null || response.getResult() == null ? null : response.getResult().getOutput().getText();
+			Generation result = response == null ? null : response.getResult();
+			// Thinking models spend part of the token budget on thinking; a cut-off answer is not an answer
+			if (result != null && "length".equalsIgnoreCase(result.getMetadata().getFinishReason())) {
+				throw new AiProviderException("truncated");
+			}
+			String text = result == null ? null : result.getOutput().getText();
 			if (text == null || text.isBlank()) {
 				throw new AiProviderException("empty_answer");
 			}
@@ -64,8 +70,10 @@ public class SpringAiGateway implements AiGateway {
 			throw ex;
 		} catch (RuntimeException ex) {
 			RuntimeException mapped = map(ex);
-			log.warn("AI call to {} failed after {} ms: {}", request.model(), elapsedMillis(started),
-					mapped instanceof AiProviderException provider ? provider.getReason() : AiBusyException.CODE);
+			// The exception class tells a wrong model id from an outage; its message may echo the request, so it is not logged
+			log.warn("AI call to {} failed after {} ms: {} ({})", request.model(), elapsedMillis(started),
+					mapped instanceof AiProviderException provider ? provider.getReason() : AiBusyException.CODE,
+					rootCause(ex).getClass().getSimpleName());
 			throw mapped;
 		}
 	}
@@ -84,6 +92,14 @@ public class SpringAiGateway implements AiGateway {
 			}
 		}
 		return new AiProviderException("provider_error");
+	}
+
+	private static Throwable rootCause(Throwable ex) {
+		Throwable cause = ex;
+		while (cause.getCause() != null && cause.getCause() != cause) {
+			cause = cause.getCause();
+		}
+		return cause;
 	}
 
 	private static long elapsedMillis(long startedNanos) {

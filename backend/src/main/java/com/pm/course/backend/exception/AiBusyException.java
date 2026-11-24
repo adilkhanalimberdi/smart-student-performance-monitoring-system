@@ -3,6 +3,7 @@ package com.pm.course.backend.exception;
 import lombok.Getter;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * The AI provider's rate limit or our own AI executor is full (D3, D22). Answered with 503 {@code AI_BUSY} and a
@@ -17,7 +18,7 @@ public class AiBusyException extends RuntimeException {
 
 	public AiBusyException(Duration retryAfter) {
 		super("The AI service is busy. Please try again in a minute.");
-		this.retryAfter = retryAfter;
+		this.retryAfter = Objects.requireNonNull(retryAfter, "retryAfter");
 	}
 
 }

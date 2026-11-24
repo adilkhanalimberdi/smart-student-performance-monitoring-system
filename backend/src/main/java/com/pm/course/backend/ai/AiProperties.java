@@ -14,8 +14,8 @@ import java.time.Duration;
  * @param insightModel              model for the US18 risk insight; empty means {@code chatModel}
  * @param insightsEnabled           release flag of the risk insight, effective only while AI is available
  * @param chatEnabled               release flag of the assistant chat, effective only while AI is available
- * @param insightTimeout            longest wait for one insight answer
- * @param insightMaxTokens          longest insight answer
+ * @param insightTimeout            longest wait for one AI answer (the client's timeout; insights run in the background)
+ * @param insightMaxTokens          longest insight answer, thinking tokens included
  * @param insightRegenerateCooldown shortest time between two insights an advisor asks for about one student
  */
 @ConfigurationProperties(prefix = "app.ai")
@@ -48,10 +48,10 @@ public record AiProperties(
 			chatEnabled = true;
 		}
 		if (insightTimeout == null) {
-			insightTimeout = Duration.ofSeconds(20);
+			insightTimeout = Duration.ofSeconds(90);
 		}
 		if (insightMaxTokens == null || insightMaxTokens < 1) {
-			insightMaxTokens = 600;
+			insightMaxTokens = 2000;
 		}
 		if (insightRegenerateCooldown == null) {
 			insightRegenerateCooldown = Duration.ofMinutes(10);

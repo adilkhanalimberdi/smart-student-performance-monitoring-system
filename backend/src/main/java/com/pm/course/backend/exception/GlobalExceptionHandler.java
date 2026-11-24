@@ -103,7 +103,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(AiProviderException.class)
 	public ResponseEntity<ErrorResponse> handleAiProviderException(AiProviderException ex) {
-		log.warn("AI provider error: {}", ex.getReason());
+		// Already logged with its reason by the gateway
 		return ResponseEntity
 				.status(HttpStatus.BAD_GATEWAY)
 				.body(ErrorResponse.withCode(HttpStatus.BAD_GATEWAY.value(), ex.getMessage(), AiProviderException.CODE));

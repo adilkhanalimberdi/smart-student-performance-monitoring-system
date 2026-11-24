@@ -20,9 +20,9 @@ class AiControllerTest {
 		mockMvc(new AiProperties("", "", "", "", true, true, null, null, null))
 				.perform(get("/ai/status"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.enabled").value(false))
-				.andExpect(jsonPath("$.data.insights").value(false))
-				.andExpect(jsonPath("$.data.chat").value(false))
+				.andExpect(jsonPath("$.data.isEnabled").value(false))
+				.andExpect(jsonPath("$.data.isInsightsEnabled").value(false))
+				.andExpect(jsonPath("$.data.isChatEnabled").value(false))
 				.andExpect(jsonPath("$.data.provider").doesNotExist());
 	}
 
@@ -30,9 +30,9 @@ class AiControllerTest {
 	void eachFeatureFollowsItsReleaseFlag() throws Exception {
 		mockMvc(new AiProperties("key", "", "gemini-4-hydrogen", "", true, false, null, null, null))
 				.perform(get("/ai/status"))
-				.andExpect(jsonPath("$.data.enabled").value(true))
-				.andExpect(jsonPath("$.data.insights").value(true))
-				.andExpect(jsonPath("$.data.chat").value(false))
+				.andExpect(jsonPath("$.data.isEnabled").value(true))
+				.andExpect(jsonPath("$.data.isInsightsEnabled").value(true))
+				.andExpect(jsonPath("$.data.isChatEnabled").value(false))
 				.andExpect(jsonPath("$.data.provider").value("Google Gemini"));
 	}
 
