@@ -7,7 +7,7 @@ import {
   Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
-  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton,
+  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton, AiPrivacyNote,
 } from '../components';
 import type {
   Period, StudentDashboard as Dashboard, Grade, Absence,
@@ -450,6 +450,9 @@ export function StudentDashboard() {
         </div>
         <AlertList alerts={data.alerts} />
       </div>
+
+      {/* At the end, so the main figures do not move down when it appears */}
+      <AiPrivacyNote dismissible />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-border text-[11px] text-fg-subtle">
         <span>

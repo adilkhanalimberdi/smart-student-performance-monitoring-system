@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Sun, Moon, Unplug, KeyRound } from 'lucide-react';
-import { PageHeader, Divider, Btn, Input, LoadingBox, ErrorBox, RefreshButton, SduConnectionBanner, SduSyncSummary } from '../components';
+import { PageHeader, Divider, Btn, Input, LoadingBox, ErrorBox, RefreshButton, SduConnectionBanner, SduSyncSummary, AiPrivacyNote } from '../components';
 import type { Role } from '../types';
 import { studentService, userService } from '../service';
 import { TokenRepository } from '../repository';
@@ -232,7 +232,10 @@ export function SettingsPage({ role }: { role: Role }) {
       <PageHeader title="Settings" description="Your account and preferences" />
 
       {role === 'student' ? (
-        <StudentSettings />
+        <>
+          <StudentSettings />
+          <AiPrivacyNote heading="AI and your data" />
+        </>
       ) : (
         <>
           <StaffProfile role={role} />
