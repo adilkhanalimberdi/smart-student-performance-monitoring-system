@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -31,6 +32,22 @@ public class AiConfiguration {
 		log.info("AI features are on: model {} at {} (insights {}, chat {})", properties.chatModel(), host,
 				properties.insightsOn(), properties.chatOn());
 		return new SpringAiGateway(properties);
+	}
+
+	/**
+	 * A pool for AI work, apart from the SDU sync workers, so slow model calls can never starve syncs on the small
+	 * production backend (D22). A full queue rejects new work instead of growing. Deliberately not a bean: a
+	 * TaskExecutor bean would replace Spring Boot's default executor that {@code @Async} sync work runs on.
+	 */
+	public static ThreadPoolTaskExecutor newAiExecutor() {
+		ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+		executor.setCorePoolSize(2);
+		executor.setMaxPoolSize(2);
+		executor.setQueueCapacity(10);
+		executor.setThreadNamePrefix("ai-");
+		executor.setWaitForTasksToCompleteOnShutdown(false);
+		executor.initialize();
+		return executor;
 	}
 
 	/** The host of an http(s) URL, or null when the URL is not one. */

@@ -101,6 +101,16 @@ public class GlobalExceptionHandler {
 						Map.of("retryAfterSeconds", retryAfterSeconds)));
 	}
 
+	@ExceptionHandler(InsightCooldownException.class)
+	public ResponseEntity<ErrorResponse> handleInsightCooldownException(InsightCooldownException ex) {
+		long retryAfterSeconds = Math.max(1, ex.getRetryAfter().toSeconds());
+		return ResponseEntity
+				.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+				.body(ErrorResponse.withCode(HttpStatus.TOO_MANY_REQUESTS.value(), ex.getMessage(), InsightCooldownException.CODE,
+						Map.of("retryAfterSeconds", retryAfterSeconds)));
+	}
+
 	@ExceptionHandler(AiProviderException.class)
 	public ResponseEntity<ErrorResponse> handleAiProviderException(AiProviderException ex) {
 		// Already logged with its reason by the gateway

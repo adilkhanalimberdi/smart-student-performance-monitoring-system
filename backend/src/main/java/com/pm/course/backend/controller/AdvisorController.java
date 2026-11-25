@@ -1,5 +1,6 @@
 package com.pm.course.backend.controller;
 
+import com.pm.course.backend.ai.insight.InsightService;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.entity.CustomUserDetails;
 import com.pm.course.backend.service.AdvisorService;
@@ -24,6 +25,7 @@ public class AdvisorController {
 
 	private final AdvisorService advisorService;
 	private final StudentDataService studentDataService;
+	private final InsightService insightService;
 
 	@GetMapping("/students")
 	public ResponseEntity<ApiResponse<List<AdvisorStudentResponse>>> getStudents(@AuthenticationPrincipal CustomUserDetails me) {
@@ -73,6 +75,27 @@ public class AdvisorController {
 	) {
 		advisorService.checkAdvisee(me.getId(), studentId);
 		return ResponseEntity.ok(ApiResponse.success(studentDataService.getTranscript(studentId)));
+	}
+
+	/** The AI insight about an assigned student (US18). */
+	@GetMapping("/students/{studentId}/insight")
+	public ResponseEntity<ApiResponse<AdvisorInsightResponse>> getInsight(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(insightService.getInsight(studentId)));
+	}
+
+	/** Starts a new AI insight about an assigned student; it appears in the GET once written. */
+	@PostMapping("/students/{studentId}/insight")
+	public ResponseEntity<ApiResponse<AdvisorInsightResponse>> requestInsight(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		insightService.requestInsight(studentId);
+		return ResponseEntity.accepted().body(ApiResponse.success(insightService.getInsight(studentId)));
 	}
 
 }
