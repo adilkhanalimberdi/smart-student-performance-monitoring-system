@@ -24,7 +24,9 @@ export interface AdvisorInsightState {
   isEnabled: boolean;
   /** A new insight is being written right now. */
   isGenerating: boolean;
-  /** The score was recalculated after the insight was written. */
+  /** The score or level is no longer the one the insight explains. */
   isStale: boolean;
+  /** The last attempt produced no insight. */
+  hasFailed: boolean;
   insight: AdvisorInsight | null;
 }

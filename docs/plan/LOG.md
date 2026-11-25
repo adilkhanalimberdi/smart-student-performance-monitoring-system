@@ -35,3 +35,9 @@ on adding vitest (`edgesOut` arborist bug), so the lock file was written with `n
 (react-router decodes params twice), detail pages go Back only when opened from inside the app (`FROM_APP` history
 state), nginx serves the app for `/student|/advisor|/admin` paths before the static-file regex.
 
+**20.11.26: WP-2.1 (PR #41, #42, US18 PR).** AI gateway (Spring AI 2.0 + openai-java, chat auto-config off), D25
+endpoint choice, D26 timeouts after measuring `gemini-4-hydrogen` (thinking eats tokens, 9-76 s per answer), privacy
+note shipped one deploy before insights (D4). Production already runs `gemini-4-hydrogen` (O2 done by the owner).
+The AI pool is not a Spring bean on purpose: a TaskExecutor bean would replace Boot's default executor that the
+`@Async` SDU sync runs on. Insight staleness compares score and level, not `risk_computed_at` (moves every sync).
+

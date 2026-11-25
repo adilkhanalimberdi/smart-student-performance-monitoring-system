@@ -39,7 +39,7 @@ class AdvisorInsightControllerTest {
 
 	@Test
 	void startingAnInsightAnswers202WithThePanelState() {
-		when(insightService.getInsight(studentId)).thenReturn(new AdvisorInsightResponse(true, true, false, null));
+		when(insightService.getInsight(studentId)).thenReturn(new AdvisorInsightResponse(true, true, false, false, null));
 
 		var response = controller.requestInsight(otherAdvisor, studentId);
 
