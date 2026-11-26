@@ -3,6 +3,7 @@ package com.pm.course.backend.repository;
 import com.pm.course.backend.model.entity.User;
 import com.pm.course.backend.model.enums.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -10,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, UUID> {
+public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificationExecutor<User> {
 
 	boolean existsByEmail(String email);
 
@@ -24,7 +25,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
 	List<User> findByRoleAndIsActiveTrue(UserRole role);
 
-	List<User> findAllByOrderByCreatedAtDesc();
 
 	long countByRole(UserRole role);
 
