@@ -305,3 +305,17 @@ waits for them; the chat's first-token target of 15 s (D4) is checked again in W
 (`AI_MODEL_ID=gemini-3.8-flash`, D3) may be needed. `reasoning_effort` is not sent, because OpenRouter models may
 reject it.
 
+## D28. The chat answers in the background and the client polls; no SSE. Accepted (WP-4.1, 20.11.26)
+
+AI_ASSISTANT §3 planned streaming over SSE. Measured answers take 9-76 s (D26) and the model thinks before it writes,
+so most of that time no token would arrive, and the host nginx (60 s read timeout) and Cloudflare in front of it may
+buffer or cut a long open response (O5, needs sudo to check). So `POST .../messages` stores the question and a
+PENDING answer and returns 202 at once; the answer is written on the AI pool with no transaction open, and the page
+reads the messages every 2 s while one is PENDING. One question at a time per conversation (409
+`CONVERSATION_BUSY`), a daily limit per user (429 `AI_LIMIT_REACHED`, 40 for students and 150 for advisors,
+`AI_STUDENT_DAILY_QUESTIONS`, `AI_ADVISOR_DAILY_QUESTIONS`), the AI notice must be accepted once (409
+`AI_CONSENT_REQUIRED`, stored in `ai_consents`), and a repeated `clientMessageId` returns the same answer instead of
+asking twice. An answer still PENDING after 4 minutes was lost in a restart and shows as FAILED with Try again.
+Conversations are visible only to their owner (404 for anyone else); an advisor's access to the student is checked
+on every question, so an unassigned advisor cannot continue an old conversation. The chat flag defaults to on
+(`AI_CHAT_ENABLED`). Streaming can come later without changing the tables.
