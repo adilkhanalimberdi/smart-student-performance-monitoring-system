@@ -3,6 +3,7 @@ package com.pm.course.backend.model.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
@@ -48,8 +49,18 @@ public class AiMessage {
 	@Column(name = "client_message_id")
 	private UUID clientMessageId;
 
+	/** Counts Try again on an answer, so a late result of an earlier attempt cannot overwrite the current one. */
+	@Builder.Default
+	@Column(nullable = false)
+	private int attempt = 1;
+
 	@CreatedDate
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
+
+	/** When the current attempt started or ended; an answer is judged lost by this, not by createdAt. */
+	@LastModifiedDate
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt;
 
 }

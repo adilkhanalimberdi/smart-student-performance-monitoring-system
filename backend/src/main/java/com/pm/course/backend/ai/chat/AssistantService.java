@@ -16,9 +16,11 @@ import com.pm.course.backend.exception.AssistantException;
 import com.pm.course.backend.exception.ResourceNotFoundException;
 import com.pm.course.backend.model.entity.AiConsent;
 import com.pm.course.backend.model.entity.AiConversation;
+import com.pm.course.backend.model.entity.AiDailyUsage;
 import com.pm.course.backend.model.entity.AiMessage;
 import com.pm.course.backend.repository.AiConsentRepository;
 import com.pm.course.backend.repository.AiConversationRepository;
+import com.pm.course.backend.repository.AiDailyUsageRepository;
 import com.pm.course.backend.repository.AiMessageRepository;
 import com.pm.course.backend.service.AdvisorService;
 import lombok.extern.slf4j.Slf4j;
@@ -41,7 +43,6 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -49,6 +50,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -70,8 +72,11 @@ public class AssistantService implements DisposableBean {
 	private static final int CONVERSATIONS_PER_PAGE = 20;
 	private static final int TITLE_LENGTH = 80;
 	private static final String NEW_TITLE = "New conversation";
-	/** An answer still PENDING after this was lost (e.g. a restart) and counts as failed. */
-	private static final Duration LOST_ANSWER_AFTER = Duration.ofMinutes(4);
+	/**
+	 * An attempt still PENDING after this was lost (a restart) and is shown as failed. Longer than the worst wait in
+	 * the AI pool (2 threads, 10 queued, 90 s per call), so a slow but live answer is never judged lost.
+	 */
+	private static final Duration LOST_ANSWER_AFTER = Duration.ofMinutes(10);
 
 	private final AiProperties aiProperties;
 	private final AssistantProperties properties;
@@ -80,6 +85,7 @@ public class AssistantService implements DisposableBean {
 	private final AiConversationRepository conversations;
 	private final AiMessageRepository messages;
 	private final AiConsentRepository consents;
+	private final AiDailyUsageRepository usage;
 	private final AdvisorService advisorService;
 	private final TransactionTemplate transactions;
 	private final TaskExecutor executor;
@@ -92,16 +98,16 @@ public class AssistantService implements DisposableBean {
 	@Autowired
 	public AssistantService(AiProperties aiProperties, AssistantProperties properties, AiGateway gateway,
 							StudentContextBuilder contextBuilder, AiConversationRepository conversations,
-							AiMessageRepository messages, AiConsentRepository consents, AdvisorService advisorService,
-							TransactionTemplate transactions) {
-		this(aiProperties, properties, gateway, contextBuilder, conversations, messages, consents, advisorService,
+							AiMessageRepository messages, AiConsentRepository consents, AiDailyUsageRepository usage,
+							AdvisorService advisorService, TransactionTemplate transactions) {
+		this(aiProperties, properties, gateway, contextBuilder, conversations, messages, consents, usage, advisorService,
 				transactions, AiConfiguration.newAiExecutor(), Clock.systemUTC());
 	}
 
 	AssistantService(AiProperties aiProperties, AssistantProperties properties, AiGateway gateway,
 					 StudentContextBuilder contextBuilder, AiConversationRepository conversations, AiMessageRepository messages,
-					 AiConsentRepository consents, AdvisorService advisorService, TransactionTemplate transactions,
-					 TaskExecutor executor, Clock clock) {
+					 AiConsentRepository consents, AiDailyUsageRepository usage, AdvisorService advisorService,
+					 TransactionTemplate transactions, TaskExecutor executor, Clock clock) {
 		this.aiProperties = aiProperties;
 		this.properties = properties;
 		this.gateway = gateway;
@@ -109,6 +115,7 @@ public class AssistantService implements DisposableBean {
 		this.conversations = conversations;
 		this.messages = messages;
 		this.consents = consents;
+		this.usage = usage;
 		this.advisorService = advisorService;
 		this.transactions = transactions;
 		this.executor = executor;
@@ -158,6 +165,7 @@ public class AssistantService implements DisposableBean {
 	/** The newest messages of a conversation, oldest first. Lost answers are shown as failed. */
 	public List<AssistantMessageResponse> getMessages(Viewer viewer, UUID conversationId) {
 		AiConversation conversation = owned(viewer, conversationId);
+		checkStillAllowed(viewer, conversation);
 		List<AiMessage> newest = messages.findByConversationIdOrderByCreatedAtDesc(conversation.getId(),
 				PageRequest.of(0, MESSAGES_SHOWN));
 		List<AiMessage> ordered = new ArrayList<>(newest);
@@ -188,7 +196,7 @@ public class AssistantService implements DisposableBean {
 			if (clientMessageId != null) {
 				var repeated = messages.findByConversationIdAndClientMessageId(conversation.getId(), clientMessageId);
 				if (repeated.isPresent()) {
-					return latestAnswer(conversation.getId());
+					return answerTo(repeated.get());
 				}
 			}
 			if (hasPendingAnswer(conversation.getId())) {
@@ -196,18 +204,22 @@ public class AssistantService implements DisposableBean {
 						"The assistant is still answering your previous question");
 			}
 			int limit = viewer.isAdvisor() ? properties.advisorDailyQuestions() : properties.studentDailyQuestions();
-			Instant startOfDay = LocalDate.now(clock.withZone(ZONE)).atStartOfDay(ZONE).toInstant();
-			if (messages.countQuestionsSince(viewer.userId(), startOfDay) >= limit) {
+			var today = new AiDailyUsage.Key(viewer.userId(), LocalDate.now(clock.withZone(ZONE)));
+			AiDailyUsage used = usage.findById(today).orElseGet(() -> new AiDailyUsage(today, 0));
+			if (used.getQuestions() >= limit) {
 				throw new AssistantException(HttpStatus.TOO_MANY_REQUESTS, AssistantException.LIMIT_REACHED,
 						"You have reached today's limit of " + limit + " questions. It resets at midnight.");
 			}
 			answer = transactions.execute(status -> {
+				used.setQuestions(used.getQuestions() + 1);
+				usage.save(used);
 				messages.save(AiMessage.builder().conversationId(conversation.getId()).role(AiMessage.Role.USER)
 						.content(text).status(AiMessage.Status.COMPLETE).clientMessageId(clientMessageId).build());
 				if (NEW_TITLE.equals(conversation.getTitle())) {
 					conversation.setTitle(title(text));
 				}
-				// Saving the conversation moves updatedAt, so it is listed first
+				// Set by hand: after the first question the entity is unchanged, so auditing would not move it, and
+				// the conversation must still come first in the list
 				conversation.setUpdatedAt(clock.instant());
 				conversations.save(conversation);
 				return messages.save(AiMessage.builder().conversationId(conversation.getId())
@@ -218,23 +230,22 @@ public class AssistantService implements DisposableBean {
 		return AssistantMessageResponse.from(answer);
 	}
 
-	/** Answers a failed question again, in place of the failed answer. */
+	/** Answers the last question again, in place of its failed answer. Only the newest message can be retried. */
 	public AssistantMessageResponse retry(Viewer viewer, UUID conversationId, UUID messageId) {
 		requireChat();
 		AiConversation conversation = owned(viewer, conversationId);
 		checkStillAllowed(viewer, conversation);
-		AiMessage failed = messages.findByIdAndConversationId(messageId, conversation.getId())
-				.map(this::markLost)
-				.filter(message -> message.getRole() == AiMessage.Role.ASSISTANT && message.getStatus() == AiMessage.Status.FAILED)
-				.orElseThrow(() -> new ResourceNotFoundException("No failed answer to retry"));
+		AiMessage failed;
 		synchronized (userLocks.computeIfAbsent(viewer.userId(), id -> new Object())) {
-			if (hasPendingAnswer(conversation.getId())) {
-				throw new AssistantException(HttpStatus.CONFLICT, AssistantException.CONVERSATION_BUSY,
-						"The assistant is still answering your previous question");
-			}
+			failed = newest(conversation.getId())
+					.filter(message -> message.getId().equals(messageId))
+					.map(this::markLost)
+					.filter(message -> message.getRole() == AiMessage.Role.ASSISTANT && message.getStatus() == AiMessage.Status.FAILED)
+					.orElseThrow(() -> new ResourceNotFoundException("No failed answer to retry"));
 			failed.setStatus(AiMessage.Status.PENDING);
 			failed.setContent("");
-			messages.save(failed);
+			failed.setAttempt(failed.getAttempt() + 1);
+			failed = messages.save(failed);
 		}
 		submit(viewer, conversation, failed);
 		return AssistantMessageResponse.from(failed);
@@ -242,15 +253,15 @@ public class AssistantService implements DisposableBean {
 
 	private void submit(Viewer viewer, AiConversation conversation, AiMessage answer) {
 		try {
-			executor.execute(() -> answer(viewer, conversation, answer.getId()));
+			executor.execute(() -> answer(viewer, conversation, answer.getId(), answer.getAttempt()));
 		} catch (TaskRejectedException ex) {
-			finish(answer.getId(), AiMessage.Status.FAILED, "", null);
+			finish(answer.getId(), answer.getAttempt(), AiMessage.Status.FAILED, "", null);
 			throw new AiBusyException(Duration.ofMinutes(1));
 		}
 	}
 
 	/** Writes the answer; runs on the AI pool with no transaction open while the model thinks (D22). */
-	void answer(Viewer viewer, AiConversation conversation, UUID answerId) {
+	void answer(Viewer viewer, AiConversation conversation, UUID answerId, int attempt) {
 		long started = System.nanoTime();
 		try {
 			StudentContext context = contextBuilder.build(conversation.getStudentId(),
@@ -258,20 +269,23 @@ public class AssistantService implements DisposableBean {
 			String model = aiProperties.chatModel();
 			String reply = gateway.complete(new AiGateway.AiRequest(model, systemPrompt(viewer, context),
 					transcript(viewer, conversation.getId(), answerId), properties.maxTokens()));
-			finish(answerId, AiMessage.Status.COMPLETE, reply.strip(), model);
+			finish(answerId, attempt, AiMessage.Status.COMPLETE, reply.strip(), model);
 			log.info("Assistant answered in conversation {} in {} ms", conversation.getId(),
 					Duration.ofNanos(System.nanoTime() - started).toMillis());
 		} catch (AiUnavailableException | AiBusyException | AiProviderException ex) {
 			log.warn("Assistant answer in conversation {} failed: {}", conversation.getId(), ex.getClass().getSimpleName());
-			finish(answerId, AiMessage.Status.FAILED, "", null);
+			finish(answerId, attempt, AiMessage.Status.FAILED, "", null);
 		} catch (RuntimeException ex) {
 			log.error("Assistant answer in conversation {} failed", conversation.getId(), ex);
-			finish(answerId, AiMessage.Status.FAILED, "", null);
+			finish(answerId, attempt, AiMessage.Status.FAILED, "", null);
 		}
 	}
 
-	private void finish(UUID answerId, AiMessage.Status status, String content, String model) {
-		transactions.executeWithoutResult(tx -> messages.findById(answerId).ifPresent(message -> {
+	/** Writes the result of one attempt; a later Try again has a new attempt number, and this one is dropped. */
+	private void finish(UUID answerId, int attempt, AiMessage.Status status, String content, String model) {
+		transactions.executeWithoutResult(tx -> messages.findById(answerId)
+				.filter(message -> message.getAttempt() == attempt)
+				.ifPresent(message -> {
 			message.setStatus(status);
 			message.setContent(content);
 			message.setModel(model);
@@ -369,24 +383,37 @@ public class AssistantService implements DisposableBean {
 		}
 	}
 
+	/** Only the newest message can be PENDING: a question is refused while one is, and only the newest is retried. */
 	private boolean hasPendingAnswer(UUID conversationId) {
-		return messages.findByConversationIdOrderByCreatedAtDesc(conversationId, PageRequest.of(0, 1)).stream()
+		return newest(conversationId).map(this::markLost)
+				.filter(message -> message.getStatus() == AiMessage.Status.PENDING).isPresent();
+	}
+
+	private Optional<AiMessage> newest(UUID conversationId) {
+		return messages.findByConversationIdOrderByCreatedAtDesc(conversationId, PageRequest.of(0, 1)).stream().findFirst();
+	}
+
+	/** The answer stored right after a question that was sent twice. */
+	private AssistantMessageResponse answerTo(AiMessage question) {
+		return messages.findByConversationIdOrderByCreatedAtDesc(question.getConversationId(), PageRequest.of(0, MESSAGES_SHOWN)).stream()
+				.filter(message -> message.getRole() == AiMessage.Role.ASSISTANT && message.getCreatedAt().isAfter(question.getCreatedAt()))
+				.min(Comparator.comparing(AiMessage::getCreatedAt))
 				.map(this::markLost)
-				.anyMatch(message -> message.getStatus() == AiMessage.Status.PENDING);
+				.map(AssistantMessageResponse::from)
+				.orElseThrow(() -> new ResourceNotFoundException("No answer to this question"));
 	}
 
-	private AssistantMessageResponse latestAnswer(UUID conversationId) {
-		return messages.findByConversationIdOrderByCreatedAtDesc(conversationId, PageRequest.of(0, 1)).stream()
-				.findFirst().map(AssistantMessageResponse::from)
-				.orElseThrow(() -> new ResourceNotFoundException("Conversation has no messages"));
-	}
-
-	/** A PENDING answer older than a few minutes was lost (the server restarted) and is shown as failed. */
+	/**
+	 * An attempt PENDING for longer than any live answer can take was lost (the server restarted). It is shown as
+	 * failed, not saved: a result that still arrives for this attempt may be written.
+	 */
 	private AiMessage markLost(AiMessage message) {
-		if (message.getStatus() == AiMessage.Status.PENDING && message.getCreatedAt() != null
-				&& message.getCreatedAt().isBefore(clock.instant().minus(LOST_ANSWER_AFTER))) {
-			message.setStatus(AiMessage.Status.FAILED);
-			return messages.save(message);
+		if (message.getStatus() == AiMessage.Status.PENDING && message.getUpdatedAt() != null
+				&& message.getUpdatedAt().isBefore(clock.instant().minus(LOST_ANSWER_AFTER))) {
+			return AiMessage.builder().id(message.getId()).conversationId(message.getConversationId()).role(message.getRole())
+					.content(message.getContent()).status(AiMessage.Status.FAILED).model(message.getModel())
+					.clientMessageId(message.getClientMessageId()).attempt(message.getAttempt())
+					.createdAt(message.getCreatedAt()).updatedAt(message.getUpdatedAt()).build();
 		}
 		return message;
 	}

@@ -11,9 +11,11 @@ import com.pm.course.backend.exception.AiUnavailableException;
 import com.pm.course.backend.exception.AssistantException;
 import com.pm.course.backend.exception.ResourceNotFoundException;
 import com.pm.course.backend.model.entity.AiConversation;
+import com.pm.course.backend.model.entity.AiDailyUsage;
 import com.pm.course.backend.model.entity.AiMessage;
 import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.repository.AiConsentRepository;
+import com.pm.course.backend.repository.AiDailyUsageRepository;
 import com.pm.course.backend.repository.AiConversationRepository;
 import com.pm.course.backend.repository.AiMessageRepository;
 import com.pm.course.backend.service.AdvisorService;
@@ -29,12 +31,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -57,20 +62,29 @@ class AssistantServiceTest {
 	private final AiConversationRepository conversations = mock(AiConversationRepository.class);
 	private final AiMessageRepository messages = mock(AiMessageRepository.class);
 	private final AiConsentRepository consents = mock(AiConsentRepository.class);
+	private final AiDailyUsageRepository usage = mock(AiDailyUsageRepository.class);
+	private final Map<AiDailyUsage.Key, AiDailyUsage> usageRows = new HashMap<>();
 	private final AdvisorService advisorService = mock(AdvisorService.class);
 	private final TransactionTemplate transactions = mock(TransactionTemplate.class);
 	private final List<AiMessage> stored = new ArrayList<>();
 	private final List<Runnable> queued = new ArrayList<>();
+	/** What the clock says when a message is saved. */
+	private Instant now = NOW;
 	private AssistantService service;
 	private AiConversation conversation;
 	private final Viewer student = new Viewer(STUDENT, false);
 	private final Viewer advisor = new Viewer(ADVISOR, true);
 
 	private AssistantService newService(boolean chatEnabled, int studentLimit) {
+		return newService(chatEnabled, studentLimit, NOW);
+	}
+
+	private AssistantService newService(boolean chatEnabled, int studentLimit, Instant clockTime) {
+		now = clockTime;
 		return new AssistantService(
 				new AiProperties("key", "", "gemini-4-hydrogen", "", true, chatEnabled, null, null, null),
 				new AssistantProperties(20, 2500, studentLimit, 150), gateway, contextBuilder, conversations, messages,
-				consents, advisorService, transactions, queued::add, Clock.fixed(NOW, ZoneOffset.UTC));
+				consents, usage, advisorService, transactions, queued::add, Clock.fixed(clockTime, ZoneOffset.UTC));
 	}
 
 	@BeforeEach
@@ -92,7 +106,11 @@ class AssistantServiceTest {
 				message.setId(UUID.randomUUID());
 				message.setCreatedAt(NOW.plusMillis(stored.size()));
 				stored.add(message);
+			} else {
+				// Like JPA's merge: a saved copy replaces the stored row
+				stored.replaceAll(row -> row.getId().equals(message.getId()) ? message : row);
 			}
+			message.setUpdatedAt(now);
 			return message;
 		});
 		when(messages.findById(any())).thenAnswer(call -> stored.stream().filter(m -> m.getId().equals(call.getArgument(0))).findFirst());
@@ -103,7 +121,12 @@ class AssistantServiceTest {
 		});
 		when(messages.findByConversationIdAndClientMessageId(any(), any())).thenAnswer(call -> stored.stream()
 				.filter(m -> call.getArgument(1).equals(m.getClientMessageId())).findFirst());
-		when(messages.countQuestionsSince(eq(STUDENT), any())).thenAnswer(call -> stored.stream().filter(m -> m.getRole() == AiMessage.Role.USER).count());
+		when(usage.findById(any())).thenAnswer(call -> Optional.ofNullable(usageRows.get(call.<AiDailyUsage.Key>getArgument(0))));
+		when(usage.save(any())).thenAnswer(call -> {
+			AiDailyUsage row = call.getArgument(0);
+			usageRows.put(row.getId(), row);
+			return row;
+		});
 		when(contextBuilder.build(eq(STUDENT), any())).thenReturn(context());
 	}
 
@@ -161,6 +184,47 @@ class AssistantServiceTest {
 
 		assertThat(answer().getStatus()).isEqualTo(AiMessage.Status.COMPLETE);
 		assertThat(stored.stream().filter(m -> m.getRole() == AiMessage.Role.USER)).hasSize(1);
+	}
+
+	@Test
+	void aRetryAfterARestartIsNotJudgedLostAndALateOldResultIsDropped() {
+		when(gateway.complete(any())).thenReturn("Late answer of the lost attempt", "Answer of the retry");
+		service.ask(student, conversation.getId(), "Hello?", null);
+		Runnable lostAttempt = queued.removeFirst();
+		service = newService(true, 40, NOW.plus(Duration.ofMinutes(11)));
+		assertThat(service.getMessages(student, conversation.getId()).getLast().status()).isEqualTo("FAILED");
+
+		service.retry(student, conversation.getId(), answer().getId());
+
+		assertThat(service.getMessages(student, conversation.getId()).getLast().status()).isEqualTo("PENDING");
+		lostAttempt.run();
+		assertThat(answer().getStatus()).isEqualTo(AiMessage.Status.PENDING);
+		queued.removeFirst().run();
+		assertThat(answer().getContent()).isEqualTo("Answer of the retry");
+	}
+
+	@Test
+	void onlyTheNewestAnswerCanBeRetried() {
+		when(gateway.complete(any())).thenThrow(new AiProviderException("timeout")).thenReturn("ok");
+		service.ask(student, conversation.getId(), "First", null);
+		queued.removeFirst().run();
+		UUID firstAnswer = answer().getId();
+		service.ask(student, conversation.getId(), "Second", null);
+		queued.removeFirst().run();
+
+		assertThatThrownBy(() -> service.retry(student, conversation.getId(), firstAnswer)).isInstanceOf(ResourceNotFoundException.class);
+	}
+
+	@Test
+	void deletingConversationsDoesNotGiveQuestionsBack() {
+		service = newService(true, 1);
+		when(gateway.complete(any())).thenReturn("ok");
+		service.ask(student, conversation.getId(), "First", null);
+		queued.removeFirst().run();
+		stored.clear();
+
+		assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Second", null))
+				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.LIMIT_REACHED));
 	}
 
 	@Test
