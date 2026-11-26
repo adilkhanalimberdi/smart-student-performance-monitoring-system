@@ -41,3 +41,9 @@ note shipped one deploy before insights (D4). Production already runs `gemini-4-
 The AI pool is not a Spring bean on purpose: a TaskExecutor bean would replace Boot's default executor that the
 `@Async` SDU sync runs on. Insight staleness compares score and level, not `risk_computed_at` (moves every sync).
 
+**20.11.26: WP-4.1, WP-4.2 (feat/assistant).** Owner asked for visible AI first, so the assistant chat went ahead of
+the redesign. Chat without SSE (D28): question stored, answer written in the background, page polls. Measured on
+local demo data with `gemini-4-hydrogen`: 48 s for the first answer, Russian follow-up answered in Russian with the
+earlier turn in mind; advisor summary correct. The night loop stopped at 05:07 when Windows Update rebooted the
+laptop; the session-only cron did not survive the reboot. WP-2.4 is on `feat/paging-search` with review findings
+(error banner on reload, page past the end, inactive advisors in the filter, 400 for bad query params) to fix.

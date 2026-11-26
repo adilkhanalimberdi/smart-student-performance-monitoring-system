@@ -24,8 +24,8 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 1.2 | Correctness fixes (B1, B2, B5, B10) | `fix/data-display` | Done | #38 |
 | 1.3 | Real URLs, keyboard rows | `feat/routing` | Done | #40 |
 | 1.4 | Vitest setup | `test/frontend-vitest` | Done | #39 |
-| 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | In review | #41, #42 |
-| 2.4 | Paging and search (US16, US17) | `feat/paging-search` | Todo | |
+| 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | Done | #41, #42, #43 |
+| 2.4 | Paging and search (US16, US17) | `feat/paging-search` | In progress (review fixes) | |
 | 2.2 | US19 interventions | `feat/us19-interventions` | Todo | |
 | 2.3 | Advisor parity (US11) | `feat/advisor-student-views` | Todo | |
 | 2.5 | US10 semester GPA, US20 lists, US3 edit staff | 3 branches | Todo | |
@@ -33,8 +33,8 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 3.2 | Student pages | `feat/ui-student` | Todo | |
 | 3.3 | Advisor pages | `feat/ui-advisor` | Todo | |
 | 3.4 | Admin pages, Settings | `feat/ui-admin-settings` | Todo | |
-| 4.1 | Assistant backend | `feat/assistant-backend` | Todo | |
-| 4.2 | Assistant UI | `feat/assistant-ui` | Todo | |
+| 4.1 | Assistant backend | `feat/assistant` | In review | |
+| 4.2 | Assistant UI | `feat/assistant` | In review | |
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
@@ -58,7 +58,7 @@ the meantime.
 | O2 | Put the Google AI Studio key and `gemini-4-hydrogen` into the prod `.env` (`SPMS_AI_MODEL_API_KEY`, `SPMS_AI_MODEL_ID`) and the local `.env` (`AI_MODEL_API_KEY`, `AI_MODEL_ID`). Decided: D3 | real-model checks wait | before WP-2.1 QA |
 | O3 | Say when the demo simulator should be turned off (D12: it stays for now) | stays on | owner's call |
 | O4 | D17: OpenAPI yes/no | no | WP-6.1 |
-| O5 | Host nginx/Cloudflare must not buffer SSE for `spms.alimberdi.tech` (needs sudo) | agent checks after WP-4.2 deploy and reports | Phase 4 |
+| O5 | ~~Host nginx/Cloudflare must not buffer SSE~~ not needed for the chat: it polls (D28); still relevant for WP-5.1 | - | Phase 5 |
 | O6 | Web Push needs VAPID keys in the prod `.env` + compose | skip WP-5.3 | Phase 5 |
 | O7 | Real-student checks (US7/US9/US14 data, E2E): the owner runs the agent's checklist in his own browser, or signs in with SDU himself in the agent's browser panel. No credentials are ever shared | agent tests as demo student and staff | week of 24.11, so findings can still be fixed |
 | O8 | Should `.agents/` (AGENTS.md, DESIGN.md) be committed for the team? | stays local | any time |

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { ChevronRight, TrendingUp } from 'lucide-react';
+import { ChevronRight, Sparkles, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import {
@@ -430,6 +430,12 @@ export function StudentDashboard() {
       {status.connected && !status.lastSyncAt && <FirstSyncNotice />}
 
       <RiskAndGpa dashboard={data} />
+      <Link
+        to={`${paths.studentAssistant}?ask=${encodeURIComponent(`Why is my risk ${toRiskLevel(student.riskLevel)}, and what should I do this week?`)}`}
+        className="inline-flex items-center gap-1.5 -mt-3 mb-6 text-xs text-accent no-underline hover:underline"
+      >
+        <Sparkles size={13} aria-hidden /> Ask the AI assistant about your risk
+      </Link>
       <CurrentCourses
         courses={data.courses}
         period={data.currentPeriod}
