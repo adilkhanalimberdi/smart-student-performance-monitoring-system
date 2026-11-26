@@ -6,3 +6,5 @@ export * from './skeleton';
 export * from './RoleGuard';
 export * from './AiPrivacyNote';
 export * from './InsightPanel';
+export * from './AssistantChat';
+export * from './SafeText';
