@@ -47,12 +47,16 @@ app:
     base-url: ${AI_BASE_URL:}
     insight-model: ${AI_INSIGHT_MODEL_ID:}
     insights-enabled: ${AI_INSIGHTS_ENABLED:true}
-    # Becomes true by default when the assistant chat ships (WP-4.1)
-    chat-enabled: ${AI_CHAT_ENABLED:false}
+    chat-enabled: ${AI_CHAT_ENABLED:true}
     # Free-tier Gemini answers in 10-80 s and thinking counts towards the tokens (D26)
     insight-timeout: 90s
     insight-max-tokens: 2000
     insight-regenerate-cooldown: 10m
+  assistant:
+    max-history-messages: 20
+    max-tokens: 2500
+    student-daily-questions: ${AI_STUDENT_DAILY_QUESTIONS:40}
+    advisor-daily-questions: ${AI_ADVISOR_DAILY_QUESTIONS:150}
   demo:
     enabled: ${APP_DEMO_ENABLED:false}
     password: ${APP_DEMO_PASSWORD:}

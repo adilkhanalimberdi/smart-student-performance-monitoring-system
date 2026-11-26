@@ -45,8 +45,7 @@ public record AiProperties(
 			insightsEnabled = true;
 		}
 		if (chatEnabled == null) {
-			// Off until the assistant ships (WP-4.1), so the privacy note does not mention a chat that does not exist
-			chatEnabled = false;
+			chatEnabled = true;
 		}
 		if (insightTimeout == null) {
 			insightTimeout = Duration.ofSeconds(90);
