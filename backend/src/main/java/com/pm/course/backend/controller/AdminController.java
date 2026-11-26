@@ -8,13 +8,18 @@ import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.service.AdminService;
 import com.pm.course.backend.service.impl.RiskRecalculator;
 import jakarta.validation.Valid;
+import com.pm.course.backend.dto.request.AdminStudentFilter;
+import com.pm.course.backend.dto.request.AdminUserFilter;
+import com.pm.course.backend.model.enums.SduConnectionStatus;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,12 +39,17 @@ public class AdminController {
 		return ResponseEntity.ok(ApiResponse.success(stats));
 	}
 
+	/** One page of accounts: {@code q} username, name or email, {@code role}, {@code active}. */
 	@GetMapping("/users")
-	public ResponseEntity<ApiResponse<List<AdminUserResponse>>> getUsers(
-			@RequestParam(required = false) UserRole role
+	public ResponseEntity<ApiResponse<PagedModel<AdminUserResponse>>> getUsers(
+			@RequestParam(required = false) String q,
+			@RequestParam(required = false) UserRole role,
+			@RequestParam(required = false) Boolean active,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size
 	) {
-		List<AdminUserResponse> users = adminService.getUsers(role);
-		return ResponseEntity.ok(ApiResponse.success(users));
+		AdminUserFilter filter = new AdminUserFilter(q, role, active, page, size);
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(adminService.getUsers(filter))));
 	}
 
 	@PostMapping("/users")
@@ -63,9 +73,26 @@ public class AdminController {
 		return ResponseEntity.ok(ApiResponse.success(adminService.resetPassword(userId)));
 	}
 
+	/**
+	 * One page of students: {@code q} name or SDU id, {@code advisorId} (or {@code advisor=none}),
+	 * {@code sduStatus} (a connection status, or NONE for never connected), {@code sort} risk or name.
+	 */
 	@GetMapping("/students")
-	public ResponseEntity<ApiResponse<List<AdminStudentResponse>>> getStudents() {
-		return ResponseEntity.ok(ApiResponse.success(adminService.getStudents()));
+	public ResponseEntity<ApiResponse<PagedModel<AdminStudentResponse>>> getStudents(
+			@RequestParam(required = false) String q,
+			@RequestParam(required = false) UUID advisorId,
+			@RequestParam(required = false) String advisor,
+			@RequestParam(required = false) String sduStatus,
+			@RequestParam(defaultValue = "risk") String sort,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size
+	) {
+		boolean neverConnected = "NONE".equalsIgnoreCase(sduStatus);
+		SduConnectionStatus status = sduStatus == null || sduStatus.isBlank() || neverConnected
+				? null : SduConnectionStatus.valueOf(sduStatus.trim().toUpperCase(Locale.ROOT));
+		AdminStudentFilter filter = new AdminStudentFilter(q, advisorId, "none".equalsIgnoreCase(advisor), status,
+				neverConnected, sort, page, size);
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(adminService.getStudents(filter))));
 	}
 
 	@PatchMapping("/students/{studentId}/advisor")

@@ -26,8 +26,16 @@ import com.pm.course.backend.service.AdminService;
 import com.pm.course.backend.service.SduSyncService;
 import com.pm.course.backend.util.PasswordGenerator;
 import com.pm.course.backend.util.RiskEvaluator;
+import com.pm.course.backend.dto.request.AdminStudentFilter;
+import com.pm.course.backend.dto.request.AdminUserFilter;
+import com.pm.course.backend.repository.StudentProfileSpecifications;
+import com.pm.course.backend.repository.UserSpecifications;
+import com.pm.course.backend.util.PageRequests;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -80,14 +88,14 @@ public class AdminServiceImpl implements AdminService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public List<AdminUserResponse> getUsers(UserRole role) {
-		List<User> users;
-		if (role != null) {
-			users = userRepository.findByRoleOrderByCreatedAtDesc(role);
-		} else {
-			users = userRepository.findAllByOrderByCreatedAtDesc();
-		}
-		return users.stream().map(adminMapper::toUserResponse).toList();
+	public Page<AdminUserResponse> getUsers(AdminUserFilter filter) {
+		Specification<User> spec = PageRequests.allOf(
+				UserSpecifications.matches(filter.search()),
+				UserSpecifications.hasRole(filter.role()),
+				UserSpecifications.isActive(filter.active()));
+		return userRepository.findAll(spec, PageRequests.of(filter.page(), filter.size(),
+						Sort.by(Sort.Direction.DESC, "createdAt"), "id"))
+				.map(adminMapper::toUserResponse);
 	}
 
 	@Override
@@ -147,13 +155,23 @@ public class AdminServiceImpl implements AdminService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public List<AdminStudentResponse> getStudents() {
-		List<StudentProfile> profiles = studentProfileRepository.findAllByOrderByCurrentRiskScoreDesc();
-		Map<UUID, SduConnection> connections = sduConnectionRepository.findAll().stream()
+	public Page<AdminStudentResponse> getStudents(AdminStudentFilter filter) {
+		Sort order = "name".equals(filter.sort())
+				? Sort.by("user.fullName")
+				: Sort.by(Sort.Direction.DESC, "currentRiskScore");
+		Specification<StudentProfile> spec = PageRequests.allOf(
+				StudentProfileSpecifications.fetchUserAndAdvisor(),
+				StudentProfileSpecifications.matches(filter.search()),
+				filter.advisorId() != null ? StudentProfileSpecifications.advisedBy(filter.advisorId()) : null,
+				filter.withoutAdvisor() ? StudentProfileSpecifications.withoutAdvisor() : null,
+				StudentProfileSpecifications.withConnectionStatus(filter.connectionStatus(), filter.neverConnected()));
+		Page<StudentProfile> page = studentProfileRepository.findAll(spec,
+				PageRequests.of(filter.page(), filter.size(), order, "userId"));
+		// Connections of this page only, not of every student
+		Map<UUID, SduConnection> connections = sduConnectionRepository
+				.findAllById(page.getContent().stream().map(StudentProfile::getUserId).toList()).stream()
 				.collect(Collectors.toMap(SduConnection::getUserId, Function.identity()));
-		return profiles.stream()
-				.map(p -> adminMapper.toStudentResponse(p, connections.get(p.getUserId()), sduSyncService.isSyncing(p.getUserId())))
-				.toList();
+		return page.map(p -> adminMapper.toStudentResponse(p, connections.get(p.getUserId()), sduSyncService.isSyncing(p.getUserId())));
 	}
 
 	@Override
