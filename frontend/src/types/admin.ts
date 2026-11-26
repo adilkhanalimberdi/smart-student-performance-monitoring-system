@@ -1,3 +1,4 @@
+import type { PageParams } from './api';
 import type { ApiRiskLevel, SduConnectionStatus, SyncStatus, SduDataset } from './student';
 
 export interface AdminOverviewStats {
@@ -83,4 +84,20 @@ export type UpdateRiskConfigPayload = Omit<AdminRiskConfig, 'updatedAt' | 'updat
 export interface AdminPasswordReset {
   username: string;
   password: string;
+}
+
+export interface AdminUserQuery extends PageParams {
+  q?: string;
+  role?: AdminUserRole;
+  active?: boolean;
+}
+
+export interface AdminStudentQuery extends PageParams {
+  q?: string;
+  advisorId?: string;
+  /** 'none' for students without an advisor. */
+  advisor?: 'none';
+  /** A connection status, or NONE for never connected. */
+  sduStatus?: SduConnectionStatus | 'NONE';
+  sort?: 'risk' | 'name';
 }

@@ -13,10 +13,20 @@ export interface ErrorResponse {
   details?: Record<string, unknown>;
 }
 
-export interface PaginatedResult<T> {
-  items: T[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
+/** One page of a list (Spring's PagedModel, D14). */
+export interface Page<T> {
+  content: T[];
+  page: {
+    size: number;
+    /** Zero-based. */
+    number: number;
+    totalElements: number;
+    totalPages: number;
+  };
+}
+
+/** Page and size of a list request; 20 rows by default, at most 100. */
+export interface PageParams {
+  page?: number;
+  size?: number;
 }
