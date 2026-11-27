@@ -11,6 +11,10 @@ import com.pm.course.backend.service.StudentDataService;
 import com.pm.course.backend.util.AcademicPeriod;
 import com.pm.course.backend.util.RiskEvaluator;
 import lombok.RequiredArgsConstructor;
+import com.pm.course.backend.util.PageRequests;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -257,9 +261,22 @@ public class StudentDataServiceImpl implements StudentDataService {
 	@Override
 	public List<AlertResponse> getAlerts(UUID userId) {
 		return academicAlertRepository.findTop20ByUserIdOrderByCreatedAtDesc(userId).stream()
-				.map(a -> new AlertResponse(a.getId(), a.getRelatedStudentId(), a.getTitle(), a.getMessage(),
-						a.getAlertType(), a.getSeverity(), a.isRead(), a.getCreatedAt()))
+				.map(StudentDataServiceImpl::toAlertResponse)
 				.toList();
+	}
+
+	@Override
+	public Page<AlertResponse> getAlertPage(UUID userId, Boolean isRead, int page, int size) {
+		Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"), "id");
+		Page<AcademicAlert> alerts = isRead == null
+				? academicAlertRepository.findByUserId(userId, pageable)
+				: academicAlertRepository.findByUserIdAndIsRead(userId, isRead, pageable);
+		return alerts.map(StudentDataServiceImpl::toAlertResponse);
+	}
+
+	private static AlertResponse toAlertResponse(AcademicAlert a) {
+		return new AlertResponse(a.getId(), a.getRelatedStudentId(), a.getTitle(), a.getMessage(),
+				a.getAlertType(), a.getSeverity(), a.isRead(), a.getCreatedAt());
 	}
 
 	static StudentSummaryResponse toSummary(StudentProfile profile) {

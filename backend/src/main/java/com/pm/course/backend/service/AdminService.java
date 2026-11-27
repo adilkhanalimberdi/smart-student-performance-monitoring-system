@@ -1,5 +1,8 @@
 package com.pm.course.backend.service;
 
+import com.pm.course.backend.dto.request.AdminStudentFilter;
+import com.pm.course.backend.dto.request.AdminUserFilter;
+import org.springframework.data.domain.Page;
 import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
 import com.pm.course.backend.dto.request.AdminCreateUserRequest;
 import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
@@ -18,7 +21,8 @@ public interface AdminService {
 
 	AdminOverviewStatsResponse getOverviewStats();
 
-	List<AdminUserResponse> getUsers(UserRole role);
+	/** One page of accounts, searched and filtered in the database, newest first. */
+	Page<AdminUserResponse> getUsers(AdminUserFilter filter);
 
 	AdminUserResponse createUser(AdminCreateUserRequest request);
 
@@ -26,7 +30,8 @@ public interface AdminService {
 
 	AdminPasswordResetResponse resetPassword(UUID userId);
 
-	List<AdminStudentResponse> getStudents();
+	/** One page of students, searched and filtered in the database. */
+	Page<AdminStudentResponse> getStudents(AdminStudentFilter filter);
 
 	AdminStudentResponse assignAdvisor(UUID studentId, AdminAssignAdvisorRequest request);
 

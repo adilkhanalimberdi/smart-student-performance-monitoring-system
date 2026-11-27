@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import {
   PageHeader, RiskIndicator, Tabs, Table, TD, LinkRow, CellLink, Btn, EmptyState,
   FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable, InsightPanel, AssistantChat,
+  SearchInput, Pagination, Select,
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
-import { toRiskLevel, useBack, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, FROM_APP } from '../utils';
+import { toRiskLevel, useBack, useLoad, useListParams, usePageInRange, mainFactorText, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, FROM_APP } from '../utils';
 import { cn } from '../utils/cn';
 import { advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
 import {
-  RiskAndGpa, CurrentCourses, RiskTrend, AlertList, MarkAllReadButton, GradesTable, TranscriptTable,
+  RiskAndGpa, CurrentCourses, RiskTrend, AlertList, AlertInbox, GradesTable, TranscriptTable,
 } from './StudentPages';
 
 export function SduStatusLabel({ status }: { status: SduConnectionStatus | null }) {
@@ -21,82 +22,110 @@ export function SduStatusLabel({ status }: { status: SduConnectionStatus | null 
   return <span className="text-xs font-medium text-risk-high">{label}</span>;
 }
 
-// ---- Advisor caseload ----
-export function AdvisorDashboard() {
-  const [filter, setFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
-  const { data, error, loading, reload } = useLoad(async () => {
-    const students = await advisorService.getStudents();
-    // The list API has no risk freshness flag. Verify scores against the existing detail contract.
-    return Promise.all(students.map(async student => {
-      if (student.riskScore == null || Number(student.riskScore) > 0) return student;
-      try {
-        const detail = await advisorService.getStudent(student.id);
-        const known = detail.sdu.riskUpToDate || detail.sdu.lastSuccessAt || detail.riskHistory.length > 0;
-        return { ...student, riskScore: known ? detail.student.riskScore : null };
-      } catch {
-        return { ...student, riskScore: null };
-      }
-    }));
-  });
+// ---- Advisor caseload (US16) ----
+const LEVELS = [['', 'All'], ['HIGH', 'High'], ['MEDIUM', 'Medium'], ['LOW', 'Low']] as const;
+const TREND: Record<string, { symbol: string; label: string; className: string }> = {
+  RISING: { symbol: '↑', label: 'Risk rising', className: 'text-risk-high' },
+  FALLING: { symbol: '↓', label: 'Risk falling', className: 'text-risk-low' },
+  FLAT: { symbol: '→', label: 'Risk unchanged', className: 'text-fg-muted' },
+};
 
-  const students = data || [];
-  const filtered = filter === 'all' ? students : students.filter(s => toRiskLevel(s.riskLevel) === filter);
+export function AdvisorDashboard() {
+  const params = useListParams();
+  const search = params.get('search');
+  const levelParam = params.get('level');
+  const level = levelParam === 'HIGH' || levelParam === 'MEDIUM' || levelParam === 'LOW' ? levelParam : '';
+  const isDataStale = params.get('isDataStale') === 'true';
+  const sort = params.get('sort') === 'name' ? 'name' : 'risk';
+  const { data, error, loading, reload } = useLoad(
+    () => advisorService.getStudents({ search: search || undefined, level: level || undefined, isDataStale: isDataStale || undefined, sort, page: params.page }),
+    [search, level, isDataStale, sort, params.page]
+  );
+  usePageInRange(data?.page, params.setPage);
+  const students = data?.content || [];
+  const isFiltering = Boolean(search || level || isDataStale);
 
   return (
     <div>
       <PageHeader
         title="My Students"
-        description={`${students.length} students assigned · sorted by risk`}
+        description={`${data?.page.totalElements ?? 0} ${data?.page.totalElements === 1 ? 'student' : 'students'}${isFiltering ? ' match' : ' assigned'} · ${sort === 'name' ? 'by name' : 'highest risk first'}`}
       />
 
-      <div className="flex gap-1.5 mb-4">
-        {(['all', 'high', 'medium', 'low'] as const).map(f => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={cn(
-              'px-2.5 py-1 border rounded-[2px] cursor-pointer text-xs font-inherit transition-colors',
-              filter === f
-                ? 'bg-surface-muted text-fg border-border font-medium'
-                : 'bg-transparent text-fg-muted border-border font-normal hover:text-fg'
-            )}
-          >
-            {f.charAt(0).toUpperCase() + f.slice(1)}
-          </button>
-        ))}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
+        <SearchInput value={search} onChange={value => params.set('search', value || null)} placeholder="Search name or student ID..." label="Search students" />
+        <div className="flex gap-1.5" role="group" aria-label="Risk level">
+          {LEVELS.map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={level === value}
+              onClick={() => params.set('level', value || null)}
+              className={cn(
+                'px-2.5 py-1 border rounded-[2px] cursor-pointer text-xs font-inherit transition-colors',
+                level === value ? 'bg-surface-muted text-fg border-border font-medium' : 'bg-transparent text-fg-muted border-border font-normal hover:text-fg'
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted cursor-pointer">
+          <input type="checkbox" checked={isDataStale} onChange={e => params.set('isDataStale', e.target.checked ? 'true' : null)} />
+          Data may be out of date
+        </label>
+        <Select
+          value={sort}
+          onChange={v => params.set('sort', v === 'name' ? 'name' : null)}
+          options={[{ value: 'risk', label: 'Highest risk first' }, { value: 'name', label: 'By name' }]}
+          className="py-1 text-xs sm:w-44"
+        />
       </div>
 
       {loading && !data ? (
-        <LoadingBox label="Loading your students..." />
+        <LoadingBox label="Loading your students..." headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Data']} />
       ) : error ? (
         <ErrorBox message={error} onRetry={reload} />
-      ) : filtered.length === 0 ? (
+      ) : students.length === 0 ? (
         <EmptyState
-          title={students.length === 0 ? "You don't have any assigned students" : 'No students match this filter'}
-          description={students.length === 0 ? 'An administrator assigns students to advisors.' : undefined}
+          title={isFiltering ? 'No students match' : "You don't have any assigned students"}
+          description={isFiltering ? 'Try another search or filter.' : 'An administrator assigns students to advisors.'}
         />
       ) : (
-        <Table headers={['Student', 'Program', 'GPA', 'Risk Score', 'Risk Level', 'SDU', 'Last attempt', '']}>
-          {filtered.map(student => (
-            <LinkRow
-              key={student.id}
-              to={advisorStudentUrl(student.id)}
-              riskLevel={student.riskScore != null ? toRiskLevel(student.riskLevel) : undefined}
-            >
-              <TD>
-                <CellLink to={advisorStudentUrl(student.id)}>{student.fullName}</CellLink>
-                <div className="text-xs text-fg-muted">{student.sduStudentId || '—'}</div>
-              </TD>
-              <TD muted>{student.program || '—'}</TD>
-              <TD mono>{fmtNum(student.cumulativeGpa, 2)}</TD>
-              <TD mono>{fmtNum(student.riskScore)}</TD>
-              <TD>{student.riskScore != null ? <RiskIndicator level={toRiskLevel(student.riskLevel)} /> : '—'}</TD>
-              <TD><SduStatusLabel status={student.sduStatus} /></TD>
-              <TD muted>{fmtDateTime(student.lastSyncAt)}</TD>
-              <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
-            </LinkRow>
-          ))}
-        </Table>
+        <>
+          <Table headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Data', '']}>
+            {students.map(student => {
+              const known = student.riskComputedAt != null && student.riskScore != null;
+              const trend = student.trend ? TREND[student.trend] : null;
+              return (
+                <LinkRow key={student.id} to={advisorStudentUrl(student.id)} riskLevel={known ? toRiskLevel(student.riskLevel) : undefined}>
+                  <TD>
+                    <CellLink to={advisorStudentUrl(student.id)}>{student.fullName}</CellLink>
+                    <div className="text-xs text-fg-muted">{[student.sduStudentId, student.program].filter(Boolean).join(' · ') || '—'}</div>
+                  </TD>
+                  <TD>
+                    {known
+                      ? <div className="flex items-center gap-2"><RiskIndicator level={toRiskLevel(student.riskLevel)} /><span className="text-xs text-fg-muted">{fmtNum(student.riskScore)}</span></div>
+                      : <span className="text-xs text-fg-subtle" title="The risk has not been calculated from SDU data yet">Not calculated</span>}
+                  </TD>
+                  <TD muted><span className="text-xs">{known ? mainFactorText(student.mainFactor) : '—'}</span></TD>
+                  <TD>{trend ? <span className={cn('text-sm', trend.className)} title={trend.label} aria-label={trend.label}>{trend.symbol}</span> : <span className="text-fg-subtle">—</span>}</TD>
+                  <TD mono>{fmtNum(student.cumulativeGpa, 2)}</TD>
+                  <TD>
+                    <SduStatusLabel status={student.sduStatus} />
+                    <div className={cn('text-[11px]', student.isDataStale ? 'text-risk-medium' : 'text-fg-muted')}>
+                      {student.lastSuccessAt
+                        ? `${student.isDataStale ? 'May be out of date · ' : 'Updated '}${fmtDateTime(student.lastSuccessAt)}`
+                        : 'Never updated from SDU'}
+                    </div>
+                  </TD>
+                  <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
+                </LinkRow>
+              );
+            })}
+          </Table>
+          {data && <Pagination page={data.page} onPage={params.setPage} noun="students" />}
+        </>
       )}
     </div>
   );
@@ -220,19 +249,12 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
 
 // ---- Advisor alerts ----
 export function AdvisorAlerts() {
-  const { data, error, loading, reload } = useLoad(() => advisorService.getAlerts());
   const navigate = useNavigate();
-  const onOpenStudent = (id: string) => navigate(advisorStudentUrl(id), { state: FROM_APP });
-
   return (
-    <div>
-      <PageHeader
-        title="Alerts"
-        description="Risk changes and absence limits of your students"
-        actions={<MarkAllReadButton alerts={data} onDone={reload} />}
-      />
-      {loading && !data ? <LoadingBox /> : error ? <ErrorBox message={error} onRetry={reload} />
-        : <AlertList alerts={data || []} onOpenStudent={onOpenStudent} />}
-    </div>
+    <AlertInbox
+      description="Risk changes and absence limits of your students"
+      load={advisorService.getAlerts}
+      onOpenStudent={id => navigate(advisorStudentUrl(id), { state: FROM_APP })}
+    />
   );
 }

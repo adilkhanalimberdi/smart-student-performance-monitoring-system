@@ -6,6 +6,7 @@ import com.pm.course.backend.service.SduAuthService;
 import com.pm.course.backend.service.SduSyncService;
 import com.pm.course.backend.service.StudentDataService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -85,9 +86,15 @@ public class StudentController {
 		return ResponseEntity.ok(ApiResponse.success(studentDataService.getCurriculum(me.getId())));
 	}
 
+	/** One page of the user's alerts, newest first; {@code isRead=false} keeps the unread ones (US17). */
 	@GetMapping("/alerts")
-	public ResponseEntity<ApiResponse<List<AlertResponse>>> getAlerts(@AuthenticationPrincipal CustomUserDetails me) {
-		return ResponseEntity.ok(ApiResponse.success(studentDataService.getAlerts(me.getId())));
+	public ResponseEntity<ApiResponse<PagedModel<AlertResponse>>> getAlerts(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@RequestParam(required = false) Boolean isRead,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size
+	) {
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), isRead, page, size))));
 	}
 
 	@GetMapping("/sdu")

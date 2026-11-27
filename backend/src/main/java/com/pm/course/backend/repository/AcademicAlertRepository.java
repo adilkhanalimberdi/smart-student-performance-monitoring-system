@@ -1,6 +1,8 @@
 package com.pm.course.backend.repository;
 
 import com.pm.course.backend.model.entity.AcademicAlert;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +17,10 @@ import java.util.UUID;
 public interface AcademicAlertRepository extends JpaRepository<AcademicAlert, UUID> {
 
 	List<AcademicAlert> findTop20ByUserIdOrderByCreatedAtDesc(UUID userId);
+
+	Page<AcademicAlert> findByUserId(UUID userId, Pageable pageable);
+
+	Page<AcademicAlert> findByUserIdAndIsRead(UUID userId, boolean isRead, Pageable pageable);
 
 	boolean existsByUserIdAndAlertTypeAndCreatedAtAfter(UUID userId, String alertType, Instant after);
 

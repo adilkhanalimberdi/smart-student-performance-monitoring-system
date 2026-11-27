@@ -1,11 +1,14 @@
 package com.pm.course.backend.controller;
 
 import com.pm.course.backend.ai.insight.InsightService;
+import com.pm.course.backend.dto.request.AdviseeFilter;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.entity.CustomUserDetails;
+import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.service.AdvisorService;
 import com.pm.course.backend.service.StudentDataService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,14 +30,30 @@ public class AdvisorController {
 	private final StudentDataService studentDataService;
 	private final InsightService insightService;
 
+	/** One page of the advisor's students: {@code search} name or SDU id, {@code level}, {@code isDataStale}, {@code sort=risk|name}. */
 	@GetMapping("/students")
-	public ResponseEntity<ApiResponse<List<AdvisorStudentResponse>>> getStudents(@AuthenticationPrincipal CustomUserDetails me) {
-		return ResponseEntity.ok(ApiResponse.success(advisorService.getAdvisees(me.getId())));
+	public ResponseEntity<ApiResponse<PagedModel<AdvisorStudentResponse>>> getStudents(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@RequestParam(required = false) String search,
+			@RequestParam(required = false) RiskLevel level,
+			@RequestParam(defaultValue = "false") boolean isDataStale,
+			@RequestParam(defaultValue = "risk") String sort,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size
+	) {
+		AdviseeFilter filter = new AdviseeFilter(search, level, isDataStale, sort, page, size);
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(advisorService.getAdvisees(me.getId(), filter))));
 	}
 
+	/** One page of the user's alerts, newest first; {@code isRead=false} keeps the unread ones (US17). */
 	@GetMapping("/alerts")
-	public ResponseEntity<ApiResponse<List<AlertResponse>>> getAlerts(@AuthenticationPrincipal CustomUserDetails me) {
-		return ResponseEntity.ok(ApiResponse.success(studentDataService.getAlerts(me.getId())));
+	public ResponseEntity<ApiResponse<PagedModel<AlertResponse>>> getAlerts(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@RequestParam(required = false) Boolean isRead,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size
+	) {
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), isRead, page, size))));
 	}
 
 	@GetMapping("/students/{studentId}")

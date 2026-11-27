@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,6 +14,9 @@ import java.util.UUID;
 public interface StudentAttendanceRepository extends JpaRepository<StudentAttendance, UUID> {
 
 	List<StudentAttendance> findByStudentIdOrderByYearDescTermDescLessonAsc(UUID studentId);
+
+	/** Rows of several students at once, for one page of a list. */
+	List<StudentAttendance> findByStudentIdInOrderByYearDescTermDescLessonAsc(Collection<UUID> studentIds);
 
 	List<StudentAttendance> findByStudentIdAndYearAndTermOrderByLessonAsc(UUID studentId, int year, int term);
 
