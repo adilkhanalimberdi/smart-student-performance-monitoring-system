@@ -15,7 +15,7 @@ import java.net.URISyntaxException;
  */
 @Slf4j
 @Configuration
-@EnableConfigurationProperties(AiProperties.class)
+@EnableConfigurationProperties({AiProperties.class, com.pm.course.backend.ai.chat.AssistantProperties.class})
 public class AiConfiguration {
 
 	@Bean

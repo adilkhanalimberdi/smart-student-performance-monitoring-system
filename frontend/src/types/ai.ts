@@ -30,3 +30,20 @@ export interface AdvisorInsightState {
   hasFailed: boolean;
   insight: AdvisorInsight | null;
 }
+
+export interface AssistantConversation {
+  id: string;
+  studentId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'USER' | 'ASSISTANT';
+  content: string;
+  /** PENDING while the assistant writes the answer. */
+  status: 'PENDING' | 'COMPLETE' | 'FAILED';
+  createdAt: string;
+}

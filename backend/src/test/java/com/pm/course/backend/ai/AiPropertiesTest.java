@@ -26,7 +26,7 @@ class AiPropertiesTest {
 		assertThat(props("k", "", "m", "", false).insightsOn()).isFalse();
 		assertThat(props("", "", "m", "", true).insightsOn()).isFalse();
 		assertThat(props("", "", "m", "", true).chatOn()).isFalse();
-		assertThat(props("k", "", "m", "", true).chatOn()).as("off by default until the assistant ships").isFalse();
+		assertThat(props("k", "", "m", "", true).chatOn()).isTrue();
 	}
 
 	@Test
