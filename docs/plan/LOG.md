@@ -47,3 +47,11 @@ local demo data with `gemini-4-hydrogen`: 48 s for the first answer, Russian fol
 earlier turn in mind; advisor summary correct. The night loop stopped at 05:07 when Windows Update rebooted the
 laptop; the session-only cron did not survive the reboot. WP-2.4 is on `feat/paging-search` with review findings
 (error banner on reload, page past the end, inactive advisors in the filter, 400 for bad query params) to fix.
+
+**23.11.26: WP-4.1/4.2 deployed (PR #44), WP-2.4 (PR #45).** Assistant live on production (V11, chat on). The
+review fixes for the chat: Try again only on the newest answer with an attempt number, lost answers judged by the
+last change after 10 minutes, daily usage in its own table, polling that waits for the previous response. Paging
+review fixes: errors on reload are shown, a page past the end moves back, deactivated advisors stay in the admin
+filter, 400 for malformed query values, program search, one name per filter across URL, API and code (`search`,
+`isDataStale`, `isRead`, `hasAdvisor`, `sduStatus`, `isActive`). The local `postgre_db` container had disappeared
+after the reboot; it was recreated from `docker-compose.db.yaml` on the existing volume, no data lost.
