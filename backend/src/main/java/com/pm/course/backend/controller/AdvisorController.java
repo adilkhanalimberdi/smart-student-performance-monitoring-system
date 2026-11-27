@@ -30,30 +30,30 @@ public class AdvisorController {
 	private final StudentDataService studentDataService;
 	private final InsightService insightService;
 
-	/** One page of the advisor's students: {@code q} name or SDU id, {@code level}, {@code stale}, {@code sort=risk|name}. */
+	/** One page of the advisor's students: {@code search} name or SDU id, {@code level}, {@code isDataStale}, {@code sort=risk|name}. */
 	@GetMapping("/students")
 	public ResponseEntity<ApiResponse<PagedModel<AdvisorStudentResponse>>> getStudents(
 			@AuthenticationPrincipal CustomUserDetails me,
-			@RequestParam(required = false) String q,
+			@RequestParam(required = false) String search,
 			@RequestParam(required = false) RiskLevel level,
-			@RequestParam(defaultValue = "false") boolean stale,
+			@RequestParam(defaultValue = "false") boolean isDataStale,
 			@RequestParam(defaultValue = "risk") String sort,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
-		AdviseeFilter filter = new AdviseeFilter(q, level, stale, sort, page, size);
+		AdviseeFilter filter = new AdviseeFilter(search, level, isDataStale, sort, page, size);
 		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(advisorService.getAdvisees(me.getId(), filter))));
 	}
 
-	/** One page of the user's alerts, newest first; {@code unread=true} keeps the unread ones (US17). */
+	/** One page of the user's alerts, newest first; {@code isRead=false} keeps the unread ones (US17). */
 	@GetMapping("/alerts")
 	public ResponseEntity<ApiResponse<PagedModel<AlertResponse>>> getAlerts(
 			@AuthenticationPrincipal CustomUserDetails me,
-			@RequestParam(defaultValue = "false") boolean unread,
+			@RequestParam(required = false) Boolean isRead,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
-		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), unread, page, size))));
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), isRead, page, size))));
 	}
 
 	@GetMapping("/students/{studentId}")

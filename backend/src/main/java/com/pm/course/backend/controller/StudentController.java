@@ -86,15 +86,15 @@ public class StudentController {
 		return ResponseEntity.ok(ApiResponse.success(studentDataService.getCurriculum(me.getId())));
 	}
 
-	/** One page of the user's alerts, newest first; {@code unread=true} keeps the unread ones (US17). */
+	/** One page of the user's alerts, newest first; {@code isRead=false} keeps the unread ones (US17). */
 	@GetMapping("/alerts")
 	public ResponseEntity<ApiResponse<PagedModel<AlertResponse>>> getAlerts(
 			@AuthenticationPrincipal CustomUserDetails me,
-			@RequestParam(defaultValue = "false") boolean unread,
+			@RequestParam(required = false) Boolean isRead,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
-		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), unread, page, size))));
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), isRead, page, size))));
 	}
 
 	@GetMapping("/sdu")

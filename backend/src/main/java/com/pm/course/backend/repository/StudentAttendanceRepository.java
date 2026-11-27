@@ -16,7 +16,7 @@ public interface StudentAttendanceRepository extends JpaRepository<StudentAttend
 	List<StudentAttendance> findByStudentIdOrderByYearDescTermDescLessonAsc(UUID studentId);
 
 	/** Rows of several students at once, for one page of a list. */
-	List<StudentAttendance> findByStudentIdIn(Collection<UUID> studentIds);
+	List<StudentAttendance> findByStudentIdInOrderByYearDescTermDescLessonAsc(Collection<UUID> studentIds);
 
 	List<StudentAttendance> findByStudentIdAndYearAndTermOrderByLessonAsc(UUID studentId, int year, int term);
 

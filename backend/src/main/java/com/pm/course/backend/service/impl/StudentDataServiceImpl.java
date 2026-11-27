@@ -266,11 +266,11 @@ public class StudentDataServiceImpl implements StudentDataService {
 	}
 
 	@Override
-	public Page<AlertResponse> getAlertPage(UUID userId, boolean unreadOnly, int page, int size) {
+	public Page<AlertResponse> getAlertPage(UUID userId, Boolean isRead, int page, int size) {
 		Pageable pageable = PageRequests.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"), "id");
-		Page<AcademicAlert> alerts = unreadOnly
-				? academicAlertRepository.findByUserIdAndIsReadFalse(userId, pageable)
-				: academicAlertRepository.findByUserId(userId, pageable);
+		Page<AcademicAlert> alerts = isRead == null
+				? academicAlertRepository.findByUserId(userId, pageable)
+				: academicAlertRepository.findByUserIdAndIsRead(userId, isRead, pageable);
 		return alerts.map(StudentDataServiceImpl::toAlertResponse);
 	}
 

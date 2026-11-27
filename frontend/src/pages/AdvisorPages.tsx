@@ -8,7 +8,7 @@ import {
 } from '../components';
 import type { SduConnectionStatus } from '../types';
 import { advisorService } from '../service';
-import { toRiskLevel, useBack, useLoad, useListParams, mainFactorText, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, FROM_APP } from '../utils';
+import { toRiskLevel, useBack, useLoad, useListParams, usePageInRange, mainFactorText, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, FROM_APP } from '../utils';
 import { cn } from '../utils/cn';
 import { advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
 import {
@@ -32,27 +32,28 @@ const TREND: Record<string, { symbol: string; label: string; className: string }
 
 export function AdvisorDashboard() {
   const params = useListParams();
-  const search = params.get('q');
+  const search = params.get('search');
   const levelParam = params.get('level');
   const level = levelParam === 'HIGH' || levelParam === 'MEDIUM' || levelParam === 'LOW' ? levelParam : '';
-  const staleOnly = params.get('stale') === 'true';
+  const isDataStale = params.get('isDataStale') === 'true';
   const sort = params.get('sort') === 'name' ? 'name' : 'risk';
   const { data, error, loading, reload } = useLoad(
-    () => advisorService.getStudents({ q: search || undefined, level: level || undefined, stale: staleOnly || undefined, sort, page: params.page }),
-    [search, level, staleOnly, sort, params.page]
+    () => advisorService.getStudents({ search: search || undefined, level: level || undefined, isDataStale: isDataStale || undefined, sort, page: params.page }),
+    [search, level, isDataStale, sort, params.page]
   );
+  usePageInRange(data?.page, params.setPage);
   const students = data?.content || [];
-  const filtering = Boolean(search || level || staleOnly);
+  const isFiltering = Boolean(search || level || isDataStale);
 
   return (
     <div>
       <PageHeader
         title="My Students"
-        description={`${data?.page.totalElements ?? 0} ${data?.page.totalElements === 1 ? 'student' : 'students'}${filtering ? ' match' : ' assigned'} · ${sort === 'name' ? 'by name' : 'highest risk first'}`}
+        description={`${data?.page.totalElements ?? 0} ${data?.page.totalElements === 1 ? 'student' : 'students'}${isFiltering ? ' match' : ' assigned'} · ${sort === 'name' ? 'by name' : 'highest risk first'}`}
       />
 
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
-        <SearchInput value={search} onChange={value => params.set('q', value || null)} placeholder="Search name or student ID..." label="Search students" />
+        <SearchInput value={search} onChange={value => params.set('search', value || null)} placeholder="Search name or student ID..." label="Search students" />
         <div className="flex gap-1.5" role="group" aria-label="Risk level">
           {LEVELS.map(([value, label]) => (
             <button
@@ -70,7 +71,7 @@ export function AdvisorDashboard() {
           ))}
         </div>
         <label className="flex items-center gap-1.5 text-xs text-fg-muted cursor-pointer">
-          <input type="checkbox" checked={staleOnly} onChange={e => params.set('stale', e.target.checked ? 'true' : null)} />
+          <input type="checkbox" checked={isDataStale} onChange={e => params.set('isDataStale', e.target.checked ? 'true' : null)} />
           Data may be out of date
         </label>
         <Select
@@ -83,12 +84,12 @@ export function AdvisorDashboard() {
 
       {loading && !data ? (
         <LoadingBox label="Loading your students..." headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Data']} />
-      ) : error && !data ? (
+      ) : error ? (
         <ErrorBox message={error} onRetry={reload} />
       ) : students.length === 0 ? (
         <EmptyState
-          title={filtering ? 'No students match' : "You don't have any assigned students"}
-          description={filtering ? 'Try another search or filter.' : 'An administrator assigns students to advisors.'}
+          title={isFiltering ? 'No students match' : "You don't have any assigned students"}
+          description={isFiltering ? 'Try another search or filter.' : 'An administrator assigns students to advisors.'}
         />
       ) : (
         <>

@@ -52,7 +52,7 @@ public class AdvisorServiceImpl implements AdvisorService {
 				StudentProfileSpecifications.advisedBy(advisorId),
 				StudentProfileSpecifications.matches(filter.search()),
 				StudentProfileSpecifications.atLevel(filter.level()),
-				filter.staleOnly() ? StudentProfileSpecifications.withStaleData(clock.instant()) : null);
+				filter.isDataStale() ? StudentProfileSpecifications.withStaleData(clock.instant()) : null);
 		Page<StudentProfile> page = studentProfileRepository.findAll(spec,
 				PageRequests.of(filter.page(), filter.size(), order, "userId"));
 		return toRoster(page);
@@ -70,9 +70,9 @@ public class AdvisorServiceImpl implements AdvisorService {
 				.filter(dataset -> dataset.getErrorCode() != null)
 				.map(dataset -> dataset.getId().getStudentId())
 				.collect(Collectors.toSet());
-		Map<UUID, List<StudentGrade>> grades = studentGradeRepository.findByStudentIdIn(ids).stream()
+		Map<UUID, List<StudentGrade>> grades = studentGradeRepository.findByStudentIdInOrderByYearDescTermDescLessonAsc(ids).stream()
 				.collect(Collectors.groupingBy(StudentGrade::getStudentId));
-		Map<UUID, List<StudentAttendance>> absences = studentAttendanceRepository.findByStudentIdIn(ids).stream()
+		Map<UUID, List<StudentAttendance>> absences = studentAttendanceRepository.findByStudentIdInOrderByYearDescTermDescLessonAsc(ids).stream()
 				.collect(Collectors.groupingBy(StudentAttendance::getStudentId));
 		Map<UUID, List<RiskScoreSnapshot>> snapshots = riskScoreSnapshotRepository.findLatestTwoByUserIdIn(ids).stream()
 				.collect(Collectors.groupingBy(RiskScoreSnapshot::getUserId));

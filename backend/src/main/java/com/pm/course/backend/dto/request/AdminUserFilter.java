@@ -7,8 +7,8 @@ import com.pm.course.backend.model.enums.UserRole;
  *
  * @param search part of a username, full name or email
  * @param role   only this role
- * @param active only active (true) or deactivated (false) accounts
+ * @param isActive only active (true) or deactivated (false) accounts
  * @param page   zero-based page
  * @param size   rows per page, 1..100
  */
-public record AdminUserFilter(String search, UserRole role, Boolean active, int page, int size) {}
+public record AdminUserFilter(String search, UserRole role, Boolean isActive, int page, int size) {}

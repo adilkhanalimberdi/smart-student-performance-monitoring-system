@@ -39,16 +39,16 @@ public class AdminController {
 		return ResponseEntity.ok(ApiResponse.success(stats));
 	}
 
-	/** One page of accounts: {@code q} username, name or email, {@code role}, {@code active}. */
+	/** One page of accounts: {@code search} username, name or email, {@code role}, {@code isActive}. */
 	@GetMapping("/users")
 	public ResponseEntity<ApiResponse<PagedModel<AdminUserResponse>>> getUsers(
-			@RequestParam(required = false) String q,
+			@RequestParam(required = false) String search,
 			@RequestParam(required = false) UserRole role,
-			@RequestParam(required = false) Boolean active,
+			@RequestParam(required = false) Boolean isActive,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
-		AdminUserFilter filter = new AdminUserFilter(q, role, active, page, size);
+		AdminUserFilter filter = new AdminUserFilter(search, role, isActive, page, size);
 		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(adminService.getUsers(filter))));
 	}
 
@@ -74,25 +74,34 @@ public class AdminController {
 	}
 
 	/**
-	 * One page of students: {@code q} name or SDU id, {@code advisorId} (or {@code advisor=none}),
+	 * One page of students: {@code search} name, SDU id or program, {@code advisorId}, {@code hasAdvisor},
 	 * {@code sduStatus} (a connection status, or NONE for never connected), {@code sort} risk or name.
 	 */
 	@GetMapping("/students")
 	public ResponseEntity<ApiResponse<PagedModel<AdminStudentResponse>>> getStudents(
-			@RequestParam(required = false) String q,
+			@RequestParam(required = false) String search,
 			@RequestParam(required = false) UUID advisorId,
-			@RequestParam(required = false) String advisor,
+			@RequestParam(required = false) Boolean hasAdvisor,
 			@RequestParam(required = false) String sduStatus,
 			@RequestParam(defaultValue = "risk") String sort,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
-		boolean neverConnected = "NONE".equalsIgnoreCase(sduStatus);
-		SduConnectionStatus status = sduStatus == null || sduStatus.isBlank() || neverConnected
-				? null : SduConnectionStatus.valueOf(sduStatus.trim().toUpperCase(Locale.ROOT));
-		AdminStudentFilter filter = new AdminStudentFilter(q, advisorId, "none".equalsIgnoreCase(advisor), status,
-				neverConnected, sort, page, size);
+		boolean isNeverConnected = "NONE".equalsIgnoreCase(sduStatus);
+		SduConnectionStatus status = sduStatus == null || sduStatus.isBlank() || isNeverConnected
+				? null : parseSduStatus(sduStatus);
+		AdminStudentFilter filter = new AdminStudentFilter(search, advisorId, hasAdvisor, status,
+				isNeverConnected, sort, page, size);
 		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(adminService.getStudents(filter))));
+	}
+
+	/** An unknown status answers 400 with the parameter's name, not the enum's class name. */
+	private static SduConnectionStatus parseSduStatus(String sduStatus) {
+		try {
+			return SduConnectionStatus.valueOf(sduStatus.trim().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException ex) {
+			throw new IllegalArgumentException("Invalid value for sduStatus");
+		}
 	}
 
 	@PatchMapping("/students/{studentId}/advisor")

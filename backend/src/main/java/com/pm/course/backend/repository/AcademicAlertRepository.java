@@ -20,7 +20,7 @@ public interface AcademicAlertRepository extends JpaRepository<AcademicAlert, UU
 
 	Page<AcademicAlert> findByUserId(UUID userId, Pageable pageable);
 
-	Page<AcademicAlert> findByUserIdAndIsReadFalse(UUID userId, Pageable pageable);
+	Page<AcademicAlert> findByUserIdAndIsRead(UUID userId, boolean isRead, Pageable pageable);
 
 	boolean existsByUserIdAndAlertTypeAndCreatedAtAfter(UUID userId, String alertType, Instant after);
 

@@ -92,7 +92,7 @@ public class AdminServiceImpl implements AdminService {
 		Specification<User> spec = PageRequests.allOf(
 				UserSpecifications.matches(filter.search()),
 				UserSpecifications.hasRole(filter.role()),
-				UserSpecifications.isActive(filter.active()));
+				UserSpecifications.isActive(filter.isActive()));
 		return userRepository.findAll(spec, PageRequests.of(filter.page(), filter.size(),
 						Sort.by(Sort.Direction.DESC, "createdAt"), "id"))
 				.map(adminMapper::toUserResponse);
@@ -163,8 +163,8 @@ public class AdminServiceImpl implements AdminService {
 				StudentProfileSpecifications.fetchUserAndAdvisor(),
 				StudentProfileSpecifications.matches(filter.search()),
 				filter.advisorId() != null ? StudentProfileSpecifications.advisedBy(filter.advisorId()) : null,
-				filter.withoutAdvisor() ? StudentProfileSpecifications.withoutAdvisor() : null,
-				StudentProfileSpecifications.withConnectionStatus(filter.connectionStatus(), filter.neverConnected()));
+				StudentProfileSpecifications.hasAdvisor(filter.hasAdvisor()),
+				StudentProfileSpecifications.withConnectionStatus(filter.sduStatus(), filter.isNeverConnected()));
 		Page<StudentProfile> page = studentProfileRepository.findAll(spec,
 				PageRequests.of(filter.page(), filter.size(), order, "userId"));
 		// Connections of this page only, not of every student

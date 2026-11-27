@@ -35,7 +35,7 @@ public interface StudentDataService {
 	/** The newest alerts of a user (dashboard, AI context). */
 	List<AlertResponse> getAlerts(UUID userId);
 
-	/** One page of a user's alerts, newest first; {@code unreadOnly} keeps the unread ones (US17). */
-	Page<AlertResponse> getAlertPage(UUID userId, boolean unreadOnly, int page, int size);
+	/** One page of a user's alerts, newest first; {@code isRead} false keeps the unread ones, null keeps all (US17). */
+	Page<AlertResponse> getAlertPage(UUID userId, Boolean isRead, int page, int size);
 
 }
