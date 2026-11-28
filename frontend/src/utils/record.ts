@@ -30,8 +30,9 @@ export function gpaOf(records: TranscriptRecord[]): number | null {
   return credits > 0 ? points / credits : null;
 }
 
+/** Earned credits, counted like the backend's total: only courses passed with grade points (not failed, not pass/fail). */
 export function creditsOf(records: TranscriptRecord[]): number {
-  return records.reduce((sum, record) => sum + (Number(record.credits) || 0), 0);
+  return records.reduce((sum, record) => sum + (Number(record.gradePoint) > 0 ? Number(record.credits) || 0 : 0), 0);
 }
 
 /** "96 of 240 ECTS": passed ECTS against the whole plan. */

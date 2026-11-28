@@ -296,14 +296,14 @@ export function TranscriptTable({ items }: { items: TranscriptRecord[] }) {
     <div className="space-y-5 fade-in">
       <dl className="flex flex-wrap gap-x-8 gap-y-2 m-0">
         <div><dt className="text-[11px] text-fg-muted">GPA from the transcript</dt><dd className="m-0 text-lg font-semibold text-fg tabular-nums">{fmtGpa(cumulative)}</dd></div>
-        <div><dt className="text-[11px] text-fg-muted">Credits</dt><dd className="m-0 text-lg font-semibold text-fg tabular-nums">{creditsOf(items)}</dd></div>
+        <div><dt className="text-[11px] text-fg-muted">Credits earned</dt><dd className="m-0 text-lg font-semibold text-fg tabular-nums">{creditsOf(items)}</dd></div>
       </dl>
       {semesters.map(({ semester, items: rows }) => {
         const gpa = gpaOf(rows);
         const label = [
           semester != null ? `Semester ${semester}` : 'Other',
           gpa != null ? `GPA ${fmtGpa(gpa)}` : null,
-          `${creditsOf(rows)} credits`,
+          `${creditsOf(rows)} credits earned`,
         ].filter(Boolean).join(' · ');
         return (
         <div key={semester ?? 'other'}>

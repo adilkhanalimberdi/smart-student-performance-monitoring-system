@@ -1,22 +1,28 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  PageHeader, Table, TR, TD, CellLink, EmptyState, Select, FetchedAt, ErrorBox, FirstSyncNotice,
+  PageHeader, RiskIndicator, Table, TR, TD, CellLink, EmptyState, Select, FetchedAt, ErrorBox, FirstSyncNotice,
   SduUnavailable, SduConnectionBanner, SduSyncSummary, SduNotReady, Skeleton, TableSkeleton, LimitBar,
 } from '../../components';
-import type { Grade, Period } from '../../types';
+import type { ApiRiskLevel, Grade, Period } from '../../types';
 import { studentService } from '../../service';
 import {
   useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable,
 } from '../../utils';
 import { cn } from '../../utils/cn';
-import { fmtPercent } from '../../utils/format';
+import { fmtPercent, riskLevelText } from '../../utils/format';
 import { courseUrl } from '../../routes';
-import { absenceStatus, mergeCourses, sortCourses, type CourseRow } from '../../utils/courses';
+import { absenceStatus, courseRiskKey, mergeCourses, sortCourses, type CourseRow } from '../../utils/courses';
+import { toRiskLevel } from '../../utils/role';
 
-const HEADERS = ['Course', 'Grade', 'Absences', 'Credits'];
+const HEADERS = ['Course', 'Grade', 'Absences', 'Credits', 'Risk'];
 const DEFAULT_WARN = 15;
 const DEFAULT_CRIT = 25;
+
+function RiskDot({ level }: { level: ApiRiskLevel | undefined }) {
+  const color = level === 'HIGH' ? 'bg-risk-high' : level === 'MEDIUM' ? 'bg-risk-medium' : 'bg-risk-low';
+  return <span role="img" aria-label={riskLevelText(level)} className={cn('w-2 h-2 rounded-full shrink-0', color)} />;
+}
 
 function MaybeLink({ to, className, children }: { to?: string; className: string; children: React.ReactNode }) {
   if (!to) return <div className={className}>{children}</div>;
@@ -50,8 +56,10 @@ function AbsenceCell({ row, warn, crit }: { row: CourseRow; warn: number; crit: 
 }
 
 /** The courses table; `courseLink` makes rows links (advisors have no course pages yet, D11). */
-export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink }: {
+export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByCourse }: {
   rows: CourseRow[]; warn: number; crit: number; isAllTerms: boolean; courseLink?: (row: CourseRow) => string;
+  /** This term's course risk; rows of other terms show a dash. */
+  riskByCourse?: Map<string, ApiRiskLevel>;
 }) {
   if (rows.length === 0) {
     return <EmptyState title="No courses for this term" description="SDU has not returned any grades or absences for this term." />;
@@ -68,7 +76,10 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink }: {
             <li key={`${row.year}-${row.term}-${row.lesson}`}>
               <MaybeLink to={courseLink?.(row)} className={itemClass}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm font-medium">{row.lesson}</span>
+                  <span className="text-sm font-medium flex items-center gap-2">
+                    {riskByCourse?.has(courseRiskKey(row.lesson)) && <RiskDot level={riskByCourse.get(courseRiskKey(row.lesson))} />}
+                    {row.lesson}
+                  </span>
                   <span className="text-sm tabular-nums">{grade.main}</span>
                 </div>
                 <div className="flex items-center gap-2 mt-1.5 text-xs text-fg-muted">
@@ -103,6 +114,11 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink }: {
                 </TD>
                 <TD><AbsenceCell row={row} warn={warn} crit={crit} /></TD>
                 <TD muted>{fmtNum(row.grade?.credits)}</TD>
+                <TD>
+                  {riskByCourse?.has(courseRiskKey(row.lesson))
+                    ? <RiskIndicator level={toRiskLevel(riskByCourse.get(courseRiskKey(row.lesson)))} />
+                    : <span className="text-fg-subtle">—</span>}
+                </TD>
               </TR>
             );
           })}
@@ -132,6 +148,12 @@ export function StudentCourses() {
     () => Promise.all([studentService.getGrades(period), studentService.getAbsences(period)]),
     [period?.year, period?.term]
   );
+  // This term's course risk is calculated on the server from grades and absences; Home reads it from here too
+  const dashboard = useLoad(() => studentService.getDashboard());
+  const riskByCourse = useMemo(
+    () => new Map((dashboard.data?.courses ?? []).map(course => [courseRiskKey(course.lesson), course.riskLevel] as const)),
+    [dashboard.data]
+  );
 
   const reloadAll = () => {
     periods.reload();
@@ -148,7 +170,7 @@ export function StudentCourses() {
     { value: 'all', label: 'All terms' },
   ];
   const hasNoTerms = (periods.data || []).length === 0;
-  const rows = data.data ? sortCourses(mergeCourses(data.data[0].items, data.data[1].items), isCurrentTerm) : [];
+  const rows = data.data ? sortCourses(mergeCourses(data.data[0].items, data.data[1].items), isCurrentTerm, isCurrentTerm ? riskByCourse : undefined) : [];
 
   let body;
   if ((data.loading && !data.data) || (periods.loading && !periods.data)) {
@@ -169,6 +191,7 @@ export function StudentCourses() {
         crit={crit}
         isAllTerms={isAllTerms}
         courseLink={row => courseUrl({ lesson: row.lesson, year: row.year, term: row.term })}
+        riskByCourse={isCurrentTerm ? riskByCourse : undefined}
       />
     );
   }

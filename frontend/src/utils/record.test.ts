@@ -15,7 +15,7 @@ describe('record', () => {
   it('weights the semester GPA by credits and skips pass/fail courses', () => {
     expect(gpaOf([record(1, 3, 4), record(1, 1, 2), record(1, 2, null)])).toBeCloseTo(3.5);
     expect(gpaOf([record(1, 2, null)])).toBeNull();
-    expect(creditsOf([record(1, 3, 4), record(1, null, 2)])).toBe(3);
+    expect(creditsOf([record(1, 3, 4), record(1, null, 2), record(1, 2, 0), record(1, 5, null)])).toBe(3);
   });
 
   it('groups by semester in order, unknown last', () => {

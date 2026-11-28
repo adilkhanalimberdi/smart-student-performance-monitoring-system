@@ -175,19 +175,6 @@ export function EmptyState({ title, description, className }: { title: string; d
   );
 }
 
-// ---- Stat row (for admin overview) ----
-export function StatRow({ label, value, sub, className }: { label: string; value: string | number; sub?: string; className?: string }) {
-  return (
-    <div className={cn('flex items-baseline justify-between py-3 border-b border-border', className)}>
-      <span className="text-fg-muted text-[13px]">{label}</span>
-      <div className="flex items-baseline gap-2">
-        {sub && <span className="text-xs text-fg-subtle">{sub}</span>}
-        <span className="text-[22px] font-semibold text-fg">{value}</span>
-      </div>
-    </div>
-  );
-}
-
 // ---- Tab bar ----
 export function Tabs({ tabs, active, onChange, className }: {
   tabs: string[]; active: string; onChange: (t: string) => void; className?: string;

@@ -1,4 +1,4 @@
-import type { Absence, Grade } from '../types';
+import type { Absence, ApiRiskLevel, Grade } from '../types';
 
 export interface CourseRow {
   year: number;
@@ -22,14 +22,24 @@ export function mergeCourses(grades: Grade[], absences: Absence[]): CourseRow[] 
   return [...rows.values()];
 }
 
+const RISK_RANK: Record<string, number> = { HIGH: 2, MEDIUM: 1, LOW: 0 };
+
+/** The risk of a course this term, from the server (grades and absences together); keyed by lower-case name. */
+export function courseRiskKey(lesson: string): string {
+  return lesson.trim().toLowerCase();
+}
+
 /**
- * The current term riskiest first (most absences), so problems are on top; past terms and "All terms" newest term
- * first, then by name.
+ * The current term riskiest first (course risk, then absences), so problems are on top; past terms and "All terms"
+ * newest term first, then by name.
  */
-export function sortCourses(rows: CourseRow[], isCurrentTerm: boolean): CourseRow[] {
+export function sortCourses(rows: CourseRow[], isCurrentTerm: boolean, riskByCourse: Map<string, ApiRiskLevel> = new Map()): CourseRow[] {
   const byName = (a: CourseRow, b: CourseRow) => a.lesson.localeCompare(b.lesson);
+  const rank = (row: CourseRow) => RISK_RANK[riskByCourse.get(courseRiskKey(row.lesson)) ?? 'LOW'] ?? 0;
   if (isCurrentTerm) {
-    return [...rows].sort((a, b) => (b.absence?.absencePercent ?? -1) - (a.absence?.absencePercent ?? -1) || byName(a, b));
+    return [...rows].sort((a, b) => rank(b) - rank(a)
+      || (b.absence?.absencePercent ?? -1) - (a.absence?.absencePercent ?? -1)
+      || byName(a, b));
   }
   return [...rows].sort((a, b) => b.year - a.year || b.term - a.term || byName(a, b));
 }

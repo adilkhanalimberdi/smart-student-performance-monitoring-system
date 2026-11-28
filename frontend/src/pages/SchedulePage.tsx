@@ -6,7 +6,7 @@ import {
 import type { ScheduleEntry } from '../types';
 import { studentService } from '../service';
 import { useLoad, useSduStatus, sduPending, sduFailed, sduDatasetReady, sduUsable } from '../utils';
-import { DAYS, dayNumber, minutes, normalizeTime } from '../utils/schedule';
+import { DAYS, dayNumber, nextClass, normalizeTime } from '../utils/schedule';
 import { cn } from '../utils/cn';
 
 interface Slot {
@@ -53,27 +53,6 @@ function buildTimetable(entries: ScheduleEntry[]): Timetable {
 function todayNumber(): number {
   const day = new Date().getDay();
   return day === 0 ? 7 : day;
-}
-
-/** The next class from now within the coming week. */
-function nextClass(entries: ScheduleEntry[]): { entry: ScheduleEntry; day: number; today: boolean } | null {
-  const now = new Date();
-  const today = todayNumber();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  let best: { entry: ScheduleEntry; day: number; offset: number } | null = null;
-
-  entries.forEach(entry => {
-    const day = dayNumber(entry.dayOfWeek);
-    const start = normalizeTime(entry.startTime);
-    if (!day || !start) return;
-    let offset = ((day - today + 7) % 7) * 24 * 60 + minutes(start) - nowMinutes;
-    if (offset < 0) offset += 7 * 24 * 60;
-    if (!best || offset < best.offset) best = { entry, day, offset };
-  });
-
-  if (!best) return null;
-  const found = best as { entry: ScheduleEntry; day: number; offset: number };
-  return { entry: found.entry, day: found.day, today: found.day === today };
 }
 
 function place(entry: ScheduleEntry): string {
@@ -157,7 +136,7 @@ export function StudentSchedule() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
             <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">
-                {next?.today ? 'Next class today' : 'Next class'}
+                {next?.when === 'Today' ? 'Next class today' : 'Next class'}
               </div>
               {next ? (
                 <>
@@ -165,7 +144,7 @@ export function StudentSchedule() {
                   <div className="text-xs text-fg-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
                     <span className="inline-flex items-center gap-1">
                       <Clock size={11} />
-                      {!next.today && `${DAYS[next.day - 1]}, `}{normalizeTime(next.entry.startTime)}
+                      {next.when !== 'Today' && `${next.when}, `}{next.start}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       {next.entry.isOnline ? <Monitor size={11} /> : <MapPin size={11} />}{place(next.entry)}

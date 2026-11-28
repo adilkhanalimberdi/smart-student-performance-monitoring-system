@@ -75,7 +75,8 @@ public class AdminController {
 
 	/**
 	 * One page of students: {@code search} name, SDU id or program, {@code advisorId}, {@code hasAdvisor},
-	 * {@code sduStatus} (a connection status, or NONE for never connected), {@code sort} risk or name.
+	 * {@code sduStatus} (a connection status, or NONE for never connected), {@code isExpiringSoon},
+	 * {@code hasFailedSync}, {@code sort} risk or name.
 	 */
 	@GetMapping("/students")
 	public ResponseEntity<ApiResponse<PagedModel<AdminStudentResponse>>> getStudents(
@@ -83,6 +84,8 @@ public class AdminController {
 			@RequestParam(required = false) UUID advisorId,
 			@RequestParam(required = false) Boolean hasAdvisor,
 			@RequestParam(required = false) String sduStatus,
+			@RequestParam(defaultValue = "false") boolean isExpiringSoon,
+			@RequestParam(defaultValue = "false") boolean hasFailedSync,
 			@RequestParam(defaultValue = "risk") String sort,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
@@ -91,7 +94,7 @@ public class AdminController {
 		SduConnectionStatus status = sduStatus == null || sduStatus.isBlank() || isNeverConnected
 				? null : parseSduStatus(sduStatus);
 		AdminStudentFilter filter = new AdminStudentFilter(search, advisorId, hasAdvisor, status,
-				isNeverConnected, sort, page, size);
+				isNeverConnected, isExpiringSoon, hasFailedSync, sort, page, size);
 		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(adminService.getStudents(filter))));
 	}
 

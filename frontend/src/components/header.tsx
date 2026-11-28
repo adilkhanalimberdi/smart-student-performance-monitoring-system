@@ -32,7 +32,8 @@ export function DataChip({ pathname }: { pathname: string }) {
       to={paths.settings}
       title={chip.title}
       className={cn(
-        'hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] border text-[11px] no-underline whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent',
+        chip.needsAction ? 'inline-flex' : 'hidden sm:inline-flex',
+        'items-center gap-1.5 px-2 py-0.5 rounded-[3px] border text-[11px] no-underline whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent',
         chip.needsAction
           ? 'border-risk-medium/50 text-risk-medium bg-risk-medium/10 hover:bg-risk-medium/15'
           : 'border-border text-fg-muted hover:text-fg hover:bg-surface-muted'
