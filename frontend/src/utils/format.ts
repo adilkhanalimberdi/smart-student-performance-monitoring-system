@@ -47,12 +47,6 @@ export function fmtShortDate(value: string | null | undefined, now: Date = new D
   return date.getFullYear() === now.getFullYear() ? DAY_MONTH.format(date) : DAY_MONTH_YEAR.format(date);
 }
 
-/** "19 Nov 14:02" (24 h). */
-export function fmtShortDateTime(value: string | null | undefined, now: Date = new Date()): string {
-  if (!value) return '—';
-  return `${fmtShortDate(value, now)} ${TIME_24H.format(new Date(value))}`;
-}
-
 /** "just now", "5 min ago", "2 h ago", "3 d ago" within a week; older ones as a short date. */
 export function fmtRelative(value: string | null | undefined, now: Date = new Date()): string {
   if (!value) return '—';
@@ -61,6 +55,23 @@ export function fmtRelative(value: string | null | undefined, now: Date = new Da
   if (elapsed < HOUR_MS) return `${Math.floor(elapsed / MINUTE_MS)} min ago`;
   if (elapsed < DAY_MS) return `${Math.floor(elapsed / HOUR_MS)} h ago`;
   if (elapsed < 7 * DAY_MS) return `${Math.floor(elapsed / DAY_MS)} d ago`;
+  return fmtShortDate(value, now);
+}
+
+/** "14:02". */
+export function fmtTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  return TIME_24H.format(new Date(value));
+}
+
+/** "Today", "Yesterday" or a short date: the heading of a day in a list. */
+export function dayHeading(value: string, now: Date = new Date()): string {
+  const date = new Date(value);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const daysAgo = Math.round((startOfToday - startOfDay) / DAY_MS);
+  if (daysAgo === 0) return 'Today';
+  if (daysAgo === 1) return 'Yesterday';
   return fmtShortDate(value, now);
 }
 

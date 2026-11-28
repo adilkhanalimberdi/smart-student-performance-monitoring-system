@@ -223,7 +223,7 @@ class AdminServiceTest {
 		when(sduSyncService.isSyncing(student.getId())).thenReturn(true);
 
 		List<AdminStudentResponse> students = adminService.getStudents(
-				new com.pm.course.backend.dto.request.AdminStudentFilter(null, null, null, null, false, "risk", 0, 20)).getContent();
+				new com.pm.course.backend.dto.request.AdminStudentFilter(null, null, null, null, false, false, false, "risk", 0, 20)).getContent();
 
 		assertThat(students).hasSize(1);
 		assertThat(students.getFirst().sduStudentId()).isEqualTo("200000001");

@@ -6,38 +6,8 @@ import {
 import type { ScheduleEntry } from '../types';
 import { studentService } from '../service';
 import { useLoad, useSduStatus, sduPending, sduFailed, sduDatasetReady, sduUsable } from '../utils';
+import { DAYS, dayNumber, nextClass, normalizeTime } from '../utils/schedule';
 import { cn } from '../utils/cn';
-
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-// SDU may send the weekday as a number, an English name, or a Russian / Kazakh name
-const DAY_ALIASES: Record<string, number> = {
-  mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7,
-  пон: 1, вто: 2, сре: 3, чет: 4, пят: 5, суб: 6, вос: 7,
-  пн: 1, вт: 2, ср: 3, чт: 4, пт: 5, сб: 6, вс: 7,
-  дүй: 1, сей: 2, сәр: 3, бей: 4, жұм: 5, сен: 6, жек: 7,
-};
-
-/** 1 = Monday ... 7 = Sunday, 0 when unknown. */
-function dayNumber(day: string | null): number {
-  if (!day) return 0;
-  const value = day.trim().toLowerCase();
-  const numeric = Number(value);
-  if (!Number.isNaN(numeric)) return numeric >= 1 && numeric <= 7 ? numeric : 0;
-  return DAY_ALIASES[value.slice(0, 3)] ?? DAY_ALIASES[value.slice(0, 2)] ?? 0;
-}
-
-/** "9:00" -> "09:00", so times sort as strings. */
-function normalizeTime(time: string | null): string {
-  if (!time) return '';
-  const match = time.trim().match(/^(\d{1,2}):(\d{2})/);
-  return match ? `${match[1].padStart(2, '0')}:${match[2]}` : time.trim();
-}
-
-function minutes(time: string): number {
-  const [h, m] = time.split(':').map(Number);
-  return Number.isNaN(h) || Number.isNaN(m) ? 0 : h * 60 + m;
-}
 
 interface Slot {
   start: string;
@@ -83,27 +53,6 @@ function buildTimetable(entries: ScheduleEntry[]): Timetable {
 function todayNumber(): number {
   const day = new Date().getDay();
   return day === 0 ? 7 : day;
-}
-
-/** The next class from now within the coming week. */
-function nextClass(entries: ScheduleEntry[]): { entry: ScheduleEntry; day: number; today: boolean } | null {
-  const now = new Date();
-  const today = todayNumber();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  let best: { entry: ScheduleEntry; day: number; offset: number } | null = null;
-
-  entries.forEach(entry => {
-    const day = dayNumber(entry.dayOfWeek);
-    const start = normalizeTime(entry.startTime);
-    if (!day || !start) return;
-    let offset = ((day - today + 7) % 7) * 24 * 60 + minutes(start) - nowMinutes;
-    if (offset < 0) offset += 7 * 24 * 60;
-    if (!best || offset < best.offset) best = { entry, day, offset };
-  });
-
-  if (!best) return null;
-  const found = best as { entry: ScheduleEntry; day: number; offset: number };
-  return { entry: found.entry, day: found.day, today: found.day === today };
 }
 
 function place(entry: ScheduleEntry): string {
@@ -187,7 +136,7 @@ export function StudentSchedule() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
             <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">
-                {next?.today ? 'Next class today' : 'Next class'}
+                {next?.when === 'Today' ? 'Next class today' : 'Next class'}
               </div>
               {next ? (
                 <>
@@ -195,7 +144,7 @@ export function StudentSchedule() {
                   <div className="text-xs text-fg-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
                     <span className="inline-flex items-center gap-1">
                       <Clock size={11} />
-                      {!next.today && `${DAYS[next.day - 1]}, `}{normalizeTime(next.entry.startTime)}
+                      {next.when !== 'Today' && `${next.when}, `}{next.start}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       {next.entry.isOnline ? <Monitor size={11} /> : <MapPin size={11} />}{place(next.entry)}

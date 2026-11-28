@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDate, fmtDateTime, fmtGpa, fmtNum, fmtPercent, fmtRelative, fmtRiskScore, fmtShortDateTime, riskLevelText, termLabel } from './format';
+import { dayHeading, fmtTime, fmtDate, fmtDateTime, fmtGpa, fmtNum, fmtPercent, fmtRelative, fmtRiskScore, riskLevelText, termLabel } from './format';
 
 describe('fmtNum', () => {
   it('shows a dash for a missing value, never zero', () => {
@@ -76,8 +76,18 @@ describe('redesign formats', () => {
   });
 
   it('writes times in 24 hours', () => {
-    expect(fmtShortDateTime('2026-11-19T14:02:00', now)).toBe('19 Nov 14:02');
     expect(fmtDateTime('2026-11-19T14:02:00')).toBe('19 Nov 2026, 14:02');
     expect(fmtDate('2026-11-19T14:02:00')).toBe('19 Nov 2026');
+  });
+});
+
+describe('day headings', () => {
+  const now = new Date('2026-11-20T09:00:00');
+
+  it('says Today, Yesterday, then the date', () => {
+    expect(dayHeading('2026-11-20T00:10:00', now)).toBe('Today');
+    expect(dayHeading('2026-11-19T23:50:00', now)).toBe('Yesterday');
+    expect(dayHeading('2026-11-12T10:00:00', now)).toBe('12 Nov');
+    expect(fmtTime('2026-11-12T08:05:00')).toBe('08:05');
   });
 });

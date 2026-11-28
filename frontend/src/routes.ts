@@ -92,7 +92,9 @@ function toInteger(value: string | null): number | undefined {
   return Number(value);
 }
 
-export const advisorStudentTabs = ['overview', 'grades', 'transcript', 'assistant'] as const;
+export const advisorStudentTabs = ['overview', 'courses', 'record', 'assistant'] as const;
+// Tab names before the redesign, so old links and bookmarks still open the right tab
+const LEGACY_ADVISOR_TABS: Record<string, AdvisorStudentTab> = { grades: 'courses', transcript: 'record' };
 export type AdvisorStudentTab = typeof advisorStudentTabs[number];
 
 export function advisorStudentUrl(studentId: string, tab: AdvisorStudentTab = 'overview'): string {
@@ -102,5 +104,6 @@ export function advisorStudentUrl(studentId: string, tab: AdvisorStudentTab = 'o
 
 export function toAdvisorStudentTab(value: string | undefined): AdvisorStudentTab | null {
   if (value === undefined) return 'overview';
+  if (value in LEGACY_ADVISOR_TABS) return LEGACY_ADVISOR_TABS[value];
   return (advisorStudentTabs as readonly string[]).includes(value) ? value as AdvisorStudentTab : null;
 }

@@ -1,19 +1,23 @@
 import { useEffect } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Sparkles } from 'lucide-react';
 import {
   PageHeader, RiskIndicator, Tabs, Table, TD, LinkRow, CellLink, Btn, EmptyState,
-  FetchedAt, LoadingBox, ErrorBox, SduSyncSummary, SduNotReady, SduUnavailable, InsightPanel, AssistantChat,
+  FetchedAt, LoadingBox, ErrorBox, SduNotReady, SduUnavailable, InsightPanel, AssistantChat,
   SearchInput, Pagination, Select,
 } from '../components';
-import type { SduConnectionStatus } from '../types';
+import type { SduConnectionStatus, SduStatus } from '../types';
 import { advisorService } from '../service';
-import { toRiskLevel, useBack, useLoad, useListParams, usePageInRange, mainFactorText, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, FROM_APP } from '../utils';
+import { aiService } from '../service/aiService';
+import { toRiskLevel, useBack, useLoad, useListParams, usePageInRange, mainFactorText, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, datasetNames, FROM_APP } from '../utils';
+import { fmtGpa, fmtPercent, fmtRelative, fmtRiskScore } from '../utils/format';
+import { absenceLimits, riskSentence } from '../utils/riskText';
+import { mergeCourses, sortCourses } from '../utils/courses';
 import { cn } from '../utils/cn';
 import { advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
-import {
-  RiskAndGpa, CurrentCourses, RiskTrend, AlertList, AlertInbox, GradesTable, TranscriptTable,
-} from './StudentPages';
+import { RiskDrivers, RiskTrend, AlertList, AlertInbox, TranscriptTable } from './StudentPages';
+import { NeedsAttention } from './student/StudentHome';
+import { CoursesTable } from './student/StudentCourses';
 
 export function SduStatusLabel({ status }: { status: SduConnectionStatus | null }) {
   if (status === 'CONNECTED') return <span className="text-xs font-medium text-risk-low">Connected</span>;
@@ -134,8 +138,8 @@ export function AdvisorDashboard() {
 // ---- One student, as the advisor sees them ----
 const tabLabels: Record<AdvisorStudentTab, string> = {
   overview: 'Overview',
-  grades: 'Grades & Absences',
-  transcript: 'Transcript',
+  courses: 'Courses',
+  record: 'Record',
   assistant: 'Assistant',
 };
 
@@ -147,6 +151,8 @@ export function AdvisorStudentDetail() {
   const onBack = useBack(paths.advisorHome);
 
   if (!studentId || !tab) return <Navigate to={paths.advisorHome} replace />;
+  // An old tab name (grades, transcript) moves to the new address
+  if (tabParam && tabParam !== tab) return <Navigate to={advisorStudentUrl(studentId, tab)} replace state={location.state} />;
 
   const onTab = (label: string) => {
     const next = (Object.keys(tabLabels) as AdvisorStudentTab[]).find(key => tabLabels[key] === label) || 'overview';
@@ -155,6 +161,25 @@ export function AdvisorStudentDetail() {
   };
 
   return <StudentDetailBody key={studentId} studentId={studentId} tab={tabLabels[tab]} onTab={onTab} onBack={onBack} />;
+}
+
+/**
+ * Why the data may be old, naming what (US16 scenario 3): the connection is not active, or some datasets failed.
+ * Null when everything is fresh.
+ */
+function freshnessNote(sdu: SduStatus): string | null {
+  const lastUpdate = sdu.lastSuccessAt ? `last full update ${fmtDateTime(sdu.lastSuccessAt)}` : 'never updated from SDU';
+  if (!sdu.connected) {
+    return `The student's SDU connection is not active, so the data may be out of date (${lastUpdate}). Ask them to sign in with SDU again.`;
+  }
+  if (sdu.failedDatasets.length > 0) {
+    return `Not updated in the last sync: ${sdu.failedDatasets.map(name => datasetNames[name]).join(', ')} (${lastUpdate}).`;
+  }
+  return null;
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return <h2 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{children}</h2>;
 }
 
 function StudentDetailBody({ studentId, tab, onTab, onBack }: {
@@ -169,18 +194,19 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
     [studentId]
   );
   const transcript = useLoad(() => advisorService.getTranscript(studentId), [studentId]);
+  const ai = useLoad(() => aiService.getStatus());
   const reloadDashboard = dashboard.reload;
   const reloadGrades = grades.reload;
   const reloadTranscript = transcript.reload;
-  const syncing = dashboard.data?.sdu.syncing;
+  const isSyncing = dashboard.data?.sdu.syncing;
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         reloadDashboard(); reloadGrades(); reloadTranscript();
       }
-    }, syncing ? 2000 : 30000);
+    }, isSyncing ? 2000 : 30000);
     return () => window.clearInterval(timer);
-  }, [syncing, reloadDashboard, reloadGrades, reloadTranscript]);
+  }, [isSyncing, reloadDashboard, reloadGrades, reloadTranscript]);
 
   if (dashboard.loading && !dashboard.data) return <LoadingBox label="Loading student..." />;
   if (dashboard.error && !dashboard.data) return <ErrorBox message={dashboard.error} onRetry={dashboard.reload} />;
@@ -188,55 +214,86 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
 
   const data = dashboard.data;
   const { student, sdu } = data;
+  const level = toRiskLevel(student.riskLevel);
+  const isRiskKnown = student.riskScore != null && student.riskComputedAt != null;
+  const note = freshnessNote(sdu);
+  const { warn, crit } = absenceLimits(data.riskDrivers ?? []);
 
   return (
     <div>
       <PageHeader
         title={student.fullName}
-        description={[student.sduStudentId, student.program, student.email].filter(Boolean).join(' · ')}
+        description={[student.program, student.sduStudentId, student.email].filter(Boolean).join(' · ')}
         actions={
-          <Btn variant="secondary" size="sm" onClick={onBack}>
-            <ArrowLeft size={13} /> Back
-          </Btn>
+          <div className="flex gap-2">
+            {ai.data?.isChatEnabled && tab !== 'Assistant' && (
+              <Btn variant="secondary" size="sm" onClick={() => onTab('Assistant')}>
+                <Sparkles size={13} aria-hidden /> Ask assistant
+              </Btn>
+            )}
+            <Btn variant="secondary" size="sm" onClick={onBack}>
+              <ArrowLeft size={13} /> Back
+            </Btn>
+          </div>
         }
       />
 
-      {!sdu.connected && (
-        <div className="p-3 mb-5 border border-risk-medium/40 bg-risk-medium/5 rounded-[3px] text-xs text-fg">
-          This student's SDU connection is not active, so the data below may be out of date
-          (last synced {fmtDateTime(sdu.lastSuccessAt)}). Ask them to sign in with SDU again.
-        </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 -mt-2 mb-5 text-sm">
+        {isRiskKnown ? (
+          <span className="flex items-center gap-2">
+            <RiskIndicator level={level} />
+            <span className="text-fg-muted tabular-nums">{fmtRiskScore(student.riskScore)}</span>
+          </span>
+        ) : <span className="text-fg-muted">Risk not calculated yet</span>}
+        <span className="text-xs text-fg-muted">GPA {fmtGpa(student.cumulativeGpa)}</span>
+        {!note && sdu.lastSuccessAt && <span className="text-xs text-fg-muted" title={fmtDateTime(sdu.lastSuccessAt)}>Data updated {fmtRelative(sdu.lastSuccessAt)}</span>}
+      </div>
+
+      {note && (
+        <div className="p-3 mb-5 border border-risk-medium/40 bg-risk-medium/5 rounded-[3px] text-xs text-fg" role="note">{note}</div>
       )}
 
-      <SduSyncSummary status={sdu} />
-      <Tabs tabs={['Overview', 'Grades & Absences', 'Transcript', 'Assistant']} active={tab} onChange={onTab} />
+      <Tabs tabs={['Overview', 'Courses', 'Record', 'Assistant']} active={tab} onChange={onTab} />
 
       {tab === 'Overview' && (
         <>
-          <RiskAndGpa dashboard={data} />
           <InsightPanel studentId={studentId} />
-          <CurrentCourses courses={data.courses} period={data.currentPeriod} fetchedAt={data.fetchedAt} sdu={sdu} />
-          <RiskTrend points={data.riskHistory} pending={sduPending(sdu)} />
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3">Student Alerts</div>
-          <AlertList alerts={data.alerts} />
+          {isRiskKnown && (data.riskDrivers ?? []).length > 0 && (
+            <section className="mb-8">
+              <SectionTitle>How the risk is made</SectionTitle>
+              <p className="m-0 mb-3 text-sm text-fg">{riskSentence(student.riskLevel, data.riskDrivers ?? [])}</p>
+              <RiskDrivers drivers={data.riskDrivers ?? []} isBare />
+            </section>
+          )}
+          <NeedsAttention dashboard={data} hasCourseLinks={false} />
+          {data.alerts.length > 0 && (
+            <section className="mb-8">
+              <SectionTitle>Recent alerts about this student</SectionTitle>
+              <AlertList alerts={data.alerts} />
+            </section>
+          )}
+          {data.riskHistory.length >= 2 && <RiskTrend points={data.riskHistory} />}
         </>
       )}
 
-      {tab === 'Grades & Absences' && (
-        grades.loading && !grades.data ? <LoadingBox headers={['Course', 'Term', 'Grade', 'Letter', 'Final', 'Credits', 'ECTS', 'Absences']} /> : grades.error ? <ErrorBox message={grades.error} onRetry={grades.reload} />
+      {tab === 'Courses' && (
+        grades.loading && !grades.data ? <LoadingBox headers={['Course', 'Grade', 'Absences', 'Credits']} /> : grades.error ? <ErrorBox message={grades.error} onRetry={grades.reload} />
           : grades.data && grades.data[0].items.length + grades.data[1].items.length === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')
             ? sduPending(sdu) ? <LoadingBox label="Syncing grades and absences..." /> : sduFailed(sdu, 'grades', 'attendance') ? <SduUnavailable what="grades and absences" /> : <SduNotReady />
           : grades.data && (
             <>
               <div className="mb-3"><FetchedAt value={grades.data[0].fetchedAt} /></div>
-              <GradesTable grades={grades.data[0].items} absences={grades.data[1].items} />
+              <CoursesTable rows={sortCourses(mergeCourses(grades.data[0].items, grades.data[1].items), false)} warn={warn} crit={crit} isAllTerms />
+              <p className="text-[11px] text-fg-subtle mt-3">
+                Absences: share of classes missed. A warning starts at {fmtPercent(warn)}, the limit is {fmtPercent(crit)}.
+              </p>
             </>
           )
       )}
 
       {tab === 'Assistant' && <AssistantChat studentId={studentId} />}
 
-      {tab === 'Transcript' && (
+      {tab === 'Record' && (
         transcript.loading && !transcript.data ? <LoadingBox /> : transcript.error
           ? <ErrorBox message={transcript.error} onRetry={transcript.reload} />
           : !transcript.data?.items.length && !sduDatasetReady(sdu, 'transcript')
