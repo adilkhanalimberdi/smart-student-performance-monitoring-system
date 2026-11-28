@@ -1,13 +1,12 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { ChevronRight, Sparkles, TrendingUp } from 'lucide-react';
+import { ChevronRight, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { Link } from 'react-router-dom';
 import {
   Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState, Select,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
-  SduConnectionBanner, SduSyncSummary, SduNotReady, RefreshButton,
-  Skeleton, TableSkeleton, StatsSkeleton, ListSkeleton, AiPrivacyNote, Pagination,
+  SduConnectionBanner, SduSyncSummary, SduNotReady,
+  Skeleton, TableSkeleton, ListSkeleton, Pagination,
 } from '../components';
 import type {
   Period, StudentDashboard as Dashboard, Grade, Absence,
@@ -15,10 +14,10 @@ import type {
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, fmtShortDate, riskLevelText, fmtPercent, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
 } from '../utils';
 import { cn } from '../utils/cn';
-import { courseUrl, paths } from '../routes';
+import { courseUrl } from '../routes';
 
 const riskCopy = {
   low: 'Your grades and absences are within acceptable ranges. Keep it up.',
@@ -28,7 +27,6 @@ const riskCopy = {
 
 // ---- Building blocks shared with the advisor's student view ----
 
-const STAT_LABELS = ['Risk Status', 'Cumulative GPA', 'Credits Earned'];
 const COURSE_HEADERS = ['Course', 'Grade', 'Letter', 'Credits', 'Absences', 'Risk'];
 const GRADE_HEADERS = ['Course', 'Term', 'Grade', 'Letter', 'Final', 'Credits', 'ECTS', 'Absences'];
 
@@ -148,13 +146,16 @@ function driverHeadline(top: RiskDriver | undefined): string {
   return 'Most of the risk comes from the cumulative GPA.';
 }
 
-/** What the risk score is made of (US15): one row per formula part, largest first, with the course behind it. */
-export function RiskDrivers({ drivers }: { drivers: RiskDriver[] }) {
+/**
+ * What the risk score is made of (US15): one row per formula part, largest first, with the course behind it.
+ * `isBare` drops the box and the headline, for use inside another block (the student's status block).
+ */
+export function RiskDrivers({ drivers, isBare = false }: { drivers: RiskDriver[]; isBare?: boolean }) {
   if (drivers.length === 0) return null;
   return (
-    <div className="mb-6 border border-border rounded-[3px] bg-surface p-5 sm:px-6 fade-in">
-      <StatLabel>What Affects the Risk</StatLabel>
-      <div className="text-sm text-fg mb-3">{driverHeadline(drivers[0])}</div>
+    <div className={cn('fade-in', !isBare && 'mb-6 border border-border rounded-[3px] bg-surface p-5 sm:px-6')}>
+      {!isBare && <StatLabel>What Affects the Risk</StatLabel>}
+      {!isBare && <div className="text-sm text-fg mb-3">{driverHeadline(drivers[0])}</div>}
       <div className="flex flex-col gap-3">
         {drivers.map(d => (
           <div key={d.metric}>
@@ -179,12 +180,19 @@ export function RiskDrivers({ drivers }: { drivers: RiskDriver[] }) {
   );
 }
 
+const LEVEL_COLOR: Record<string, string> = { LOW: 'var(--risk-low)', MEDIUM: 'var(--risk-medium)', HIGH: 'var(--risk-high)' };
+
 export function RiskTrend({ points, pending }: { points: RiskPoint[]; pending?: boolean }) {
-  const data = points.map(p => ({ when: fmtDateTime(p.computedAt), score: Number(p.score) }));
+  const data = points.map(p => ({
+    when: fmtShortDate(p.computedAt),
+    full: fmtDateTime(p.computedAt),
+    score: Math.round(Number(p.score)),
+    level: p.level,
+  }));
   return (
     <div className="mb-6">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3 flex items-center gap-1.5">
-        <TrendingUp size={12} /> Risk Score Trend
+        <TrendingUp size={12} /> Risk over time
       </div>
       {data.length === 0 && pending ? (
         <Skeleton className="h-[100px] w-full" />
@@ -197,20 +205,30 @@ export function RiskTrend({ points, pending }: { points: RiskPoint[]; pending?: 
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 4, right: 16, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="when" tick={{ fontSize: 11, fill: 'var(--fg-muted)' }} axisLine={false} tickLine={false} />
+              <XAxis dataKey="when" tick={{ fontSize: 11, fill: 'var(--fg-muted)' }} axisLine={false} tickLine={false} minTickGap={28} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--fg-muted)' }} axisLine={false} tickLine={false} tickCount={3} />
-              <Tooltip content={({ active, payload, label }) => {
+              <Tooltip content={({ active, payload }) => {
                 if (active && payload && payload.length) {
+                  const point = payload[0].payload as (typeof data)[number];
                   return (
                     <div className="bg-surface border border-border rounded-[2px] p-2 text-xs shadow-sm">
-                      {label && <div className="font-medium text-fg mb-0.5">{label}</div>}
-                      <div className="text-accent font-medium">Risk {payload[0].value}</div>
+                      <div className="font-medium text-fg mb-0.5">{point.full}</div>
+                      <div className="text-fg">{riskLevelText(point.level)} · {point.score} / 100</div>
                     </div>
                   );
                 }
                 return null;
               }} />
-              <Line type="monotone" dataKey="score" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3, fill: 'var(--accent)' }} isAnimationActive={false} />
+              <Line
+                type="monotone"
+                dataKey="score"
+                stroke="var(--fg-muted)"
+                strokeWidth={1.5}
+                isAnimationActive={false}
+                dot={({ cx, cy, payload, index }) => (
+                  <circle key={index} cx={cx} cy={cy} r={3.5} fill={LEVEL_COLOR[(payload as (typeof data)[number]).level] ?? 'var(--accent)'} stroke="var(--surface)" strokeWidth={1} />
+                )}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -221,7 +239,7 @@ export function RiskTrend({ points, pending }: { points: RiskPoint[]; pending?: 
 
 export function AbsenceValue({ value }: { value: number | null }) {
   if (value === null || value === undefined) return <span className="text-fg-subtle">—</span>;
-  return <span className="font-medium text-fg">{fmtNum(value, 0)}%</span>;
+  return <span className="font-medium text-fg tabular-nums">{fmtPercent(value)}</span>;
 }
 
 export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retrying, courseLink }: {
@@ -238,7 +256,7 @@ export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retry
     <div className="mb-6">
       <div className="flex items-baseline justify-between mb-3">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-          Current Courses{period ? ` · ${termLabel(period.year, period.term)}` : ''}
+          This term{period ? ` · ${termLabel(period.year, period.term)}` : ''}
         </div>
         <FetchedAt value={fetchedAt} pending={sdu?.syncing} />
       </div>
@@ -338,139 +356,6 @@ export function AlertList({ alerts, onOpenStudent }: { alerts: AcademicAlert[]; 
           </div>
         );
       })}
-    </div>
-  );
-}
-
-// ---- Student Dashboard ----
-
-// Opening the dashboard refreshes data from SDU in the background when it is older than this
-const AUTO_SYNC_AFTER_MS = 30 * 60 * 1000;
-// While data is on its way from SDU, re-read saved data this often so it appears as soon as it lands
-const PENDING_POLL_MS = 2000;
-const IDLE_POLL_MS = 15000;
-
-/** Re-reads saved data (never SDU itself) on an interval while the tab is visible. */
-function usePolling(reload: () => void, intervalMs: number) {
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') reload();
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [reload, intervalMs]);
-}
-
-function DashboardSkeleton() {
-  return (
-    <div role="status" aria-live="polite">
-      <span className="sr-only">Loading your dashboard...</span>
-      <div className="mb-6">
-        <Skeleton className="h-5 w-32 mb-2" />
-        <Skeleton className="h-3 w-80 max-w-full" />
-      </div>
-      <StatsSkeleton labels={STAT_LABELS} />
-      <div className="mb-3"><Skeleton className="h-2.5 w-40" /></div>
-      <div className="border border-border rounded-[3px] bg-surface mb-6">
-        <TableSkeleton headers={COURSE_HEADERS} rows={5} />
-      </div>
-      <div className="mb-3"><Skeleton className="h-2.5 w-32" /></div>
-      <Skeleton className="h-[100px] w-full mb-6" />
-      <ListSkeleton rows={3} />
-    </div>
-  );
-}
-
-export function StudentDashboard() {
-  const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
-  const manual = useManualSync(reload);
-  const autoSynced = useRef(false);
-
-  const sdu = data?.sdu;
-  const syncIfStale = useEffectEvent(() => {
-    if (!sdu || autoSynced.current) return;
-    autoSynced.current = true;
-    const lastSync = sdu.lastSuccessAt ? new Date(sdu.lastSuccessAt).getTime() : 0;
-    if (sduUsable(sdu) && !sdu.syncing && Date.now() - lastSync > AUTO_SYNC_AFTER_MS) {
-      void manual.run();
-    }
-  });
-  useEffect(() => {
-    if (!sdu) return;
-    // Deferred so the dashboard renders first and the refresh runs outside the effect
-    const timer = window.setTimeout(syncIfStale, 0);
-    return () => window.clearTimeout(timer);
-  }, [sdu]);
-
-  const pending = sduPending(sdu) || manual.syncing;
-  usePolling(reload, pending ? PENDING_POLL_MS : IDLE_POLL_MS);
-
-  if (loading && !data) return <DashboardSkeleton />;
-  if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
-  if (!data) return null;
-
-  const { student } = data;
-  const status = data.sdu;
-  const busy = manual.syncing || status.syncing;
-
-  return (
-    <div className="fade-in">
-      <PageHeader
-        title="Dashboard"
-        description={[student.fullName, student.sduStudentId, student.program].filter(Boolean).join(' · ')}
-        actions={sduUsable(status) ? (
-          <div className="flex items-center gap-3">
-            {manual.failed && !busy && <span className="text-[11px] text-fg-subtle">SDU did not answer, showing saved data</span>}
-            <RefreshButton onClick={manual.run} busy={busy} />
-          </div>
-        ) : undefined}
-      />
-
-      <SduConnectionBanner status={status} />
-      <SduSyncSummary status={status} />
-      {status.connected && !status.lastSyncAt && <FirstSyncNotice />}
-
-      <RiskAndGpa dashboard={data} />
-      <Link
-        to={`${paths.studentAssistant}?ask=${encodeURIComponent(`Why is my risk ${toRiskLevel(student.riskLevel)}, and what should I do this week?`)}`}
-        className="inline-flex items-center gap-1.5 -mt-3 mb-6 text-xs text-accent no-underline hover:underline"
-      >
-        <Sparkles size={13} aria-hidden /> Ask the AI assistant about your risk
-      </Link>
-      <CurrentCourses
-        courses={data.courses}
-        period={data.currentPeriod}
-        fetchedAt={data.fetchedAt}
-        sdu={status}
-        onRetry={sduUsable(status) ? manual.run : undefined}
-        retrying={busy}
-        courseLink={courseUrl}
-      />
-      <RiskTrend points={data.riskHistory} pending={sduPending(status)} />
-
-      <div className="mb-6">
-        <div className="flex items-baseline justify-between mb-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">Recent Alerts</div>
-          <Link to={paths.notifications} className="text-xs text-accent no-underline hover:underline">
-            All alerts
-          </Link>
-        </div>
-        <AlertList alerts={data.alerts} />
-      </div>
-
-      {/* At the end, so the main figures do not move down when it appears */}
-      <AiPrivacyNote dismissible />
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 border-t border-border text-[11px] text-fg-subtle">
-        <span>
-          SDU: <span className={cn('font-medium', status.connected ? 'text-risk-low' : 'text-risk-high')}>
-            {status.connected ? 'connected' : 'not connected'}
-          </span>
-          {' · '}{status.syncing ? 'syncing now' : `last synced ${fmtDateTime(status.lastSuccessAt)}`}
-        </span>
-        <Link to={paths.settings} className="text-[11px] text-accent no-underline hover:underline">
-          Manage in Settings
-        </Link>
-      </div>
     </div>
   );
 }
