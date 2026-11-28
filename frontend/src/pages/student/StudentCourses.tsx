@@ -18,6 +18,15 @@ const HEADERS = ['Course', 'Grade', 'Absences', 'Credits'];
 const DEFAULT_WARN = 15;
 const DEFAULT_CRIT = 25;
 
+function MaybeLink({ to, className, children }: { to?: string; className: string; children: React.ReactNode }) {
+  if (!to) return <div className={className}>{children}</div>;
+  return (
+    <Link to={to} className={cn(className, 'hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')}>
+      {children}
+    </Link>
+  );
+}
+
 /** Current grade, or the final one once SDU issued it, with the letter. */
 function gradeText(grade: Grade | undefined): { main: string; note?: string } {
   if (!grade) return { main: '—' };
@@ -40,11 +49,14 @@ function AbsenceCell({ row, warn, crit }: { row: CourseRow; warn: number; crit: 
   );
 }
 
-function CoursesTable({ rows, warn, crit, isAllTerms }: { rows: CourseRow[]; warn: number; crit: number; isAllTerms: boolean }) {
+/** The courses table; `courseLink` makes rows links (advisors have no course pages yet, D11). */
+export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink }: {
+  rows: CourseRow[]; warn: number; crit: number; isAllTerms: boolean; courseLink?: (row: CourseRow) => string;
+}) {
   if (rows.length === 0) {
     return <EmptyState title="No courses for this term" description="SDU has not returned any grades or absences for this term." />;
   }
-  const link = (row: CourseRow) => courseUrl({ lesson: row.lesson, year: row.year, term: row.term });
+  const itemClass = 'block py-3 px-1 no-underline text-fg';
   return (
     <>
       {/* Phones: one two-line item per course */}
@@ -54,7 +66,7 @@ function CoursesTable({ rows, warn, crit, isAllTerms }: { rows: CourseRow[]; war
           const percent = row.absence?.absencePercent;
           return (
             <li key={`${row.year}-${row.term}-${row.lesson}`}>
-              <Link to={link(row)} className="block py-3 px-1 no-underline text-fg hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+              <MaybeLink to={courseLink?.(row)} className={itemClass}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-medium">{row.lesson}</span>
                   <span className="text-sm tabular-nums">{grade.main}</span>
@@ -69,7 +81,7 @@ function CoursesTable({ rows, warn, crit, isAllTerms }: { rows: CourseRow[]; war
                     </>
                   ) : <span>No absence data</span>}
                 </div>
-              </Link>
+              </MaybeLink>
             </li>
           );
         })}
@@ -82,7 +94,7 @@ function CoursesTable({ rows, warn, crit, isAllTerms }: { rows: CourseRow[]; war
             return (
               <TR key={`${row.year}-${row.term}-${row.lesson}`}>
                 <TD>
-                  <CellLink to={link(row)}>{row.lesson}</CellLink>
+                  {courseLink ? <CellLink to={courseLink(row)}>{row.lesson}</CellLink> : <span className="font-medium text-fg">{row.lesson}</span>}
                   {isAllTerms && <div className="text-xs text-fg-muted">{termLabel(row.year, row.term)}</div>}
                 </TD>
                 <TD>
@@ -150,7 +162,15 @@ export function StudentCourses() {
   } else if (rows.length === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')) {
     body = <SduNotReady />;
   } else {
-    body = <CoursesTable rows={rows} warn={warn} crit={crit} isAllTerms={isAllTerms} />;
+    body = (
+      <CoursesTable
+        rows={rows}
+        warn={warn}
+        crit={crit}
+        isAllTerms={isAllTerms}
+        courseLink={row => courseUrl({ lesson: row.lesson, year: row.year, term: row.term })}
+      />
+    );
   }
 
   return (

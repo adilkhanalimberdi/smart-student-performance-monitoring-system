@@ -81,12 +81,14 @@ describe('role guards', () => {
 describe('advisor student URLs', () => {
   it('puts the tab in the path and leaves the overview out', () => {
     expect(advisorStudentUrl('abc')).toBe('/advisor/students/abc');
-    expect(advisorStudentUrl('abc', 'grades')).toBe('/advisor/students/abc/grades');
+    expect(advisorStudentUrl('abc', 'courses')).toBe('/advisor/students/abc/courses');
   });
 
   it('accepts known tabs only', () => {
     expect(toAdvisorStudentTab(undefined)).toBe('overview');
-    expect(toAdvisorStudentTab('transcript')).toBe('transcript');
+    expect(toAdvisorStudentTab('record')).toBe('record');
+    expect(toAdvisorStudentTab('transcript')).toBe('record');
+    expect(toAdvisorStudentTab('grades')).toBe('courses');
     expect(toAdvisorStudentTab('secrets')).toBeNull();
   });
 });

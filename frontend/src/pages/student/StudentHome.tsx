@@ -134,8 +134,11 @@ function StatusBlock({ dashboard, isChatEnabled }: { dashboard: StudentDashboard
   );
 }
 
-/** Up to three courses at warning or worse, each with its limit bar; one quiet line when all is fine. */
-function NeedsAttention({ dashboard }: { dashboard: StudentDashboard }) {
+/**
+ * Up to three courses at warning or worse, each with its limit bar; one quiet line when all is fine. Without
+ * `hasCourseLinks` (advisors, who have no course pages yet) the items are not links.
+ */
+export function NeedsAttention({ dashboard, hasCourseLinks = true }: { dashboard: StudentDashboard; hasCourseLinks?: boolean }) {
   const { warn, crit } = absenceLimits(dashboard.riskDrivers ?? []);
   const courses = coursesNeedingAttention(dashboard.courses, warn);
   if (dashboard.courses.length === 0) return null;
@@ -151,10 +154,7 @@ function NeedsAttention({ dashboard }: { dashboard: StudentDashboard }) {
         <ul className="m-0 p-0 list-none flex flex-col divide-y divide-border border-y border-border">
           {courses.map(course => (
             <li key={course.lesson}>
-              <Link
-                to={link(course)}
-                className="grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,1fr)_200px_auto] items-center gap-x-4 gap-y-1.5 py-3 px-1 no-underline text-fg hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-              >
+              <AttentionItem to={hasCourseLinks ? link(course) : undefined}>
                 <span className="text-sm font-medium truncate">{course.lesson}</span>
                 <span className="text-xs text-fg-muted tabular-nums sm:order-last">
                   {course.absencePercent != null ? absenceMargin(Number(course.absencePercent), crit) : 'No absence data'}
@@ -165,12 +165,23 @@ function NeedsAttention({ dashboard }: { dashboard: StudentDashboard }) {
                     <span className="text-xs tabular-nums text-fg w-9 text-right">{fmtPercent(course.absencePercent)}</span>
                   </span>
                 )}
-              </Link>
+              </AttentionItem>
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+const ATTENTION_ITEM = 'grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,1fr)_200px_auto] items-center gap-x-4 gap-y-1.5 py-3 px-1 no-underline text-fg';
+
+function AttentionItem({ to, children }: { to?: string; children: React.ReactNode }) {
+  if (!to) return <div className={ATTENTION_ITEM}>{children}</div>;
+  return (
+    <Link to={to} className={cn(ATTENTION_ITEM, 'hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')}>
+      {children}
+    </Link>
   );
 }
 
