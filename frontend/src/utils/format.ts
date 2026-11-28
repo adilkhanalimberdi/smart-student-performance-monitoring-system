@@ -64,6 +64,23 @@ export function fmtRelative(value: string | null | undefined, now: Date = new Da
   return fmtShortDate(value, now);
 }
 
+/** "14:02". */
+export function fmtTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  return TIME_24H.format(new Date(value));
+}
+
+/** "Today", "Yesterday" or a short date: the heading of a day in a list. */
+export function dayHeading(value: string, now: Date = new Date()): string {
+  const date = new Date(value);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const daysAgo = Math.round((startOfToday - startOfDay) / DAY_MS);
+  if (daysAgo === 0) return 'Today';
+  if (daysAgo === 1) return 'Yesterday';
+  return fmtShortDate(value, now);
+}
+
 /** The full date and time, for tooltips and places with room: "19 Nov 2026, 14:02". */
 export function fmtDateTime(value: string | null | undefined): string {
   if (!value) return '—';

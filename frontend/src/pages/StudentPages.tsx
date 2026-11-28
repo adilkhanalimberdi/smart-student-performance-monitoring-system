@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { ChevronRight, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -10,14 +10,17 @@ import {
 } from '../components';
 import type {
   Period, StudentDashboard as Dashboard, Grade, Absence,
-  AcademicAlert, AlertQuery, CourseRef, Page, CourseStatus, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
+  AcademicAlert, AlertQuery, CourseRef, Page, CourseStatus, CurriculumCourse, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDate, fmtDateTime, fmtShortDate, riskLevelText, fmtPercent, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDateTime, fmtShortDate, riskLevelText, fmtPercent, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, riskDataAsOf, useListParams, usePageInRange,
 } from '../utils';
 import { cn } from '../utils/cn';
 import { mergeCourses, sortCourses } from '../utils/courses';
+import { bySemester, creditsOf, gpaOf, planProgress } from '../utils/record';
+import { dayHeading, fmtGpa, fmtRelative, fmtTime } from '../utils/format';
+import { useSearchParams } from 'react-router-dom';
 
 const riskCopy = {
   low: 'Your grades and absences are within acceptable ranges. Keep it up.',
@@ -312,7 +315,12 @@ export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retry
 /**
  * Alerts, newest first. Unread ones are marked; clicking an alert marks it read (and, for an advisor, opens the student).
  */
-export function AlertList({ alerts, onOpenStudent }: { alerts: AcademicAlert[]; onOpenStudent?: (id: string) => void }) {
+export function AlertList({ alerts, onOpenStudent, isGroupedByDay = false }: {
+  alerts: AcademicAlert[];
+  onOpenStudent?: (id: string) => void;
+  /** The inbox shows a heading per day ("Today", "Yesterday", "19 Nov"). */
+  isGroupedByDay?: boolean;
+}) {
   const [readNow, setReadNow] = useState<Set<string>>(() => new Set());
   if (alerts.length === 0) {
     return <EmptyState title="No alerts" description="You will be notified here when something needs your attention." />;
@@ -326,10 +334,14 @@ export function AlertList({ alerts, onOpenStudent }: { alerts: AcademicAlert[]; 
   };
   return (
     <div className="border border-border rounded-[3px] bg-surface divide-y divide-border">
-      {alerts.map(alert => {
+      {alerts.map((alert, index) => {
         const toStudent = onOpenStudent && alert.relatedStudentId;
         const unread = !alert.isRead && !readNow.has(alert.id);
+        const day = dayHeading(alert.createdAt);
+        const isNewDay = isGroupedByDay && (index === 0 || dayHeading(alerts[index - 1].createdAt) !== day);
         return (
+          <Fragment key={alert.id}>
+          {isNewDay && <div className="px-4 py-1.5 bg-surface-muted text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{day}</div>}
           <div
             key={alert.id}
             role="button"
@@ -349,11 +361,12 @@ export function AlertList({ alerts, onOpenStudent }: { alerts: AcademicAlert[]; 
               </div>
               <div className="text-xs text-fg-muted mt-0.5">{alert.message}</div>
             </div>
-            <div className="flex items-center gap-1 text-[11px] text-fg-subtle whitespace-nowrap">
-              {fmtDate(alert.createdAt)}
+            <div className="flex items-center gap-1 text-[11px] text-fg-subtle whitespace-nowrap" title={fmtDateTime(alert.createdAt)}>
+              {isGroupedByDay ? fmtTime(alert.createdAt) : fmtRelative(alert.createdAt)}
               {toStudent && <ChevronRight size={12} />}
             </div>
           </div>
+          </Fragment>
         );
       })}
     </div>
@@ -407,26 +420,32 @@ export function GradesTable({ grades, absences, courseLink }: {
 // ---- Transcript & Curriculum ----
 
 const TRANSCRIPT_HEADERS = ['Code', 'Course', 'Credits', 'ECTS', 'Grade', 'Letter', 'Points'];
-const CURRICULUM_HEADERS = ['Sem.', 'Code', 'Course', 'Credits', 'ECTS', 'Type', 'Status'];
+const CURRICULUM_HEADERS = ['Code', 'Course', 'ECTS', 'Type', 'Status'];
 
+/** One section per semester with its GPA and credits in the heading (US10), the cumulative GPA on top. */
 export function TranscriptTable({ items }: { items: TranscriptRecord[] }) {
-  const bySemester = useMemo(() => {
-    const groups = new Map<string, typeof items>();
-    items.forEach(r => {
-      const key = r.semester != null ? `Semester ${r.semester}` : 'Other';
-      groups.set(key, [...(groups.get(key) || []), r]);
-    });
-    return [...groups.entries()];
-  }, [items]);
+  const semesters = useMemo(() => bySemester(items), [items]);
 
   if (items.length === 0) {
     return <EmptyState title="No transcript records" description="SDU returned no completed courses for your transcript." />;
   }
+  const cumulative = gpaOf(items);
   return (
     <div className="space-y-5 fade-in">
-      {bySemester.map(([semester, rows]) => (
-        <div key={semester}>
-          <Divider label={semester} />
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 m-0">
+        <div><dt className="text-[11px] text-fg-muted">GPA from the transcript</dt><dd className="m-0 text-lg font-semibold text-fg tabular-nums">{fmtGpa(cumulative)}</dd></div>
+        <div><dt className="text-[11px] text-fg-muted">Credits</dt><dd className="m-0 text-lg font-semibold text-fg tabular-nums">{creditsOf(items)}</dd></div>
+      </dl>
+      {semesters.map(({ semester, items: rows }) => {
+        const gpa = gpaOf(rows);
+        const label = [
+          semester != null ? `Semester ${semester}` : 'Other',
+          gpa != null ? `GPA ${fmtGpa(gpa)}` : null,
+          `${creditsOf(rows)} credits`,
+        ].filter(Boolean).join(' · ');
+        return (
+        <div key={semester ?? 'other'}>
+          <Divider label={label} />
           <Table headers={TRANSCRIPT_HEADERS}>
             {rows.map(r => (
               <TR key={`${semester}-${r.courseCode}`}>
@@ -441,13 +460,74 @@ export function TranscriptTable({ items }: { items: TranscriptRecord[] }) {
             ))}
           </Table>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
+/** The study plan: progress in ECTS, what is left by semester, passed courses folded away. */
+function StudyPlan({ courses }: { courses: CurriculumCourse[] }) {
+  const progress = planProgress(courses);
+  const semesters = bySemester(courses);
+  const share = progress.total > 0 ? Math.round((progress.passed / progress.total) * 100) : 0;
+  return (
+    <div className="fade-in">
+      <div className="mb-6 max-w-[420px]">
+        <div className="flex items-baseline justify-between mb-1.5">
+          <span className="text-sm font-medium text-fg tabular-nums">{progress.passed} of {progress.total} ECTS</span>
+          <span className="text-xs text-fg-muted tabular-nums">{share}%</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-border overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} aria-label="Study plan completed">
+          <div className="h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
+        </div>
+      </div>
+      <div className="space-y-5">
+        {semesters.map(({ semester, items }) => {
+          const left = items.filter(c => !c.passed);
+          const passed = items.filter(c => c.passed);
+          return (
+            <div key={semester ?? 'other'}>
+              <Divider label={`${semester != null ? `Semester ${semester}` : 'Other'} · ${left.length === 0 ? 'all passed' : `${left.length} left`}`} />
+              {left.length > 0 && (
+                <Table headers={CURRICULUM_HEADERS}>
+                  {left.map((c, i) => (
+                    <TR key={`${c.courseCode}-${i}`}>
+                      <TD mono>{c.courseCode}</TD>
+                      <TD>{c.courseName || '—'}</TD>
+                      <TD muted>{fmtNum(c.ects)}</TD>
+                      <TD muted>{[c.courseType, c.electiveGroup].filter(Boolean).join(' · ') || '—'}</TD>
+                      <TD muted>{c.status || 'Not passed yet'}</TD>
+                    </TR>
+                  ))}
+                </Table>
+              )}
+              {passed.length > 0 && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs text-fg-muted w-fit focus-visible:outline-2 focus-visible:outline-accent">
+                    {passed.length} passed {passed.length === 1 ? 'course' : 'courses'}
+                  </summary>
+                  <ul className="m-0 mt-2 pl-4 text-xs text-fg-muted space-y-1">
+                    {passed.map((c, i) => <li key={`${c.courseCode}-${i}`}>{c.courseCode} · {c.courseName || '—'} · {fmtNum(c.ects)} ECTS</li>)}
+                  </ul>
+                </details>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-fg-subtle mt-4">“Not passed yet” includes courses planned for future semesters.</p>
+    </div>
+  );
+}
+
+const RECORD_TABS = ['Transcript', 'Study plan'];
+
+/** Record (UX_REDESIGN §3.4): the transcript and the study plan; the tab is in the URL. */
 export function StudentTranscript() {
-  const [tab, setTab] = useState('Transcript');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'plan' ? 'Study plan' : 'Transcript';
+  const setTab = (next: string) => setParams(next === 'Study plan' ? { tab: 'plan' } : {}, { replace: true });
   const transcript = useLoad(() => studentService.getTranscript());
   const curriculum = useLoad(() => studentService.getCurriculum());
   const isTranscript = tab === 'Transcript';
@@ -479,43 +559,20 @@ export function StudentTranscript() {
   } else if (items.length === 0) {
     body = <EmptyState title="No study plan" description="SDU returned no courses for your curriculum." />;
   } else {
-    body = (
-      <div className="fade-in">
-        <Table headers={CURRICULUM_HEADERS}>
-          {(curriculum.data?.items || []).map((c, i) => (
-            <TR key={`${c.semester}-${c.courseCode}-${i}`}>
-              <TD muted>{c.semester ?? '—'}</TD>
-              <TD mono>{c.courseCode}</TD>
-              <TD>{c.courseName || '—'}</TD>
-              <TD muted>{fmtNum(c.credits)}</TD>
-              <TD muted>{fmtNum(c.ects)}</TD>
-              <TD muted>{[c.courseType, c.electiveGroup].filter(Boolean).join(' · ') || '—'}</TD>
-              <TD>
-                {c.passed ? (
-                  <span className="text-xs font-medium text-risk-low">Passed</span>
-                ) : (
-                  <span className="text-xs text-fg-muted">{c.status || 'Not passed yet'}</span>
-                )}
-              </TD>
-            </TR>
-          ))}
-        </Table>
-        <p className="text-[11px] text-fg-subtle mt-2">“Not passed yet” includes courses planned for future semesters.</p>
-      </div>
-    );
+    body = <StudyPlan courses={curriculum.data?.items || []} />;
   }
 
   return (
     <div>
       <PageHeader
-        title="Transcript"
-        description="Completed courses and your study plan"
+        title="Record"
+        description="Completed courses by semester and what is left in your study plan"
         actions={<FetchedAt value={active.data?.fetchedAt} pending={sdu?.syncing || manual.syncing} />}
       />
       <SduConnectionBanner status={sdu} />
       {sdu && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
-      <Tabs tabs={['Transcript', 'Study Plan']} active={tab} onChange={setTab} />
+      <Tabs tabs={RECORD_TABS} active={tab} onChange={setTab} />
       {body}
     </div>
   );
@@ -555,7 +612,7 @@ export function AlertInbox({ description, load, onOpenStudent }: {
 
   return (
     <div>
-      <PageHeader title="Alerts" description={description} actions={<MarkAllReadButton version={alerts.data} onDone={alerts.reload} />} />
+      <PageHeader title="Notifications" description={description} actions={<MarkAllReadButton version={alerts.data} onDone={alerts.reload} />} />
       <div className="flex gap-1.5 mb-4" role="group" aria-label="Which alerts">
         {([['all', 'All'], ['unread', 'Unread']] as const).map(([value, label]) => {
           const isActive = (value === 'unread') === isUnreadOnly;
@@ -581,7 +638,7 @@ export function AlertInbox({ description, load, onOpenStudent }: {
           ? <EmptyState title="No unread alerts" description="You have read everything." />
           : (
             <>
-              <AlertList alerts={content || []} onOpenStudent={onOpenStudent} />
+              <AlertList alerts={content || []} onOpenStudent={onOpenStudent} isGroupedByDay />
               {alerts.data && <Pagination page={alerts.data.page} onPage={params.setPage} noun="alerts" />}
             </>
           )}
