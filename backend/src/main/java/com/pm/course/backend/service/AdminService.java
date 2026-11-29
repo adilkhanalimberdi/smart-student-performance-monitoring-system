@@ -5,6 +5,7 @@ import com.pm.course.backend.dto.request.AdminUserFilter;
 import org.springframework.data.domain.Page;
 import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
 import com.pm.course.backend.dto.request.AdminCreateUserRequest;
+import com.pm.course.backend.dto.request.AdminUpdateUserRequest;
 import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
 import com.pm.course.backend.dto.response.AdminOverviewStatsResponse;
 import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
@@ -25,6 +26,9 @@ public interface AdminService {
 	Page<AdminUserResponse> getUsers(AdminUserFilter filter);
 
 	AdminUserResponse createUser(AdminCreateUserRequest request);
+
+	/** Changes a staff account's full name and email (US3); students cannot be edited here. */
+	AdminUserResponse updateUser(UUID userId, AdminUpdateUserRequest request);
 
 	AdminUserResponse toggleUserStatus(UUID userId);
 
