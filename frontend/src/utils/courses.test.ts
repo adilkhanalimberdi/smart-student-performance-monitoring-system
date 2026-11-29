@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Absence, Grade } from '../types';
-import { absenceStatus, courseRiskKey, mergeCourses, sortCourses } from './courses';
+import { absenceStatus, courseRiskKey, courseRiskReason, mergeCourses, sortCourses } from './courses';
 
 const grade = (lesson: string, year = 2026, term = 1): Grade =>
   ({ year, term, lesson, grade: 80, letterGrade: null, credits: 5, ects: 6, pfGrade: null, finGrade: null });
@@ -32,5 +32,11 @@ describe('courses', () => {
     expect(absenceStatus(26, 15, 25).label).toBe('Limit reached');
     expect(absenceStatus(15, 15, 25).label).toBe('Close to the limit');
     expect(absenceStatus(3, 15, 25).label).toBe('Within the limit');
+  });
+
+  it('says which part makes a course risky', () => {
+    expect(courseRiskReason({ absenceStatus: 'WARNING', riskLevel: 'MEDIUM' })).toBe('Because of absences');
+    expect(courseRiskReason({ absenceStatus: 'OK', riskLevel: 'HIGH' })).toBe('Because of the current grade');
+    expect(courseRiskReason({ absenceStatus: null, riskLevel: 'LOW' })).toBe('Grade and absences are fine');
   });
 });
