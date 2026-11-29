@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Sun, Moon, Unplug, KeyRound } from 'lucide-react';
+import { Sun, Moon, Unplug, KeyRound, Trash2 } from 'lucide-react';
 import { PageHeader, Divider, Btn, Input, LoadingBox, ErrorBox, RefreshButton, SduConnectionBanner, SduSyncSummary, AiPrivacyNote } from '../components';
 import type { Role } from '../types';
 import { studentService, userService } from '../service';
+import { assistantService } from '../service/assistantService';
 import { TokenRepository } from '../repository';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
@@ -208,6 +209,37 @@ function ChangePassword() {
   );
 }
 
+/** Students and advisors can clear their assistant conversations (UX_REDESIGN §3.9). */
+function AssistantData() {
+  const [isClearing, setIsClearing] = useState(false);
+
+  const clear = async () => {
+    if (!window.confirm('Delete all your assistant conversations? This cannot be undone.')) return;
+    setIsClearing(true);
+    try {
+      const deleted = await assistantService.deleteAllConversations();
+      toast.success(deleted === 0 ? 'You had no conversations' : `Deleted ${deleted} ${deleted === 1 ? 'conversation' : 'conversations'}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not delete the conversations');
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
+  return (
+    <>
+      <Divider label="AI assistant" />
+      <p className="m-0 mb-3 text-[13px] text-fg-muted max-w-[560px]">
+        Your conversations with the assistant are kept so you can come back to them. You can delete them all here;
+        today's question limit stays as it is.
+      </p>
+      <Btn variant="danger" size="sm" onClick={clear} disabled={isClearing}>
+        <Trash2 size={13} aria-hidden /> {isClearing ? 'Deleting...' : 'Clear my conversations'}
+      </Btn>
+    </>
+  );
+}
+
 function StaffProfile({ role }: { role: Role }) {
   const { user } = useAuth();
   const { data } = useLoad(() => userService.getCurrentUser());
@@ -221,7 +253,7 @@ function StaffProfile({ role }: { role: Role }) {
         <Field label="Email" value={data?.email} />
         <Field label="Role" value={roleLabels[role]} />
       </Card>
-      <p className="mt-2 text-[11px] text-fg-subtle">Name and email are managed by an administrator in Staff Accounts.</p>
+      <p className="mt-2 text-[11px] text-fg-subtle">Name and email are managed by an administrator in Staff.</p>
     </>
   );
 }
@@ -235,11 +267,13 @@ export function SettingsPage({ role }: { role: Role }) {
         <>
           <StudentSettings />
           <AiPrivacyNote heading="AI and your data" />
+          <AssistantData />
         </>
       ) : (
         <>
           <StaffProfile role={role} />
           <ChangePassword />
+          {role === 'advisor' && <AssistantData />}
         </>
       )}
 

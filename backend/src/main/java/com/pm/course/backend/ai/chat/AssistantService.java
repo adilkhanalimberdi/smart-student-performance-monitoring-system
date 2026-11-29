@@ -162,6 +162,15 @@ public class AssistantService implements DisposableBean {
 		conversations.delete(owned(viewer, conversationId));
 	}
 
+	/**
+	 * Deletes every conversation of the user (Settings, "Clear my conversations"). The daily question count stays,
+	 * so clearing does not reset the limit. Returns how many were deleted.
+	 */
+	public int deleteAllConversations(UUID userId) {
+		Integer deleted = transactions.execute(status -> conversations.deleteAllByOwnerId(userId));
+		return deleted == null ? 0 : deleted;
+	}
+
 	/** The newest messages of a conversation, oldest first. Lost answers are shown as failed. */
 	public List<AssistantMessageResponse> getMessages(Viewer viewer, UUID conversationId) {
 		AiConversation conversation = owned(viewer, conversationId);
