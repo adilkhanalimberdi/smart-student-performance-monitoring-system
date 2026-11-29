@@ -96,6 +96,31 @@ class AdminServiceTest {
 	}
 
 	@Test
+	void updateUser_changesNameAndNormalizedEmail() {
+		when(userRepository.findById(advisor.getId())).thenReturn(java.util.Optional.of(advisor));
+		when(userRepository.existsByEmailAndIdNot("new.advisor@sdu.edu.kz", advisor.getId())).thenReturn(false);
+		when(userRepository.save(advisor)).thenReturn(advisor);
+
+		var updated = adminService.updateUser(advisor.getId(),
+				new com.pm.course.backend.dto.request.AdminUpdateUserRequest("  Aliya Advisor ", " New.Advisor@SDU.edu.kz "));
+
+		assertThat(updated.fullName()).isEqualTo("Aliya Advisor");
+		assertThat(updated.email()).isEqualTo("new.advisor@sdu.edu.kz");
+	}
+
+	@Test
+	void updateUser_refusesATakenEmailAndStudents() {
+		when(userRepository.findById(advisor.getId())).thenReturn(java.util.Optional.of(advisor));
+		when(userRepository.existsByEmailAndIdNot("admin@univ.edu", advisor.getId())).thenReturn(true);
+		when(userRepository.findById(student.getId())).thenReturn(java.util.Optional.of(student));
+		var request = new com.pm.course.backend.dto.request.AdminUpdateUserRequest("Name", "admin@univ.edu");
+
+		assertThatThrownBy(() -> adminService.updateUser(advisor.getId(), request)).isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> adminService.updateUser(student.getId(), request)).isInstanceOf(IllegalArgumentException.class);
+		verify(userRepository, never()).save(any());
+	}
+
+	@Test
 	void getOverviewStats_returnsSduAndRiskAggregates() {
 		when(userRepository.countByRole(UserRole.STUDENT)).thenReturn(10L);
 		when(userRepository.countByRole(UserRole.ADVISOR)).thenReturn(2L);

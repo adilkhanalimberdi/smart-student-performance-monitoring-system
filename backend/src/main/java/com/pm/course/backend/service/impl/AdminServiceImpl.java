@@ -2,6 +2,7 @@ package com.pm.course.backend.service.impl;
 
 import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
 import com.pm.course.backend.dto.request.AdminCreateUserRequest;
+import com.pm.course.backend.dto.request.AdminUpdateUserRequest;
 import com.pm.course.backend.dto.request.AdminRiskConfigRequest;
 import com.pm.course.backend.dto.response.AdminOverviewStatsResponse;
 import com.pm.course.backend.dto.response.AdminPasswordResetResponse;
@@ -123,6 +124,25 @@ public class AdminServiceImpl implements AdminService {
 		User savedUser = userRepository.save(user);
 		log.info("Created user '{}' with role {}", savedUser.getUsername(), savedUser.getRole());
 		return adminMapper.toUserResponse(savedUser);
+	}
+
+	@Override
+	@Transactional
+	public AdminUserResponse updateUser(UUID userId, AdminUpdateUserRequest request) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+		if (user.getRole() == UserRole.STUDENT) {
+			throw new IllegalArgumentException("A student's name and email come from SDU and cannot be edited");
+		}
+		String email = request.email().trim().toLowerCase();
+		if (userRepository.existsByEmailAndIdNot(email, userId)) {
+			throw new IllegalStateException("Email already registered: " + email);
+		}
+		user.setFullName(request.fullName().trim());
+		user.setEmail(email);
+		User saved = userRepository.save(user);
+		log.info("Updated staff account '{}'", saved.getUsername());
+		return adminMapper.toUserResponse(saved);
 	}
 
 	@Override
