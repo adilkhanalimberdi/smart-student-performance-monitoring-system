@@ -65,3 +65,11 @@ redirect). Admin Overview: counters linking to filtered lists, and the US20 list
 3-day reminder window, which the counter already used, not 7 days; failed last syncs) with Sync now. Deviation:
 the risk chart colors points by level instead of level bands, because students cannot read the level thresholds
 (admin-only config). The wmux browser window was minimized, so no screenshots this time; checks were by DOM.
+
+**23.11.26: WP-3.2/3.4 finished (PR #48, #49), WP-2.2 (PR #50).** Course page with breadcrumbs and the reason for
+the course risk; Settings can clear all assistant conversations (daily usage kept); staff name/email edit (US3).
+US19: V12 (updated_at, status check, indexes), log per student (open first), resolve with outcome, Follow-ups page
+of the advisor's open entries, open count in the roster; only the currently assigned advisor reads or writes.
+Deviation: the notes are not yet given to the AI assistant (AI_ASSISTANT §1.5), so the hint under the note says
+"Only advisors see these notes" instead of mentioning the assistant; adding them to the advisor's context is a small
+follow-up. Production had no rows in `interventions` before V12 (checked read-only).
