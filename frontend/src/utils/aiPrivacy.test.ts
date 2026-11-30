@@ -10,6 +10,7 @@ describe('aiPrivacyText', () => {
     expect(text).toContain("Google's Gemini AI service");
     expect(text).toContain('timetable, transcript, study plan');
     expect(text).toContain('your first name in your own assistant chats');
+    expect(text).toContain('for your advisor also their follow-up notes about you');
     expect(text).toContain('not your email or SDU ID');
     expect(text).toContain('Google may use this content');
   });

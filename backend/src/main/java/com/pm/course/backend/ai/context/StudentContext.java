@@ -55,7 +55,9 @@ public record StudentContext(
 		List<TranscriptRecordResponse> transcript,
 		List<CurriculumCourseResponse> studyPlan,
 		List<ScheduleEntryResponse> schedule,
-		List<Alert> alerts
+		List<Alert> alerts,
+		/* The advisor's intervention notes (US19); always empty for the student's own context */
+		List<Note> interventions
 ) {
 
 	public enum Audience { STUDENT, ADVISOR }
@@ -87,5 +89,8 @@ public record StudentContext(
 
 	/** An alert the student received: what it said, when, and whether it was read. */
 	public record Alert(String title, Instant createdAt, boolean read) {}
+
+	/** An intervention an advisor logged: what was done, when, and how it ended (null while open). */
+	public record Note(String note, Instant createdAt, boolean isOpen, String outcome) {}
 
 }

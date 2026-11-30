@@ -95,7 +95,7 @@ class InsightServiceTest {
 				null, new StudentContext.Freshness(true, COMPUTED, List.of(), true),
 				new StudentContext.Risk(new BigDecimal("72.00"), RiskLevel.HIGH, COMPUTED, List.of(absence), List.of()),
 				RiskEvaluator.Config.defaults(), null, List.of(), new StudentContext.Record(null, null, null),
-				List.of(), List.of(), List.of(), List.of());
+				List.of(), List.of(), List.of(), List.of(), List.of());
 	}
 
 	private AiInsight savedInsight() {
