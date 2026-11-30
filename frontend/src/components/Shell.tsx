@@ -9,7 +9,7 @@ import {
   House, BookOpen, FileText, CalendarDays,
   Users, Settings, LogOut, ChevronDown,
   Sun, Moon, PanelLeftClose, PanelLeftOpen,
-  GraduationCap, BarChart2, Sliders, Sparkles,
+  GraduationCap, BarChart2, Sliders, Sparkles, ListChecks,
 } from 'lucide-react';
 import { homePath, paths } from '../routes';
 import { DataChip, NotificationBell } from './header';
@@ -29,6 +29,7 @@ const navByRole: Record<Role, NavItem[]> = {
   advisor: [
     // Not `end`: also active on a student's page, which belongs to the list
     { label: 'Students', to: paths.advisorHome, icon: <Users size={15} /> },
+    { label: 'Follow-ups', to: paths.advisorFollowUps, icon: <ListChecks size={15} /> },
   ],
   admin: [
     { label: 'Overview', to: paths.adminHome, icon: <BarChart2 size={15} />, end: true },

@@ -2,13 +2,18 @@ package com.pm.course.backend.controller;
 
 import com.pm.course.backend.ai.insight.InsightService;
 import com.pm.course.backend.dto.request.AdviseeFilter;
+import com.pm.course.backend.dto.request.InterventionRequest;
+import com.pm.course.backend.dto.request.InterventionResolveRequest;
 import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.entity.CustomUserDetails;
 import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.service.AdvisorService;
+import com.pm.course.backend.service.InterventionService;
 import com.pm.course.backend.service.StudentDataService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,6 +34,7 @@ public class AdvisorController {
 	private final AdvisorService advisorService;
 	private final StudentDataService studentDataService;
 	private final InsightService insightService;
+	private final InterventionService interventionService;
 
 	/** One page of the advisor's students: {@code search} name or SDU id, {@code level}, {@code isDataStale}, {@code sort=risk|name}. */
 	@GetMapping("/students")
@@ -54,6 +60,46 @@ public class AdvisorController {
 			@RequestParam(defaultValue = "20") int size
 	) {
 		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), isRead, page, size))));
+	}
+
+	/** A student's interventions, open first, then newest (US19). */
+	@GetMapping("/students/{studentId}/interventions")
+	public ResponseEntity<ApiResponse<PagedModel<InterventionResponse>>> getInterventions(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size
+	) {
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(interventionService.listForStudent(me.getId(), studentId, page, size))));
+	}
+
+	@PostMapping("/students/{studentId}/interventions")
+	public ResponseEntity<ApiResponse<InterventionResponse>> createIntervention(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId,
+			@Valid @RequestBody InterventionRequest request
+	) {
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(ApiResponse.success(interventionService.create(me.getId(), studentId, request.note())));
+	}
+
+	@PatchMapping("/interventions/{interventionId}/resolve")
+	public ResponseEntity<ApiResponse<InterventionResponse>> resolveIntervention(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID interventionId,
+			@Valid @RequestBody InterventionResolveRequest request
+	) {
+		return ResponseEntity.ok(ApiResponse.success(interventionService.resolve(me.getId(), interventionId, request.outcome())));
+	}
+
+	/** The advisor's open interventions across students, oldest first (Follow-ups page). */
+	@GetMapping("/interventions")
+	public ResponseEntity<ApiResponse<PagedModel<InterventionResponse>>> getOpenInterventions(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size
+	) {
+		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(interventionService.listOpen(me.getId(), page, size))));
 	}
 
 	@GetMapping("/students/{studentId}")

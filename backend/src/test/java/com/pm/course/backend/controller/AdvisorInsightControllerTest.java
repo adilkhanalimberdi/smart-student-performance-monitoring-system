@@ -22,7 +22,8 @@ class AdvisorInsightControllerTest {
 
 	private final AdvisorService advisorService = mock(AdvisorService.class);
 	private final InsightService insightService = mock(InsightService.class);
-	private final AdvisorController controller = new AdvisorController(advisorService, mock(StudentDataService.class), insightService);
+	private final AdvisorController controller = new AdvisorController(advisorService, mock(StudentDataService.class), insightService,
+			mock(com.pm.course.backend.service.InterventionService.class));
 	private final UUID studentId = UUID.randomUUID();
 	private final CustomUserDetails otherAdvisor = new CustomUserDetails(User.builder()
 			.id(UUID.randomUUID()).username("other").role(UserRole.ADVISOR).isActive(true).build());
