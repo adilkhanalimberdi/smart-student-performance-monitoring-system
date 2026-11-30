@@ -18,6 +18,7 @@ import { advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab }
 import { RiskDrivers, RiskTrend, AlertList, AlertInbox, TranscriptTable } from './StudentPages';
 import { NeedsAttention } from './student/StudentHome';
 import { CoursesTable } from './student/StudentCourses';
+import { StudentInterventions } from './advisor/Interventions';
 
 export function SduStatusLabel({ status }: { status: SduConnectionStatus | null }) {
   if (status === 'CONNECTED') return <span className="text-xs font-medium text-risk-low">Connected</span>;
@@ -87,7 +88,7 @@ export function AdvisorDashboard() {
       </div>
 
       {loading && !data ? (
-        <LoadingBox label="Loading your students..." headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Data']} />
+        <LoadingBox label="Loading your students..." headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Follow-ups', 'Data']} />
       ) : error ? (
         <ErrorBox message={error} onRetry={reload} />
       ) : students.length === 0 ? (
@@ -97,7 +98,7 @@ export function AdvisorDashboard() {
         />
       ) : (
         <>
-          <Table headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Data', '']}>
+          <Table headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Follow-ups', 'Data', '']}>
             {students.map(student => {
               const known = student.riskComputedAt != null && student.riskScore != null;
               const trend = student.trend ? TREND[student.trend] : null;
@@ -115,6 +116,11 @@ export function AdvisorDashboard() {
                   <TD muted><span className="text-xs">{known ? mainFactorText(student.mainFactor) : '—'}</span></TD>
                   <TD>{trend ? <span className={cn('text-sm', trend.className)} title={trend.label} aria-label={trend.label}>{trend.symbol}</span> : <span className="text-fg-subtle">—</span>}</TD>
                   <TD mono>{fmtNum(student.cumulativeGpa, 2)}</TD>
+                  <TD>
+                    {student.openInterventionCount > 0
+                      ? <span className="text-xs font-medium text-risk-medium">{student.openInterventionCount} open</span>
+                      : <span className="text-fg-subtle">—</span>}
+                  </TD>
                   <TD>
                     <SduStatusLabel status={student.sduStatus} />
                     <div className={cn('text-[11px]', student.isDataStale ? 'text-risk-medium' : 'text-fg-muted')}>
@@ -140,6 +146,7 @@ const tabLabels: Record<AdvisorStudentTab, string> = {
   overview: 'Overview',
   courses: 'Courses',
   record: 'Record',
+  interventions: 'Interventions',
   assistant: 'Assistant',
 };
 
@@ -253,7 +260,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
         <div className="p-3 mb-5 border border-risk-medium/40 bg-risk-medium/5 rounded-[3px] text-xs text-fg" role="note">{note}</div>
       )}
 
-      <Tabs tabs={['Overview', 'Courses', 'Record', 'Assistant']} active={tab} onChange={onTab} />
+      <Tabs tabs={['Overview', 'Courses', 'Record', 'Interventions', 'Assistant']} active={tab} onChange={onTab} />
 
       {tab === 'Overview' && (
         <>
@@ -290,6 +297,8 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
             </>
           )
       )}
+
+      {tab === 'Interventions' && <StudentInterventions studentId={studentId} />}
 
       {tab === 'Assistant' && <AssistantChat studentId={studentId} />}
 

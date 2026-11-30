@@ -17,6 +17,7 @@ export const paths = {
 
   advisorHome: '/advisor',
   advisorStudents: '/advisor/students',
+  advisorFollowUps: '/advisor/interventions',
 
   adminHome: '/admin',
   adminStudents: '/admin/students',
@@ -92,7 +93,7 @@ function toInteger(value: string | null): number | undefined {
   return Number(value);
 }
 
-export const advisorStudentTabs = ['overview', 'courses', 'record', 'assistant'] as const;
+export const advisorStudentTabs = ['overview', 'courses', 'record', 'interventions', 'assistant'] as const;
 // Tab names before the redesign, so old links and bookmarks still open the right tab
 const LEGACY_ADVISOR_TABS: Record<string, AdvisorStudentTab> = { grades: 'courses', transcript: 'record' };
 export type AdvisorStudentTab = typeof advisorStudentTabs[number];

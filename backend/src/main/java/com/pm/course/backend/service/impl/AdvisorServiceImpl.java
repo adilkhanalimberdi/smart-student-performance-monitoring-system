@@ -39,6 +39,7 @@ public class AdvisorServiceImpl implements AdvisorService {
 	private final StudentGradeRepository studentGradeRepository;
 	private final StudentAttendanceRepository studentAttendanceRepository;
 	private final RiskScoreSnapshotRepository riskScoreSnapshotRepository;
+	private final InterventionRepository interventionRepository;
 	private final RiskService riskService;
 	private final Clock clock = Clock.systemUTC();
 
@@ -76,6 +77,8 @@ public class AdvisorServiceImpl implements AdvisorService {
 				.collect(Collectors.groupingBy(StudentAttendance::getStudentId));
 		Map<UUID, List<RiskScoreSnapshot>> snapshots = riskScoreSnapshotRepository.findLatestTwoByUserIdIn(ids).stream()
 				.collect(Collectors.groupingBy(RiskScoreSnapshot::getUserId));
+		Map<UUID, Long> openInterventions = interventionRepository.countOpenByStudentIdIn(ids).stream()
+				.collect(Collectors.toMap(row -> (UUID) row[0], row -> (Long) row[1]));
 		RiskEvaluator.Config config = riskService.loadConfig();
 		Instant now = clock.instant();
 
@@ -100,7 +103,8 @@ public class AdvisorServiceImpl implements AdvisorService {
 					connection != null ? connection.getStatus() : null,
 					connection != null ? connection.getLastSyncAt() : null,
 					connection != null ? connection.getLastSuccessAt() : null,
-					stale);
+					stale,
+					openInterventions.getOrDefault(id, 0L));
 		});
 	}
 
