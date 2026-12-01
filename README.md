@@ -6,6 +6,7 @@ University team project for INF451 Project Management (7 sprints, Sep–Dec 2026
 - Asset Kozhan (240103139)
 - Nartay Zhaksybay (240103181)
 - Nursat Manarbekuly (240103200)
+- Bagdatuly Nurkanat (230103216)
 
 ## What it does
 
