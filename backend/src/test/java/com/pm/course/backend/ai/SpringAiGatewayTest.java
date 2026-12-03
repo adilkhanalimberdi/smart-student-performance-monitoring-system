@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 class SpringAiGatewayTest {
 
 	private final ChatModel chatModel = mock(ChatModel.class);
-	private final SpringAiGateway gateway = new SpringAiGateway(new AiProperties("key", "", "gemini-4-hydrogen", "", null, null, null, null, null, null), chatModel);
+	private final SpringAiGateway gateway = new SpringAiGateway(new AiProperties("key", "", "gemini-4-hydrogen", "", null, null, null, null, null, null, null), chatModel);
 	private final AiGateway.AiRequest request =
 			AiGateway.AiRequest.single(AiGateway.Purpose.CHAT, "system", "user", 600);
 

@@ -9,7 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxTokens            longest answer, thinking included for thinking models
  * @param studentDailyQuestions questions a student may ask per day (Asia/Almaty)
  * @param advisorDailyQuestions questions an advisor may ask per day
- * @param totalDailyQuestions   questions of all users together per day, the cap on what the provider can cost
+ * @param totalDailyQuestions   chat questions of all users together per day; about that many, since users asking at
+ *                              the same moment are counted one after another
  */
 @ConfigurationProperties(prefix = "app.assistant")
 public record AssistantProperties(Integer maxHistoryMessages, Integer maxTokens, Integer studentDailyQuestions,
