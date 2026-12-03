@@ -55,7 +55,7 @@ class SpringAiGatewayHttpTest {
 
 	private SpringAiGateway gateway() {
 		String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/openai";
-		return new SpringAiGateway(new AiProperties("test-key", baseUrl, "test-model", "insight-model", true, true, Duration.ofSeconds(5), 100, null, null));
+		return new SpringAiGateway(new AiProperties("test-key", baseUrl, "test-model", "insight-model", true, true, Duration.ofSeconds(5), 100, null, null, null));
 	}
 
 	@Test

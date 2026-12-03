@@ -16,6 +16,7 @@ import { SafeText } from './SafeText';
 
 // The server saves a growing answer about every 400 ms; reading it as often makes it appear as it is written
 const POLL_MS = 500;
+const FOLLOW_WITHIN_PX = 120;
 
 function newId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -115,7 +116,7 @@ function Thread({ conversationId, studentId, initialQuestion, onStarted, onBack 
   const [latest, setLatest] = useState<AssistantMessage[] | null>(null);
   // A conversation created for a question that then failed is reused by the next attempt
   const createdId = useRef<string | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const list = latest ?? messages.data ?? [];
   const isWaiting = list.some(m => m.status === 'PENDING');
   const lastMessageId = list.at(-1)?.id;
@@ -143,9 +144,15 @@ function Thread({ conversationId, studentId, initialQuestion, onStarted, onBack 
     };
   }, [isWaiting, conversationId]);
 
+  // A new message is always shown; a growing answer is followed only by someone who is already reading its end
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' });
-  }, [list.length, isWaiting, lastMessageLength]);
+    const box = boxRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [list.length]);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < FOLLOW_WITHIN_PX) box.scrollTop = box.scrollHeight;
+  }, [lastMessageLength, isWaiting]);
 
   const send = async (question: string) => {
     const content = question.trim();
@@ -185,7 +192,7 @@ function Thread({ conversationId, studentId, initialQuestion, onStarted, onBack 
           <ArrowLeft size={12} aria-hidden /> Conversations
         </button>
       )}
-      <div className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-3 max-h-[60vh]" aria-live="polite">
+      <div ref={boxRef} className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-3 max-h-[60vh]" aria-live="polite">
         {messages.loading && !messages.data ? (
           <div className="flex flex-col gap-3">
             <Skeleton className="h-9 w-2/3 self-end" />
@@ -221,7 +228,6 @@ function Thread({ conversationId, studentId, initialQuestion, onStarted, onBack 
             />
           ))
         )}
-        <div ref={endRef} />
       </div>
 
       <form

@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AiPropertiesTest {
 
 	private static AiProperties props(String key, String baseUrl, String model, String insightModel, Boolean insights) {
-		return new AiProperties(key, baseUrl, model, insightModel, insights, null, null, null, null, null);
+		return new AiProperties(key, baseUrl, model, insightModel, insights, null, null, null, null, null, null);
 	}
 
 	@Test
@@ -36,7 +36,7 @@ class AiPropertiesTest {
 		assertThat(props("k", "https://example.test/v1", "liquid/x", "", null).effectiveBaseUrl()).isEqualTo("https://example.test/v1");
 		assertThat(props("k", "", "gemini-4-hydrogen", "", null).providerCode()).isEqualTo("GEMINI");
 		assertThat(props("k", "", "vendor/model", "", null).providerCode()).isEqualTo("OPENROUTER");
-		assertThat(props("k", "https://api.anthropic.com/v1", "claude", "", null).providerCode()).isNull();
+		assertThat(props("k", "https://api.anthropic.com/v1", "claude", "", null).providerCode()).isEqualTo("OTHER");
 	}
 
 	@Test
@@ -46,7 +46,7 @@ class AiPropertiesTest {
 	}
 
 	private static AiProperties withClaude(String geminiKey, String claudeKey) {
-		return new AiProperties(geminiKey, "", "gemini-4-hydrogen", "", null, null, null, null, null,
+		return new AiProperties(geminiKey, "", "gemini-4-hydrogen", "", null, null, null, null, null, null,
 				new AiProperties.Claude(claudeKey, "", "", "", null, null, ""));
 	}
 

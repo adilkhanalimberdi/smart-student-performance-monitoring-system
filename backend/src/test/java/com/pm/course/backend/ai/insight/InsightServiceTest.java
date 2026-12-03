@@ -59,7 +59,7 @@ class InsightServiceTest {
 	private StudentProfile profile;
 
 	private static AiProperties properties(boolean insightsEnabled) {
-		return new AiProperties("key", "", "gemini-4-hydrogen", "", insightsEnabled, false, null, null, Duration.ofMinutes(10), null);
+		return new AiProperties("key", "", "gemini-4-hydrogen", "", insightsEnabled, false, null, null, Duration.ofMinutes(10), null, null);
 	}
 
 	private final List<Runnable> queued = new ArrayList<>();

@@ -2,6 +2,7 @@ package com.pm.course.backend.ai;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.Timeout;
 import com.anthropic.core.http.StreamResponse;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.errors.AnthropicIoException;
@@ -41,6 +42,9 @@ public class ClaudeGateway implements AiGateway {
 
 	private static final Duration RETRY_AFTER_RATE_LIMIT = Duration.ofMinutes(1);
 
+	private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+	private static final Duration IDLE_TIMEOUT = Duration.ofSeconds(45);
+
 	private final AnthropicClient client;
 	private final AiProperties.Claude properties;
 
@@ -48,7 +52,8 @@ public class ClaudeGateway implements AiGateway {
 		this.properties = properties;
 		AnthropicOkHttpClient.Builder builder = AnthropicOkHttpClient.builder()
 				.apiKey(properties.apiKey())
-				.timeout(properties.timeout())
+				// The total time is for the whole answer; silence is noticed sooner, so an outage reaches the fallback quickly
+				.timeout(Timeout.builder().connect(CONNECT_TIMEOUT).read(IDLE_TIMEOUT).request(properties.timeout()).build())
 				// One retry rides out a blip; a longer outage is what the fallback provider is for
 				.maxRetries(1);
 		if (!properties.baseUrl().isEmpty()) {
@@ -77,6 +82,11 @@ public class ClaudeGateway implements AiGateway {
 					mapped instanceof AiProviderException provider ? provider.getReason() : AiBusyException.CODE,
 					ex.getClass().getSimpleName());
 			throw mapped;
+		} catch (RuntimeException ex) {
+			// Such as a stream that ended before the answer did: an outage for the caller, so the fallback is asked
+			log.warn("AI call to {} failed after {} ms: provider_error ({})", properties.model(), elapsedMillis(started),
+					ex.getClass().getSimpleName());
+			throw new AiProviderException("provider_error");
 		}
 	}
 
