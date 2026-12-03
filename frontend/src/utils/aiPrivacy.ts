@@ -1,8 +1,10 @@
 import type { AiProvider, AiStatus } from '../types';
 
-/** Per user, so another account on the same computer still sees the note; v2 names Claude, so it is shown again. */
-export function aiPrivacySeenKey(username: string | undefined) {
-  return `sspms.aiPrivacyNoteSeen.v2.${username || 'anonymous'}`;
+type Providers = Pick<AiStatus, 'provider' | 'fallbackProvider'>;
+
+/** Per user and per services named, so another account still sees the note, and everyone does when a service is added. */
+export function aiPrivacySeenKey(username: string | undefined, { provider, fallbackProvider }: Providers) {
+  return `sspms.aiPrivacyNoteSeen.${[username || 'anonymous', provider, fallbackProvider].filter(Boolean).join('.')}`;
 }
 
 const providerNames: Record<AiProvider, string> = {
@@ -11,8 +13,6 @@ const providerNames: Record<AiProvider, string> = {
   OPENROUTER: 'an external AI service (OpenRouter)',
   OTHER: 'another external AI service',
 };
-
-type Providers = Pick<AiStatus, 'provider' | 'fallbackProvider'>;
 
 /** "Anthropic's Claude AI service (or Google's Gemini AI service when it is unavailable)". */
 export function aiServiceName({ provider, fallbackProvider }: Providers): string {

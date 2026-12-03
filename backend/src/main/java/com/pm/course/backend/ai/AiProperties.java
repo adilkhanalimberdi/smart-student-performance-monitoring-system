@@ -3,7 +3,10 @@ package com.pm.course.backend.ai;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * AI settings (decisions D3, D4, D25, D29). Claude answers when it has a key; the OpenAI-compatible provider (Gemini)
@@ -141,6 +144,11 @@ public record AiProperties(
 	/** Code of the provider that answers when Claude fails, or null when there is none. */
 	public String fallbackProviderCode() {
 		return claude.isConfigured() && hasCompatibleProvider() ? compatibleProviderCode() : null;
+	}
+
+	/** Every service that may receive data now, the first one first. */
+	public List<String> providerCodes() {
+		return Stream.of(providerCode(), fallbackProviderCode()).filter(Objects::nonNull).toList();
 	}
 
 	private String compatibleProviderCode() {

@@ -82,7 +82,7 @@ public class AssistantService implements DisposableBean {
 	 * are found at startup and do not wait for this.
 	 */
 	private static final Duration LOST_ANSWER_AFTER = Duration.ofMinutes(30);
-	/** The notice as it reads now; raise it when the providers or the data they receive change (D29). */
+	/** The text of the notice; raise it when the data the services receive changes. New services are asked about anyway. */
 	private static final int NOTICE_VERSION = 2;
 	/** How often a growing answer is saved for the reader who polls it (D28). */
 	private static final Duration PARTIAL_EVERY = Duration.ofMillis(400);
@@ -145,13 +145,17 @@ public class AssistantService implements DisposableBean {
 	// ---- Consent (D6) ----
 
 	public boolean hasConsent(UUID userId) {
-		return consents.findById(userId).filter(consent -> consent.getNoticeVersion() >= NOTICE_VERSION).isPresent();
+		return consents.findById(userId)
+				.filter(consent -> consent.getNoticeVersion() >= NOTICE_VERSION)
+				.filter(consent -> List.of(consent.getProviders().split(",")).containsAll(aiProperties.providerCodes()))
+				.isPresent();
 	}
 
 	public void consent(UUID userId) {
 		if (!hasConsent(userId)) {
 			AiConsent consent = consents.findById(userId).orElseGet(() -> AiConsent.builder().userId(userId).build());
 			consent.setNoticeVersion(NOTICE_VERSION);
+			consent.setProviders(String.join(",", aiProperties.providerCodes()));
 			consents.save(consent);
 		}
 	}
