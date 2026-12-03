@@ -43,7 +43,7 @@ app:
     # Claude answers when it has a key (D29); the provider below answers when Claude is not configured or fails
     claude:
       api-key: ${ANTHROPIC_API_KEY:}
-      model: ${ANTHROPIC_MODEL:claude-opus-5-5}
+      model: ${ANTHROPIC_MODEL:claude-sonnet-5-5}
       chat-effort: ${ANTHROPIC_CHAT_EFFORT:low}
       insight-effort: ${ANTHROPIC_INSIGHT_EFFORT:medium}
       max-tokens: 6000

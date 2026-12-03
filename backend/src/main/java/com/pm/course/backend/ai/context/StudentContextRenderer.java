@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -41,7 +43,7 @@ public final class StudentContextRenderer {
 
 	public static String render(StudentContext context) {
 		StringBuilder out = new StringBuilder();
-		out.append("Today is ").append(context.today().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)))
+		out.append("Today is ").append(context.today().format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale.ENGLISH)))
 				.append(" (Asia/Almaty).\n");
 		student(out, context);
 		freshness(out, context.freshness());
@@ -60,7 +62,7 @@ public final class StudentContextRenderer {
 	private static void student(StringBuilder out, StudentContext context) {
 		out.append("\nSTUDENT\n");
 		if (context.firstName() != null) {
-			out.append("- First name: ").append(context.firstName()).append('\n');
+			out.append("- First name: ").append(text(context.firstName())).append('\n');
 		}
 		out.append("- Program: ").append(text(context.program())).append('\n');
 		out.append("- Faculty: ").append(text(context.faculty())).append('\n');
@@ -123,6 +125,14 @@ public final class StudentContextRenderer {
 				.append(whole(config.gradeWeight())).append("%, GPA ").append(whole(config.gpaWeight())).append("%\n");
 		out.append("- Level: medium from ").append(whole(config.mediumThreshold())).append(", high from ")
 				.append(whole(config.highThreshold())).append(" points\n");
+		out.append("- Absences part: the highest share of classes missed in one course this term; warning at ")
+				.append(percent(config.absenceWarn())).append(", critical at ").append(percent(config.absenceCrit())).append('\n');
+		out.append("- Current grades part: the average of this term's grades; warning at or below ").append(whole(config.gradeWarn()))
+				.append(", critical at or below ").append(whole(config.gradeCrit())).append('\n');
+		out.append("- GPA part: the cumulative GPA; warning at or below ").append(number(config.gpaWarn(), 2))
+				.append(", critical at or below ").append(number(config.gpaCrit(), 2)).append('\n');
+		out.append("- Each part goes from 0 (best) through 50 (at the warning value) to 100 (at the critical value or past it); ")
+				.append("the score is their weighted average. A part without data is left out and the weights of the others grow.\n");
 	}
 
 	private static void trend(StringBuilder out, List<RiskPointResponse> trend) {
@@ -197,6 +207,51 @@ public final class StudentContextRenderer {
 				.map(row -> text(row.courseName()) + " (semester " + row.semester() + ", " + text(row.letterGrade()) + ")")
 				.toList();
 		out.append("- Courses with a grade point below 2.00: ").append(low.isEmpty() ? "none" : String.join("; ", low)).append('\n');
+		bySemester(transcript, TranscriptRecordResponse::semester).forEach((semester, rows) -> {
+			out.append("- Semester ").append(semesterName(semester)).append(", GPA ").append(number(gpa(rows), 2)).append(":\n");
+			rows.forEach(row -> out.append("  - ").append(text(row.courseName() != null ? row.courseName() : row.courseCode()))
+					.append(": ").append(result(row))
+					.append(row.credits() != null ? ", " + exact(row.credits()) + " credits" : "").append('\n'));
+		});
+	}
+
+	/** A course's result with the Record page's fallbacks; pass/fail courses have no letter and no percentage. */
+	private static String result(TranscriptRecordResponse row) {
+		String letter = isEmpty(row.letterGrade()) ? row.traditionalGrade() : row.letterGrade();
+		String percent = row.gradePercent() != null ? exact(row.gradePercent()) + " of 100" : null;
+		String grade = isEmpty(row.grade()) || row.grade().equals(letter) ? null : text(row.grade());
+		String value = percent != null ? percent : grade;
+		if (isEmpty(letter)) {
+			return value != null ? value : UNKNOWN;
+		}
+		return text(letter) + (value != null ? ", " + value : "");
+	}
+
+	private static boolean isEmpty(String value) {
+		return value == null || value.isBlank();
+	}
+
+	/** Credit-weighted GPA of some transcript rows, as on the Record page; null when none has points and credits. */
+	static BigDecimal gpa(List<TranscriptRecordResponse> rows) {
+		BigDecimal points = BigDecimal.ZERO;
+		BigDecimal credits = BigDecimal.ZERO;
+		for (TranscriptRecordResponse row : rows) {
+			if (row.gradePoint() != null && row.credits() != null && row.credits().signum() > 0) {
+				points = points.add(row.gradePoint().multiply(row.credits()));
+				credits = credits.add(row.credits());
+			}
+		}
+		return credits.signum() == 0 ? null : points.divide(credits, 2, RoundingMode.HALF_UP);
+	}
+
+	/** Rows by semester, in order; rows without a semester come last, under the key {@code Integer.MAX_VALUE}. */
+	private static <T> Map<Integer, List<T>> bySemester(List<T> rows, Function<T, Integer> semester) {
+		return rows.stream().collect(Collectors.groupingBy(
+				row -> Objects.requireNonNullElse(semester.apply(row), Integer.MAX_VALUE), TreeMap::new, Collectors.toList()));
+	}
+
+	private static String semesterName(int semester) {
+		return semester == Integer.MAX_VALUE ? UNKNOWN : String.valueOf(semester);
 	}
 
 	private static void studyPlan(StringBuilder out, StudentContext context) {
@@ -224,6 +279,22 @@ public final class StudentContextRenderer {
 						out.append("- Next semester (").append(lastSemester + 1).append("): ").append(next).append('\n');
 					}
 				});
+		List<CurriculumCourseResponse> left = plan.stream().filter(course -> !Boolean.TRUE.equals(course.passed())).toList();
+		// Includes courses whose result SDU leaves out, so it does not say "not passed"
+		out.append("- Not marked as passed by SDU (also this term's and future courses), by semester of the plan; ")
+				.append("courses of one elective group may be alternatives:").append(left.isEmpty() ? " none" : "").append('\n');
+		bySemester(left, CurriculumCourseResponse::semester).forEach((semester, courses) ->
+				out.append("  - Semester ").append(semesterName(semester)).append(": ")
+						.append(courses.stream().map(StudentContextRenderer::plannedCourse).collect(Collectors.joining("; "))).append('\n'));
+	}
+
+	private static String plannedCourse(CurriculumCourseResponse course) {
+		return text(course.courseName() != null ? course.courseName() : course.courseCode())
+				+ (course.ects() != null ? " (" + exact(course.ects()) + " ECTS)" : "")
+				// Courses of one elective group may be a choice, so the group is named
+				+ (isEmpty(course.courseType()) ? "" : " [" + text(course.courseType()) + "]")
+				+ (isEmpty(course.electiveGroup()) ? "" : " [elective group " + text(course.electiveGroup()) + "]")
+				+ (isEmpty(course.requisites()) ? "" : " [requires " + text(course.requisites()) + "]");
 	}
 
 	private static void week(StringBuilder out, List<ScheduleEntryResponse> schedule) {
@@ -238,7 +309,7 @@ public final class StudentContextRenderer {
 				.forEach(entry -> out.append("- ").append(dayName(entry.dayOfWeek())).append(' ')
 						.append(time(entry.startTime())).append('-').append(time(entry.endTime())).append(": ")
 						.append(text(entry.courseName() != null ? entry.courseName() : entry.courseCode()))
-						.append(entry.lessonType() != null ? " (" + entry.lessonType() + ")" : "")
+						.append(entry.lessonType() != null ? " (" + text(entry.lessonType()) + ")" : "")
 						.append(", ").append(Boolean.TRUE.equals(entry.isOnline()) ? "online" : "room " + text(entry.room()))
 						.append('\n'));
 	}
@@ -305,9 +376,9 @@ public final class StudentContextRenderer {
 		out.append("\nADVISOR FOLLOW-UPS (newest first, written by advisors)\n");
 		for (StudentContext.Note note : notes) {
 			out.append("- ").append(date(note.createdAt())).append(note.isOpen() ? " (open): " : " (resolved): ")
-					.append(oneLine(note.note()));
+					.append(text(note.note()));
 			if (note.outcome() != null) {
-				out.append(" Outcome: ").append(oneLine(note.outcome()));
+				out.append(" Outcome: ").append(text(note.outcome()));
 			}
 			out.append('\n');
 		}
@@ -326,17 +397,19 @@ public final class StudentContextRenderer {
 		return level.name().toLowerCase(Locale.ROOT);
 	}
 
-	/** Free text written by people, on one line, so it cannot look like another line of the context. */
-	private static String oneLine(String value) {
-		return text(value).replaceAll("\\s+", " ");
-	}
-
+	/** Text from outside, on one line and with look-alike angle brackets, so it cannot look like another line or the end of the data. */
 	private static String text(String value) {
-		return value == null || value.isBlank() ? UNKNOWN : value.trim();
+		return value == null || value.isBlank() ? UNKNOWN
+				: value.trim().replaceAll("\\s+", " ").replace('<', '＜').replace('>', '＞');
 	}
 
 	private static String whole(BigDecimal value) {
 		return value == null ? UNKNOWN : value.setScale(0, RoundingMode.HALF_UP).toPlainString();
+	}
+
+	/** Without rounding: 49.5 must not read as 50. */
+	private static String exact(BigDecimal value) {
+		return value.stripTrailingZeros().toPlainString();
 	}
 
 	private static String number(BigDecimal value, int digits) {

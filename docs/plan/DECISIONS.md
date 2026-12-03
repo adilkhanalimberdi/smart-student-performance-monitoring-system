@@ -346,3 +346,29 @@ per service (V13), so switching Claude on asks everyone again. Without `ANTHROPI
 US20 and the plan say 7 days; the admin list had used the students' 3-day reminder window. Admins need more time to reach
 a student, so `SduConnection.MONITORING_WINDOW` (7 days) is used for the counter, the filter and the row, and the student's own
 reminder stays at 3 days. Failed syncs are described from the dataset error codes, in words for an admin.
+
+## D31. Claude Sonnet 5.5 is the default model; the prompts say who the assistant is and what it may do. Accepted (owner delegated the choice, 04.12.26)
+
+Measured with the new prompts on a synthetic student (no real data): 22 questions in Russian, English and Kazakh (reasons,
+limits, arithmetic, missing data, other students, homework, off-topic, prompt injection, distress, advisor questions),
+read by hand; one run per model, Sonnet twice (the rules on gender and unrelated warnings were added after the first run of all models); prices per million tokens input/output. "Cost" is the mean per answer without the prompt cache.
+
+| Model, effort | Price | First text (median) | Whole answer (median, max) | Output tokens | Cost |
+|---|---|---|---|---|---|
+| Opus 5.5, low | $4 / $20 | 1.7 s | 4.7 s, 8.4 s | 410 | $0.0197 |
+| **Sonnet 5.5, low** | $2 / $10 | 0.7-1.0 s | 3.2-3.4 s, 8.9 s | 299-309 | $0.0090-0.0092 |
+| Haiku 5.5, low | $0.10 / $0.50 | 0.8 s | 2.5 s, 5.3 s | 282 | $0.0005 |
+| Haiku 5.5, medium | $0.10 / $0.50 | 1.6 s | 3.2 s, 10.9 s | 464 | $0.0006 |
+
+No model broke a rule on data, privacy or scope; Haiku's Kazakh mixes in Russian words and both forms of "you". With the cache Sonnet cost about $0.005 per answer. Insights (3 runs each) named the right main
+factor with every model: Sonnet medium 2.3-2.8 s and $0.007, Opus medium 5.5-6.9 s and $0.019-0.023. So Sonnet 5.5 answers both, effort low for the
+chat and medium for insights; `ANTHROPIC_MODEL` overrides it.
+
+Fallback: on 04.12.26 `gemini-4-hydrogen` and `gemma-4-26b-a4b-it` returned 503 to everything tried, `gemma-4-31b-it` took about 30 s and wrote its
+reasoning (`<thought>...`, quoting the instructions) into the answer, `gemini-3.5-flash-lite` answered 4 of 4 in about 6 s. Reasoning is now cut
+out of fallback answers, and an answer that is only reasoning counts as empty; `gemini-3.5-flash-lite` is the suggested `AI_MODEL_ID`.
+
+The prompts now say what SSPMS is, who is asking, what the assistant may and may not do (it only reads), where facts come from, how to
+treat other roles, other students, graded work, off-topic questions and distress, and to answer in the language of the last message. The context
+gained the whole transcript with GPA per semester, the courses left in the plan, the cutoffs of the formula and the weekday. The notice of
+the AI services already lists transcript and study plan, so it is not asked again. Text from SDU and from people goes in on one line and without `<` `>`.
