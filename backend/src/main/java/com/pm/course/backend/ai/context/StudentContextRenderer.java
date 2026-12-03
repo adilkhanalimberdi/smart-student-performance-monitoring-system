@@ -282,8 +282,7 @@ public final class StudentContextRenderer {
 		List<CurriculumCourseResponse> left = plan.stream().filter(course -> !Boolean.TRUE.equals(course.passed())).toList();
 		// Includes courses whose result SDU leaves out, so it does not say "not passed"
 		out.append("- Not marked as passed by SDU (also this term's and future courses), by semester of the plan; ")
-				.append("courses of one elective group may be alternatives:").append(left.isEmpty() ? " none" : "").append('
-');
+				.append("courses of one elective group may be alternatives:").append(left.isEmpty() ? " none" : "").append('\n');
 		bySemester(left, CurriculumCourseResponse::semester).forEach((semester, courses) ->
 				out.append("  - Semester ").append(semesterName(semester)).append(": ")
 						.append(courses.stream().map(StudentContextRenderer::plannedCourse).collect(Collectors.joining("; "))).append('\n'));
