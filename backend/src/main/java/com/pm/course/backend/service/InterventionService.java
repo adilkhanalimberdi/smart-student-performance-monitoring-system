@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 
 /**
  * The advisor's intervention log (US19). Only the advisor currently assigned to the student may read or write a
- * student's log; the Follow-ups list shows the open ones the advisor wrote.
+ * student's log; the Follow-ups list shows the open ones of their current students.
  */
 @Service
 @RequiredArgsConstructor
@@ -44,11 +44,10 @@ public class InterventionService {
 		return withNames(interventions.findByStudentId(studentId, PageRequests.of(page, size, STUDENT_ORDER, "id")));
 	}
 
-	/** The advisor's open interventions across all students, oldest first, so the longest waiting are on top. */
+	/** Open interventions of the advisor's current students, oldest first, so the longest waiting are on top. */
 	@Transactional(readOnly = true)
 	public Page<InterventionResponse> listOpen(UUID advisorId, int page, int size) {
-		return withNames(interventions.findByAdvisorIdAndStatus(advisorId, Intervention.Status.OPEN,
-				PageRequests.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt"), "id")));
+		return withNames(interventions.findOpenOfAssignedStudents(advisorId, PageRequests.unsorted(page, size)));
 	}
 
 	@Transactional

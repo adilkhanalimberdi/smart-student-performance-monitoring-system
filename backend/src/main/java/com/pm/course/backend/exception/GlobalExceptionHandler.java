@@ -23,10 +23,10 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException ex) {
-		log.warn("Validation error: {}", ex.getMessage());
-
 		Map<String, String> errors = ex.getBindingResult().getFieldErrors().stream()
 				.collect(HashMap::new, (map, error) -> map.put(error.getField(), error.getDefaultMessage()), HashMap::putAll);
+		// Not the exception's message: it quotes the rejected value, such as a question to the assistant (D6)
+		log.warn("Validation error: {}", errors);
 
 		return ResponseEntity
 				.status(HttpStatus.BAD_REQUEST)

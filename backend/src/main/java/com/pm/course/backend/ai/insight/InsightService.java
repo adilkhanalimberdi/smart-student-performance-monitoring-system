@@ -41,6 +41,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.Set;
@@ -59,6 +61,7 @@ public class InsightService implements DisposableBean {
 
 	static final String LEVEL_CHANGE = "LEVEL_CHANGE";
 	static final String MANUAL = "MANUAL";
+	private static final ZoneId ZONE = ZoneId.of("Asia/Almaty");
 	private static final int MAX_ATTEMPTS = 2;
 	private static final int MAX_SUMMARY_LENGTH = 1500;
 	private static final int MAX_NEXT_STEP_LENGTH = 600;
@@ -257,15 +260,20 @@ public class InsightService implements DisposableBean {
 				log.info("Insight for student {} skipped: no risk score yet", studentId);
 				return false;
 			}
+			Instant startOfDay = LocalDate.now(clock.withZone(ZONE)).atStartOfDay(ZONE).toInstant();
+			if (insightRepository.countByGeneratedAtGreaterThanEqual(startOfDay) >= properties.insightDailyMax()) {
+				log.warn("Insight for student {} skipped: the daily number of insights is reached", studentId);
+				return false;
+			}
 			Set<String> accepted = acceptedFactors(risk.drivers());
 			String userMessage = "<student_data>\n" + StudentContextRenderer.render(context) + "</student_data>";
-			String model = properties.effectiveInsightModel();
 
 			for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-				String answer = gateway.complete(new AiGateway.AiRequest(model, systemPrompt, userMessage, properties.insightMaxTokens()));
-				Answer parsed = parse(answer);
+				AiGateway.AiAnswer answer = gateway.complete(AiGateway.AiRequest.single(AiGateway.Purpose.INSIGHT,
+						systemPrompt, userMessage, properties.insightMaxTokens()));
+				Answer parsed = parse(answer.text());
 				if (parsed != null && accepted.contains(parsed.mainFactor())) {
-					store(studentId, context, parsed, model, trigger);
+					store(studentId, context, parsed, answer.model(), trigger);
 					log.info("Insight for student {} generated ({}) in {} ms", studentId, trigger,
 							Duration.ofNanos(System.nanoTime() - started).toMillis());
 					return true;

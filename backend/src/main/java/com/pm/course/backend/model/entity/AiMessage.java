@@ -45,6 +45,13 @@ public class AiMessage {
 	@Column(length = 128)
 	private String model;
 
+	/** What the answer cost; null for questions, or when the provider did not say. */
+	@Column(name = "input_tokens")
+	private Integer inputTokens;
+
+	@Column(name = "output_tokens")
+	private Integer outputTokens;
+
 	/** Sent by the client with a question, so a repeated request does not store it twice. */
 	@Column(name = "client_message_id")
 	private UUID clientMessageId;
