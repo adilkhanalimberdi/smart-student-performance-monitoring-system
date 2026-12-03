@@ -139,6 +139,14 @@ class ClaudeGatewayHttpTest {
 	}
 
 	@Test
+	void aStreamThatEndsTooEarlyIsAnOutageTheFallbackCanAnswer() {
+		response = answer("end_turn", "Absences").split("event: message_stop")[0];
+
+		assertThatThrownBy(() -> gateway("claude-opus-5-5").complete(CHAT))
+				.isInstanceOfSatisfying(AiProviderException.class, ex -> assertThat(ex.getReason()).isEqualTo("provider_error"));
+	}
+
+	@Test
 	void anErrorInTheMiddleOfTheStreamIsNotAnAnswer() {
 		response = answer("end_turn", "Absences").split("event: content_block_stop")[0]
 				+ event("error", "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"busy\"}}");

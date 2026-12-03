@@ -9,6 +9,7 @@ const providerNames: Record<AiProvider, string> = {
   CLAUDE: "Anthropic's Claude AI service",
   GEMINI: "Google's Gemini AI service",
   OPENROUTER: 'an external AI service (OpenRouter)',
+  OTHER: 'another external AI service',
 };
 
 type Providers = Pick<AiStatus, 'provider' | 'fallbackProvider'>;

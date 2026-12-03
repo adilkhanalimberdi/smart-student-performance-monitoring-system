@@ -18,6 +18,7 @@ import java.util.Locale;
  * @param insightTimeout            longest wait for one AI answer (the client's timeout; insights run in the background)
  * @param insightMaxTokens          longest insight answer, thinking tokens included
  * @param insightRegenerateCooldown shortest time between two insights an advisor asks for about one student
+ * @param insightDailyMax           insights written per day over all students, the other part of what AI can cost
  * @param claude                    Claude, the first provider
  */
 @ConfigurationProperties(prefix = "app.ai")
@@ -31,6 +32,7 @@ public record AiProperties(
 		Duration insightTimeout,
 		Integer insightMaxTokens,
 		Duration insightRegenerateCooldown,
+		Integer insightDailyMax,
 		Claude claude
 ) {
 
@@ -52,10 +54,10 @@ public record AiProperties(
 			chatEffort = trimToEmpty(chatEffort).isEmpty() ? "low" : chatEffort.trim().toLowerCase(Locale.ROOT);
 			insightEffort = trimToEmpty(insightEffort).isEmpty() ? "medium" : insightEffort.trim().toLowerCase(Locale.ROOT);
 			if (maxTokens == null || maxTokens < 1) {
-				maxTokens = 16_000;
+				maxTokens = 6_000;
 			}
 			if (timeout == null) {
-				timeout = Duration.ofSeconds(60);
+				timeout = Duration.ofSeconds(90);
 			}
 			baseUrl = trimToEmpty(baseUrl);
 		}
@@ -90,6 +92,9 @@ public record AiProperties(
 		if (insightRegenerateCooldown == null) {
 			insightRegenerateCooldown = Duration.ofMinutes(10);
 		}
+		if (insightDailyMax == null || insightDailyMax < 1) {
+			insightDailyMax = 200;
+		}
 		if (claude == null) {
 			claude = new Claude(null, null, null, null, null, null, null);
 		}
@@ -100,9 +105,9 @@ public record AiProperties(
 		return claude.isConfigured() || hasCompatibleProvider();
 	}
 
-	/** The OpenAI-compatible provider (Gemini) has its key and model. */
+	/** The OpenAI-compatible provider (Gemini) has its key and model, and its endpoint is a URL. */
 	public boolean hasCompatibleProvider() {
-		return !apiKey.isEmpty() && !chatModel.isEmpty();
+		return !apiKey.isEmpty() && !chatModel.isEmpty() && AiConfiguration.httpHost(effectiveBaseUrl()) != null;
 	}
 
 	public boolean insightsOn() {
@@ -128,7 +133,7 @@ public record AiProperties(
 		return chatModel.contains("/") ? OPENROUTER_BASE_URL : GEMINI_BASE_URL;
 	}
 
-	/** Stable code of the first provider for the privacy note: CLAUDE, GEMINI, OPENROUTER, or null for another one. */
+	/** Stable code of the first provider for the privacy note: CLAUDE, GEMINI, OPENROUTER or OTHER. */
 	public String providerCode() {
 		return claude.isConfigured() ? "CLAUDE" : compatibleProviderCode();
 	}
@@ -146,7 +151,8 @@ public record AiProperties(
 		if (url.contains("openrouter.ai")) {
 			return "OPENROUTER";
 		}
-		return null;
+		// Never null: the notice must not leave out a service it has no name for
+		return "OTHER";
 	}
 
 	private static String trimToEmpty(String value) {

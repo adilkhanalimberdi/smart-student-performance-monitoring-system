@@ -26,6 +26,8 @@ import com.pm.course.backend.service.AdvisorService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.core.task.TaskRejectedException;
@@ -75,10 +77,11 @@ public class AssistantService implements DisposableBean {
 	private static final int TITLE_LENGTH = 80;
 	private static final String NEW_TITLE = "New conversation";
 	/**
-	 * An attempt still PENDING after this was lost (a restart) and is shown as failed. Longer than the worst wait in
-	 * the AI pool (2 threads, 10 queued, 90 s per call), so a slow but live answer is never judged lost.
+	 * An attempt still PENDING after this was lost and is shown as failed. Longer than the worst wait in the AI pool:
+	 * 10 queued for 2 threads, each call at most 2 x 90 s at Claude and 90 s at the fallback. Answers lost in a restart
+	 * are found at startup and do not wait for this.
 	 */
-	private static final Duration LOST_ANSWER_AFTER = Duration.ofMinutes(10);
+	private static final Duration LOST_ANSWER_AFTER = Duration.ofMinutes(30);
 	/** The notice as it reads now; raise it when the providers or the data they receive change (D29). */
 	private static final int NOTICE_VERSION = 2;
 	/** How often a growing answer is saved for the reader who polls it (D28). */
@@ -128,6 +131,15 @@ public class AssistantService implements DisposableBean {
 		this.clock = clock;
 		this.studentPrompt = loadPrompt("ai/chat-student-system.st");
 		this.advisorPrompt = loadPrompt("ai/chat-advisor-system.st");
+	}
+
+	/** Nothing is being answered yet when the application starts, so whatever is PENDING was lost in the restart. */
+	@EventListener(ApplicationReadyEvent.class)
+	public void failAnswersLostInARestart() {
+		Integer lost = transactions.execute(status -> messages.failAllPending());
+		if (lost != null && lost > 0) {
+			log.warn("{} assistant answers were lost in a restart", lost);
+		}
 	}
 
 	// ---- Consent (D6) ----
@@ -206,10 +218,7 @@ public class AssistantService implements DisposableBean {
 		requireChat();
 		AiConversation conversation = owned(viewer, conversationId);
 		checkStillAllowed(viewer, conversation);
-		if (!hasConsent(viewer.userId())) {
-			throw new AssistantException(HttpStatus.CONFLICT, AssistantException.CONSENT_REQUIRED,
-					"Please read and accept the AI notice first");
-		}
+		requireConsent(viewer);
 		String text = question.strip();
 		AiMessage answer;
 		synchronized (userLocks.computeIfAbsent(viewer.userId(), id -> new Object())) {
@@ -249,6 +258,7 @@ public class AssistantService implements DisposableBean {
 		requireChat();
 		AiConversation conversation = owned(viewer, conversationId);
 		checkStillAllowed(viewer, conversation);
+		requireConsent(viewer);
 		AiMessage failed;
 		synchronized (userLocks.computeIfAbsent(viewer.userId(), id -> new Object())) {
 			failed = newest(conversation.getId())
@@ -291,11 +301,24 @@ public class AssistantService implements DisposableBean {
 		return used;
 	}
 
+	/** Nothing was asked of the model, so the question does not count. */
+	private void giveBackQuestion(Viewer viewer) {
+		synchronized (userLocks.computeIfAbsent(viewer.userId(), id -> new Object())) {
+			var today = new AiDailyUsage.Key(viewer.userId(), LocalDate.now(clock.withZone(ZONE)));
+			usage.findById(today).filter(used -> used.getQuestions() > 0).ifPresent(used -> {
+				used.setQuestions(used.getQuestions() - 1);
+				usage.save(used);
+			});
+		}
+	}
+
 	private void submit(Viewer viewer, AiConversation conversation, AiMessage answer) {
+		int attempt = answer.getAttempt();
 		try {
-			executor.execute(() -> answer(viewer, conversation, answer.getId(), answer.getAttempt()));
+			executor.execute(() -> answer(viewer, conversation, answer.getId(), attempt));
 		} catch (TaskRejectedException ex) {
-			finish(answer.getId(), answer.getAttempt(), AiMessage.Status.FAILED, "", null);
+			finish(answer.getId(), attempt, AiMessage.Status.FAILED, "", null);
+			giveBackQuestion(viewer);
 			throw new AiBusyException(Duration.ofMinutes(1));
 		}
 	}
@@ -304,6 +327,10 @@ public class AssistantService implements DisposableBean {
 	void answer(Viewer viewer, AiConversation conversation, UUID answerId, int attempt) {
 		long started = System.nanoTime();
 		try {
+			if (!isCurrent(answerId, attempt)) {
+				// Asked again while this attempt waited in the queue; the new attempt answers
+				return;
+			}
 			StudentContext context = contextBuilder.build(conversation.getStudentId(),
 					viewer.isAdvisor() ? StudentContext.Audience.ADVISOR : StudentContext.Audience.STUDENT);
 			AiGateway.AiAnswer reply = gateway.complete(new AiGateway.AiRequest(AiGateway.Purpose.CHAT,
@@ -330,13 +357,24 @@ public class AssistantService implements DisposableBean {
 				return;
 			}
 			lastSaved[0] = now;
-			transactions.executeWithoutResult(tx -> messages.findById(answerId)
-					.filter(message -> message.getAttempt() == attempt && message.getStatus() == AiMessage.Status.PENDING)
-					.ifPresent(message -> {
-						message.setContent(text.strip());
-						messages.save(message);
-					}));
+			try {
+				transactions.executeWithoutResult(tx -> messages.findById(answerId)
+						.filter(message -> message.getAttempt() == attempt && message.getStatus() == AiMessage.Status.PENDING)
+						.ifPresent(message -> {
+							message.setContent(text.strip());
+							messages.save(message);
+						}));
+			} catch (RuntimeException ex) {
+				// Only the preview is missing; the finished answer is saved on its own
+				log.warn("Could not save a part of answer {}: {}", answerId, ex.getClass().getSimpleName());
+			}
 		};
+	}
+
+	private boolean isCurrent(UUID answerId, int attempt) {
+		return messages.findById(answerId)
+				.filter(message -> message.getAttempt() == attempt && message.getStatus() == AiMessage.Status.PENDING)
+				.isPresent();
 	}
 
 	/** Writes the result of one attempt; a later Try again has a new attempt number, and this one is dropped. */
@@ -434,6 +472,13 @@ public class AssistantService implements DisposableBean {
 	private void checkStillAllowed(Viewer viewer, AiConversation conversation) {
 		if (viewer.isAdvisor()) {
 			advisorService.checkAdvisee(viewer.userId(), conversation.getStudentId());
+		}
+	}
+
+	private void requireConsent(Viewer viewer) {
+		if (!hasConsent(viewer.userId())) {
+			throw new AssistantException(HttpStatus.CONFLICT, AssistantException.CONSENT_REQUIRED,
+					"Please read and accept the AI notice first");
 		}
 	}
 
