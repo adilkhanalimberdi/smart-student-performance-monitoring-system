@@ -8,7 +8,7 @@ const getStatus = vi.fn<() => Promise<AiStatus>>();
 vi.mock('../service/aiService', () => ({ aiService: { getStatus: () => getStatus() } }));
 vi.mock('../context/useAuth', () => ({ useAuth: () => ({ user: { username: 'student.one' } }) }));
 
-const on: AiStatus = { isEnabled: true, isInsightsEnabled: true, isChatEnabled: false, provider: 'GEMINI' };
+const on: AiStatus = { isEnabled: true, isInsightsEnabled: true, isChatEnabled: false, fallbackProvider: null, provider: 'GEMINI' };
 
 describe('AiPrivacyNote', () => {
   beforeEach(() => {

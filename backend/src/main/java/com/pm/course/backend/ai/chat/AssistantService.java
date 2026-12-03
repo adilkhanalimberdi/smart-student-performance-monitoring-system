@@ -43,6 +43,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -53,6 +54,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * The assistant chat (D7, AI_ASSISTANT section 3): a student talks about themselves, an advisor about one assigned
@@ -77,6 +79,10 @@ public class AssistantService implements DisposableBean {
 	 * the AI pool (2 threads, 10 queued, 90 s per call), so a slow but live answer is never judged lost.
 	 */
 	private static final Duration LOST_ANSWER_AFTER = Duration.ofMinutes(10);
+	/** The notice as it reads now; raise it when the providers or the data they receive change (D29). */
+	private static final int NOTICE_VERSION = 2;
+	/** How often a growing answer is saved for the reader who polls it (D28). */
+	private static final Duration PARTIAL_EVERY = Duration.ofMillis(400);
 
 	private final AiProperties aiProperties;
 	private final AssistantProperties properties;
@@ -127,12 +133,14 @@ public class AssistantService implements DisposableBean {
 	// ---- Consent (D6) ----
 
 	public boolean hasConsent(UUID userId) {
-		return consents.existsById(userId);
+		return consents.findById(userId).filter(consent -> consent.getNoticeVersion() >= NOTICE_VERSION).isPresent();
 	}
 
 	public void consent(UUID userId) {
-		if (!consents.existsById(userId)) {
-			consents.save(AiConsent.builder().userId(userId).build());
+		if (!hasConsent(userId)) {
+			AiConsent consent = consents.findById(userId).orElseGet(() -> AiConsent.builder().userId(userId).build());
+			consent.setNoticeVersion(NOTICE_VERSION);
+			consents.save(consent);
 		}
 	}
 
@@ -147,7 +155,10 @@ public class AssistantService implements DisposableBean {
 			return conversations.findByOwnerIdAndStudentIdOrderByUpdatedAtDesc(viewer.userId(), studentId, pageable)
 					.map(AssistantConversationResponse::from);
 		}
-		return conversations.findByOwnerIdOrderByUpdatedAtDesc(viewer.userId(), pageable).map(AssistantConversationResponse::from);
+		Page<AiConversation> own = viewer.isAdvisor()
+				? conversations.findByAdvisorAboutAssignedStudents(viewer.userId(), pageable)
+				: conversations.findByOwnerIdOrderByUpdatedAtDesc(viewer.userId(), pageable);
+		return own.map(AssistantConversationResponse::from);
 	}
 
 	/** Students always talk about themselves; an advisor names an assigned student. */
@@ -212,13 +223,7 @@ public class AssistantService implements DisposableBean {
 				throw new AssistantException(HttpStatus.CONFLICT, AssistantException.CONVERSATION_BUSY,
 						"The assistant is still answering your previous question");
 			}
-			int limit = viewer.isAdvisor() ? properties.advisorDailyQuestions() : properties.studentDailyQuestions();
-			var today = new AiDailyUsage.Key(viewer.userId(), LocalDate.now(clock.withZone(ZONE)));
-			AiDailyUsage used = usage.findById(today).orElseGet(() -> new AiDailyUsage(today, 0));
-			if (used.getQuestions() >= limit) {
-				throw new AssistantException(HttpStatus.TOO_MANY_REQUESTS, AssistantException.LIMIT_REACHED,
-						"You have reached today's limit of " + limit + " questions. It resets at midnight.");
-			}
+			AiDailyUsage used = usageWithinLimits(viewer);
 			answer = transactions.execute(status -> {
 				used.setQuestions(used.getQuestions() + 1);
 				usage.save(used);
@@ -251,13 +256,39 @@ public class AssistantService implements DisposableBean {
 					.map(this::markLost)
 					.filter(message -> message.getRole() == AiMessage.Role.ASSISTANT && message.getStatus() == AiMessage.Status.FAILED)
 					.orElseThrow(() -> new ResourceNotFoundException("No failed answer to retry"));
-			failed.setStatus(AiMessage.Status.PENDING);
-			failed.setContent("");
-			failed.setAttempt(failed.getAttempt() + 1);
-			failed = messages.save(failed);
+			AiDailyUsage used = usageWithinLimits(viewer);
+			AiMessage again = failed;
+			failed = transactions.execute(status -> {
+				used.setQuestions(used.getQuestions() + 1);
+				usage.save(used);
+				again.setStatus(AiMessage.Status.PENDING);
+				again.setContent("");
+				again.setAttempt(again.getAttempt() + 1);
+				return messages.save(again);
+			});
 		}
 		submit(viewer, conversation, failed);
 		return AssistantMessageResponse.from(failed);
+	}
+
+	/**
+	 * Today's usage of the viewer, when neither their own limit nor the one for the whole system is reached. Retries
+	 * count too: each is another paid call.
+	 */
+	private AiDailyUsage usageWithinLimits(Viewer viewer) {
+		LocalDate day = LocalDate.now(clock.withZone(ZONE));
+		int limit = viewer.isAdvisor() ? properties.advisorDailyQuestions() : properties.studentDailyQuestions();
+		var today = new AiDailyUsage.Key(viewer.userId(), day);
+		AiDailyUsage used = usage.findById(today).orElseGet(() -> new AiDailyUsage(today, 0));
+		if (used.getQuestions() >= limit) {
+			throw new AssistantException(HttpStatus.TOO_MANY_REQUESTS, AssistantException.LIMIT_REACHED,
+					"You have reached today's limit of " + limit + " questions. It resets at midnight.");
+		}
+		if (usage.sumQuestionsOn(day) >= properties.totalDailyQuestions()) {
+			throw new AssistantException(HttpStatus.TOO_MANY_REQUESTS, AssistantException.LIMIT_REACHED,
+					"The assistant has answered all it can today. It is back at midnight.");
+		}
+		return used;
 	}
 
 	private void submit(Viewer viewer, AiConversation conversation, AiMessage answer) {
@@ -275,10 +306,10 @@ public class AssistantService implements DisposableBean {
 		try {
 			StudentContext context = contextBuilder.build(conversation.getStudentId(),
 					viewer.isAdvisor() ? StudentContext.Audience.ADVISOR : StudentContext.Audience.STUDENT);
-			String model = aiProperties.chatModel();
-			String reply = gateway.complete(new AiGateway.AiRequest(model, systemPrompt(viewer, context),
-					transcript(viewer, conversation.getId(), answerId), properties.maxTokens()));
-			finish(answerId, attempt, AiMessage.Status.COMPLETE, reply.strip(), model);
+			AiGateway.AiAnswer reply = gateway.complete(new AiGateway.AiRequest(AiGateway.Purpose.CHAT,
+					systemPrompt(viewer, context), turns(conversation.getId(), answerId), properties.maxTokens()),
+					partialWriter(answerId, attempt));
+			finish(answerId, attempt, AiMessage.Status.COMPLETE, reply.text().strip(), reply);
 			log.info("Assistant answered in conversation {} in {} ms", conversation.getId(),
 					Duration.ofNanos(System.nanoTime() - started).toMillis());
 		} catch (AiUnavailableException | AiBusyException | AiProviderException ex) {
@@ -290,14 +321,34 @@ public class AssistantService implements DisposableBean {
 		}
 	}
 
+	/** Saves the growing answer now and then, so the page can show it before it is finished. */
+	private Consumer<String> partialWriter(UUID answerId, int attempt) {
+		Instant[] lastSaved = {clock.instant()};
+		return text -> {
+			Instant now = clock.instant();
+			if (!text.isEmpty() && Duration.between(lastSaved[0], now).compareTo(PARTIAL_EVERY) < 0) {
+				return;
+			}
+			lastSaved[0] = now;
+			transactions.executeWithoutResult(tx -> messages.findById(answerId)
+					.filter(message -> message.getAttempt() == attempt && message.getStatus() == AiMessage.Status.PENDING)
+					.ifPresent(message -> {
+						message.setContent(text.strip());
+						messages.save(message);
+					}));
+		};
+	}
+
 	/** Writes the result of one attempt; a later Try again has a new attempt number, and this one is dropped. */
-	private void finish(UUID answerId, int attempt, AiMessage.Status status, String content, String model) {
+	private void finish(UUID answerId, int attempt, AiMessage.Status status, String content, AiGateway.AiAnswer reply) {
 		transactions.executeWithoutResult(tx -> messages.findById(answerId)
 				.filter(message -> message.getAttempt() == attempt)
 				.ifPresent(message -> {
 			message.setStatus(status);
 			message.setContent(content);
-			message.setModel(model);
+			message.setModel(reply == null ? null : reply.model());
+			message.setInputTokens(reply == null ? null : reply.inputTokens());
+			message.setOutputTokens(reply == null ? null : reply.outputTokens());
 			messages.save(message);
 		}));
 	}
@@ -310,29 +361,29 @@ public class AssistantService implements DisposableBean {
 				.replace("{context}", StudentContextRenderer.render(context));
 	}
 
-	/** The earlier messages (oldest first, answered ones only) and the new question, as one message. */
-	String transcript(Viewer viewer, UUID conversationId, UUID answerId) {
+	/**
+	 * The conversation for the model: earlier questions with their answers, oldest first, ending with the question
+	 * asked now. A question whose answer failed is left out with it, so roles always alternate.
+	 */
+	List<AiGateway.Turn> turns(UUID conversationId, UUID answerId) {
 		List<AiMessage> newest = messages.findByConversationIdOrderByCreatedAtDesc(conversationId,
 				PageRequest.of(0, properties.maxHistoryMessages() + 2, Sort.by(Sort.Direction.DESC, "createdAt")));
 		List<AiMessage> ordered = new ArrayList<>(newest);
 		ordered.sort(Comparator.comparing(AiMessage::getCreatedAt));
 		ordered.removeIf(message -> message.getId().equals(answerId));
 		AiMessage question = ordered.isEmpty() ? null : ordered.removeLast();
-		String asker = viewer.isAdvisor() ? "Advisor" : "Student";
-		StringBuilder text = new StringBuilder();
-		List<AiMessage> earlier = ordered.stream()
-				.filter(message -> message.getStatus() == AiMessage.Status.COMPLETE && !message.getContent().isBlank())
-				.toList();
-		if (!earlier.isEmpty()) {
-			text.append("Conversation so far:\n");
-			for (AiMessage message : earlier.subList(Math.max(0, earlier.size() - properties.maxHistoryMessages()), earlier.size())) {
-				text.append(message.getRole() == AiMessage.Role.USER ? asker : "Assistant").append(": ")
-						.append(message.getContent()).append("\n\n");
+		List<AiGateway.Turn> turns = new ArrayList<>();
+		for (int i = 0; i + 1 < ordered.size(); i++) {
+			AiMessage asked = ordered.get(i);
+			AiMessage answered = ordered.get(i + 1);
+			if (asked.getRole() == AiMessage.Role.USER && answered.getRole() == AiMessage.Role.ASSISTANT
+					&& answered.getStatus() == AiMessage.Status.COMPLETE && !answered.getContent().isBlank()) {
+				turns.add(new AiGateway.Turn(AiGateway.Role.USER, asked.getContent()));
+				turns.add(new AiGateway.Turn(AiGateway.Role.ASSISTANT, answered.getContent()));
 			}
 		}
-		text.append("New message from the ").append(asker.toLowerCase(Locale.ROOT)).append(":\n")
-				.append(question != null ? question.getContent() : "");
-		return text.toString();
+		turns.add(new AiGateway.Turn(AiGateway.Role.USER, question != null ? question.getContent() : ""));
+		return turns;
 	}
 
 	// ---- Starter questions (no AI call) ----

@@ -23,7 +23,8 @@ public class AiController {
 				aiProperties.available(),
 				aiProperties.insightsOn(),
 				aiProperties.chatOn(),
-				aiProperties.available() ? aiProperties.providerCode() : null)));
+				aiProperties.available() ? aiProperties.providerCode() : null,
+				aiProperties.fallbackProviderCode())));
 	}
 
 }

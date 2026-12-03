@@ -25,9 +25,9 @@ import static org.mockito.Mockito.when;
 class SpringAiGatewayTest {
 
 	private final ChatModel chatModel = mock(ChatModel.class);
-	private final SpringAiGateway gateway = new SpringAiGateway(chatModel);
+	private final SpringAiGateway gateway = new SpringAiGateway(new AiProperties("key", "", "gemini-4-hydrogen", "", null, null, null, null, null, null), chatModel);
 	private final AiGateway.AiRequest request =
-			new AiGateway.AiRequest("gemini-4-hydrogen", "system", "user", 600);
+			AiGateway.AiRequest.single(AiGateway.Purpose.CHAT, "system", "user", 600);
 
 	private static ChatResponse answer(String text) {
 		return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
@@ -37,7 +37,7 @@ class SpringAiGatewayTest {
 	void sendsSystemAndUserMessagesWithTheRequestedModel() {
 		when(chatModel.call(any(Prompt.class))).thenReturn(answer("Absences drive the risk."));
 
-		assertThat(gateway.complete(request)).isEqualTo("Absences drive the risk.");
+		assertThat(gateway.complete(request).text()).isEqualTo("Absences drive the risk.");
 
 		ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
 		org.mockito.Mockito.verify(chatModel).call(prompt.capture());
