@@ -29,7 +29,7 @@ import type {
   UpdateRiskConfigPayload,
 } from '../types';
 import { adminService } from '../service';
-import { toRiskLevel, useLoad, useListParams, usePageInRange, fmtNum, fmtDateTime, datasetNames, datasetError, sduUsable } from '../utils';
+import { toRiskLevel, useLoad, useListParams, usePageInRange, fmtNum, fmtDateTime, datasetNames, datasetError, syncFailureText, sduUsable } from '../utils';
 import { cn } from '../utils/cn';
 import { fmtRelative } from '../utils/format';
 import { paths } from '../routes';
@@ -297,11 +297,6 @@ function AttentionTable({ title, emptyText, query, describe, moreTo }: {
   );
 }
 
-function failedText(student: AdminStudent): string {
-  const what = student.failedDatasets.length > 0 ? student.failedDatasets.map(name => datasetNames[name]).join(', ') : 'Sync';
-  return `${what} failed ${fmtRelative(student.lastSyncAt)}`;
-}
-
 /** Admin Overview (UX_REDESIGN §3.8): counters, then who needs attention, with Sync now. */
 export function AdminOverview() {
   const { data: stats, error, loading, reload } = useLoad<AdminOverviewStats>(() => adminService.getOverviewStats());
@@ -330,7 +325,7 @@ export function AdminOverview() {
           <Counter label={`Connected to SDU, of ${stats.studentCount} students`} value={stats.sduConnectedCount} to={`${paths.adminStudents}?sduStatus=CONNECTED`} />
           <Counter label="Need to reconnect SDU" value={stats.sduReconnectNeededCount} to={`${paths.adminStudents}?sduStatus=RECONNECT_REQUIRED`} tone="warn" />
           <Counter label="Last sync failed" value={stats.syncFailedCount} tone="bad" />
-          <Counter label="SDU access ends within 3 days" value={stats.sduExpiringSoonCount} tone="warn" />
+          <Counter label="SDU access ends within 7 days" value={stats.sduExpiringSoonCount} tone="warn" />
           <Counter label="High risk" value={stats.highRiskStudentsCount} tone="bad" />
           <Counter label="Medium risk" value={stats.mediumRiskStudentsCount} tone="warn" />
           <Counter label="Students without an advisor" value={stats.unassignedStudentsCount} to={`${paths.adminStudents}?hasAdvisor=false`} tone="warn" />
@@ -339,8 +334,8 @@ export function AdminOverview() {
       ) : null}
 
       <AttentionTable
-        title="Access ends within 3 days"
-        emptyText="No student's SDU access ends in the next 3 days."
+        title="Access ends within 7 days"
+        emptyText="No student's SDU access ends in the next 7 days."
         query={{ isExpiringSoon: true, sort: 'name' }}
         describe={student => `Access ends ${fmtDateTime(student.sduExpiresAt)}; the student should sign in with SDU again`}
         moreTo={paths.adminStudents}
@@ -349,7 +344,7 @@ export function AdminOverview() {
         title="Last sync failed"
         emptyText="Every student's last sync worked."
         query={{ hasFailedSync: true, sort: 'name' }}
-        describe={failedText}
+        describe={student => `${syncFailureText(student)} · ${fmtRelative(student.lastSyncAt)}`}
         moreTo={paths.adminStudents}
       />
     </div>

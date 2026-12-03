@@ -329,7 +329,7 @@ export function TranscriptTable({ items }: { items: TranscriptRecord[] }) {
 }
 
 /** The study plan: progress in ECTS, what is left by semester, passed courses folded away. */
-function StudyPlan({ courses }: { courses: CurriculumCourse[] }) {
+export function StudyPlan({ courses }: { courses: CurriculumCourse[] }) {
   const progress = planProgress(courses);
   const semesters = bySemester(courses);
   const share = progress.total > 0 ? Math.round((progress.passed / progress.total) * 100) : 0;

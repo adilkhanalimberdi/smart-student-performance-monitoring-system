@@ -8,6 +8,7 @@ import lombok.Builder;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Builder
@@ -26,10 +27,12 @@ public record AdminStudentResponse(
 		SduConnectionStatus sduStatus,
 		Instant lastSyncAt,
 		SyncStatus lastSyncStatus,
+		/* Error code of every dataset that is failing; empty when none is */
+		Map<String, String> datasetErrors,
 		boolean syncing,
 		Instant lastSuccessAt,
 		List<String> failedDatasets,
 		Instant sduExpiresAt,
-		/* Connected, but SDU access ends within SduConnection.EXPIRES_SOON_WINDOW */
+		/* Connected, but SDU access ends within SduConnection.MONITORING_WINDOW */
 		boolean sduExpiresSoon
 ) {}

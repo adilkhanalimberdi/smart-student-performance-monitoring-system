@@ -1,5 +1,6 @@
 package com.pm.course.backend.service.impl;
 
+import com.pm.course.backend.model.entity.SduSyncDataset;
 import com.pm.course.backend.dto.request.AdminAssignAdvisorRequest;
 import com.pm.course.backend.dto.request.AdminCreateUserRequest;
 import com.pm.course.backend.dto.request.AdminUpdateUserRequest;
@@ -47,6 +48,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Collection;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -61,6 +63,7 @@ public class AdminServiceImpl implements AdminService {
 	private final UserRepository userRepository;
 	private final StudentProfileRepository studentProfileRepository;
 	private final SduConnectionRepository sduConnectionRepository;
+	private final SduSyncDatasetRepository sduSyncDatasetRepository;
 	private final RiskThresholdRepository riskThresholdRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final AdminMapper adminMapper;
@@ -79,7 +82,7 @@ public class AdminServiceImpl implements AdminService {
 				.sduReconnectNeededCount(sduConnectionRepository.countByStatus(SduConnectionStatus.EXPIRED)
 						+ sduConnectionRepository.countByStatus(SduConnectionStatus.RECONNECT_REQUIRED))
 				.sduExpiringSoonCount(sduConnectionRepository.countByStatusAndExpiresAtBetween(SduConnectionStatus.CONNECTED,
-						Instant.now(), Instant.now().plus(SduConnection.EXPIRES_SOON_WINDOW)))
+						Instant.now(), Instant.now().plus(SduConnection.MONITORING_WINDOW)))
 				.syncFailedCount(sduConnectionRepository.countByLastSyncStatus(SyncStatus.FAILED))
 				.unassignedStudentsCount(studentProfileRepository.countByAdvisorIsNull())
 				.highRiskStudentsCount(studentProfileRepository.countByRiskLevel(RiskLevel.HIGH))
@@ -193,7 +196,16 @@ public class AdminServiceImpl implements AdminService {
 		Map<UUID, SduConnection> connections = sduConnectionRepository
 				.findAllById(page.getContent().stream().map(StudentProfile::getUserId).toList()).stream()
 				.collect(Collectors.toMap(SduConnection::getUserId, Function.identity()));
-		return page.map(p -> adminMapper.toStudentResponse(p, connections.get(p.getUserId()), sduSyncService.isSyncing(p.getUserId())));
+		Map<UUID, Map<String, String>> errors = datasetErrors(connections.keySet());
+		return page.map(p -> adminMapper.toStudentResponse(p, connections.get(p.getUserId()),
+				errors.getOrDefault(p.getUserId(), Map.of()), sduSyncService.isSyncing(p.getUserId())));
+	}
+
+	private Map<UUID, Map<String, String>> datasetErrors(Collection<UUID> studentIds) {
+		return sduSyncDatasetRepository.findByIdStudentIdIn(studentIds).stream()
+				.filter(dataset -> dataset.getErrorCode() != null)
+				.collect(Collectors.groupingBy(dataset -> dataset.getId().getStudentId(),
+						Collectors.toMap(dataset -> dataset.getId().getDataset(), SduSyncDataset::getErrorCode)));
 	}
 
 	@Override
@@ -215,7 +227,7 @@ public class AdminServiceImpl implements AdminService {
 		StudentProfile saved = studentProfileRepository.save(profile);
 		log.info("Assigned advisor {} to student {}", advisor != null ? advisor.getUsername() : "none", studentId);
 		return adminMapper.toStudentResponse(saved, sduConnectionRepository.findById(studentId).orElse(null),
-				sduSyncService.isSyncing(studentId));
+				datasetErrors(List.of(studentId)).getOrDefault(studentId, Map.of()), sduSyncService.isSyncing(studentId));
 	}
 
 	@Override

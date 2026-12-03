@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import {
-  advisorStudentUrl, canOpen, courseRefFromLocation, courseUrl, homePath, paths, roleOfPath, toAdvisorStudentTab,
+  advisorCourseUrl, advisorStudentUrl, canOpen, courseRefFromLocation, courseUrl, homePath, paths, roleOfPath, toAdvisorStudentTab,
 } from './routes';
 
 const awkwardNames = ['Data Structures', 'Physics 1/2', 'Grade 100%', 'C# basics', 'A%2FB literal', 'Ünïcode ?&= name'];
@@ -44,6 +44,13 @@ describe('course URLs', () => {
   it('ignores a malformed year or term instead of sending it to the API', () => {
     expect(courseRefFromLocation('/student/courses/Algebra', '?year=20x6&term=-1'))
       .toEqual({ lesson: 'Algebra', year: undefined, term: undefined });
+  });
+
+  it('opens a course of an advisor\'s student under that student', () => {
+    const { pathname, search } = splitUrl(advisorCourseUrl('abc', { lesson: 'C / C++ 100%', year: 2026, term: 1 }));
+
+    expect(pathname.startsWith('/advisor/students/abc/courses/')).toBe(true);
+    expect(courseRefFromLocation(pathname, search, '/advisor/students/abc/courses')).toEqual({ lesson: 'C / C++ 100%', year: 2026, term: 1 });
   });
 
   it('rejects paths that are not a single course', () => {

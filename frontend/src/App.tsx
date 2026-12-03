@@ -15,7 +15,7 @@ import { StudentTranscript, StudentAlerts } from './pages/StudentPages';
 import { StudentCourses } from './pages/student/StudentCourses';
 import { StudentHome } from './pages/student/StudentHome';
 import { FollowUpsPage } from './pages/advisor/Interventions';
-import { CourseDetailPage } from './pages/CoursePages';
+import { AdvisorCoursePage, CourseDetailPage } from './pages/CoursePages';
 import { StudentSchedule } from './pages/SchedulePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdvisorDashboard, AdvisorStudentDetail, AdvisorAlerts } from './pages/AdvisorPages';
@@ -100,6 +100,7 @@ function AppRoutes() {
         <Route path={paths.advisorHome} element={<AdvisorDashboard />} />
         <Route path={paths.advisorStudents} element={<Navigate to={paths.advisorHome} replace />} />
         <Route path={paths.advisorFollowUps} element={<FollowUpsPage />} />
+        <Route path={`${paths.advisorStudents}/:studentId/courses/:lesson`} element={<AdvisorCoursePage />} />
         <Route path={`${paths.advisorStudents}/:studentId/:tab?`} element={<AdvisorStudentDetail />} />
 
         <Route path={paths.adminHome} element={<AdminOverview />} />

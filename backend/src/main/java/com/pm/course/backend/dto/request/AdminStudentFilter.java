@@ -12,7 +12,7 @@ import java.util.UUID;
  * @param hasAdvisor       only students with (true) or without (false) an advisor
  * @param sduStatus        only students whose SDU connection has this status
  * @param isNeverConnected only students who never connected SDU
- * @param isExpiringSoon   only connected students whose SDU access ends within the reminder window (US20)
+ * @param isExpiringSoon   only connected students whose SDU access ends within 7 days (US20)
  * @param hasFailedSync    only students whose last sync failed (US20)
  * @param sort             {@code risk} (highest first, the default) or {@code name}
  * @param page             zero-based page
