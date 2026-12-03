@@ -6,12 +6,13 @@ production site. It is the single plan for finishing the project before the defe
 | File | What it is |
 |---|---|
 | [AUDIT.md](AUDIT.md) | What is left per user story, bugs, security issues, UX problems, with IDs |
-| [DECISIONS.md](DECISIONS.md) | Binding decisions (D1-D30) and the ones waiting for the owner |
+| [DECISIONS.md](DECISIONS.md) | Binding decisions (D1-D31) and the ones waiting for the owner |
 | [ROADMAP.md](ROADMAP.md) | Order, dependencies, dates, what to cut if time runs out |
 | [PLAN.md](PLAN.md) | Work packages: scope, branch, tests, acceptance; §0 is the workflow for every package |
 | [AI_ASSISTANT.md](AI_ASSISTANT.md) | Design of the US18 risk insight and the assistant chat |
 | [UX_REDESIGN.md](UX_REDESIGN.md) | New navigation, page specs, wording and formatting rules |
 | [KICKOFF_PROMPT.md](KICKOFF_PROMPT.md) | Prompt that starts an implementation session |
+| [HANDOFF_FRONTEND.md](HANDOFF_FRONTEND.md) | Hand-off for the frontend redesign session (04.12.26); newer than UX_REDESIGN |
 | [LOG.md](LOG.md) | Hand-off log between implementation sessions |
 
 ## Status
@@ -35,7 +36,8 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 3.4 | Admin pages, Settings | `feat/ui-student`, `feat/ui-course-settings`, `feat/staff-edit` | Done | #47, #48, #49 |
 | 4.1 | Assistant backend | `feat/assistant` | Done | #44 |
 | 4.2 | Assistant UI | `feat/assistant` | Done | #44 |
-| 4.3 | Claude through the official SDK, Gemini fallback (owner, 03.12.26) | `feat/claude-gateway` | Done; live answers and the model comparison 04.12.26 (D31) | #52 |
+| 4.3 | Claude through the official SDK, Gemini fallback (owner, 03.12.26) | `feat/claude-gateway` | Done; live answers and the model comparison 04.12.26 (D31) | #52, #55 |
+| 4.4 | Complete frontend redesign with the owner ([HANDOFF_FRONTEND.md](HANDOFF_FRONTEND.md)) | one per step | Todo | |
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
@@ -60,6 +62,7 @@ the meantime.
 | # | What | Default until answered | When it is needed |
 |---|---|---|---|
 | O1 | Change `admin123` in the local `.env` (the server backup was deleted on 19.11.26) | - | now |
+| O10 | `SPMS_AI_MODEL_ID=gemini-3.5-flash-lite` in the prod `.env` (D31) | the old fallback model stays | any time |
 | O2 | Put the Google AI Studio key and `gemini-4-hydrogen` into the prod `.env` (`SPMS_AI_MODEL_API_KEY`, `SPMS_AI_MODEL_ID`) and the local `.env` (`AI_MODEL_API_KEY`, `AI_MODEL_ID`). Decided: D3 | real-model checks wait | before WP-2.1 QA |
 | O3 | Say when the demo simulator should be turned off (D12: it stays for now) | stays on | owner's call |
 | O4 | D17: OpenAPI yes/no | no | WP-6.1 |

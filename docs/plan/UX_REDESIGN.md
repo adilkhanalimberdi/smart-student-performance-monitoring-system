@@ -1,5 +1,7 @@
 # UX redesign
 
+> 04.12.26: the visual language and the skill named here are superseded by [HANDOFF_FRONTEND.md](HANDOFF_FRONTEND.md).
+
 Goal from the owner: lighter, easier to read and use, intuitive; today the data is "smeared across the
 interface" and some things repeat. The visual language of `.agents/DESIGN.md` stays (flat, enterprise, small
 radii, no gradients/emojis, light and dark themes). What changes is **information architecture, page
