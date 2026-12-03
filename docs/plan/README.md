@@ -35,7 +35,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 3.4 | Admin pages, Settings | `feat/ui-student`, `feat/ui-course-settings`, `feat/staff-edit` | Done | #47, #48, #49 |
 | 4.1 | Assistant backend | `feat/assistant` | Done | #44 |
 | 4.2 | Assistant UI | `feat/assistant` | Done | #44 |
-| 4.3 | Claude through the official SDK, Gemini fallback (owner, 03.12.26) | `feat/claude-gateway` | Done; waits for the key (O9) and the model comparison | #52 |
+| 4.3 | Claude through the official SDK, Gemini fallback (owner, 03.12.26) | `feat/claude-gateway` | Done; live answers and the model comparison 04.12.26 (D31) | #52 |
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
@@ -66,5 +66,5 @@ the meantime.
 | O5 | ~~Host nginx/Cloudflare must not buffer SSE~~ not needed for the chat: it polls (D28); still relevant for WP-5.1 | - | Phase 5 |
 | O6 | Web Push needs VAPID keys in the prod `.env` + compose | skip WP-5.3 | Phase 5 |
 | O7 | Real-student checks (US7/US9/US14 data, E2E): the owner runs the agent's checklist in his own browser, or signs in with SDU himself in the agent's browser panel. No credentials are ever shared | agent tests as demo student and staff | week of 24.11, so findings can still be fixed |
-| O9 | Add `ANTHROPIC_API_KEY: ${SPMS_ANTHROPIC_API_KEY:-}` to the backend in the prod compose file and the key to the prod `.env`; the key to the local `.env` as `ANTHROPIC_API_KEY` | Gemini answers alone | before the model comparison |
+| O9 | Done 03.12.26 (owner): ~~Add~~ `ANTHROPIC_API_KEY: ${SPMS_ANTHROPIC_API_KEY:-}` to the backend in the prod compose file and the key to the prod `.env`; the key to the local `.env` as `ANTHROPIC_API_KEY` | Gemini answers alone | before the model comparison |
 | O8 | Should `.agents/` (AGENTS.md, DESIGN.md) be committed for the team? | stays local | any time |

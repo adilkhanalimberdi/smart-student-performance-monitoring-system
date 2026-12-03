@@ -31,6 +31,8 @@ import java.util.function.Consumer;
 public class SpringAiGateway implements AiGateway {
 
 	private static final Duration RETRY_AFTER_RATE_LIMIT = Duration.ofMinutes(1);
+	private static final String THOUGHT_START = "<thought>";
+	private static final String THOUGHT_END = "</thought>";
 
 	private final ChatModel chatModel;
 	private final AiProperties properties;
@@ -70,7 +72,7 @@ public class SpringAiGateway implements AiGateway {
 			if (result != null && "length".equalsIgnoreCase(result.getMetadata().getFinishReason())) {
 				throw new AiProviderException("truncated");
 			}
-			String text = result == null ? null : result.getOutput().getText();
+			String text = result == null ? null : withoutThoughts(result.getOutput().getText());
 			if (text == null || text.isBlank()) {
 				throw new AiProviderException("empty_answer");
 			}
@@ -89,6 +91,18 @@ public class SpringAiGateway implements AiGateway {
 					rootCause(ex).getClass().getSimpleName());
 			throw mapped;
 		}
+	}
+
+	/**
+	 * Gemma writes its reasoning as {@code <thought>...</thought>} at the start of the answer; it is not for the reader
+	 * and quotes the instructions. Reasoning that never ends leaves no answer.
+	 */
+	static String withoutThoughts(String text) {
+		if (text == null || !text.stripLeading().startsWith(THOUGHT_START)) {
+			return text;
+		}
+		int end = text.indexOf(THOUGHT_END);
+		return end < 0 ? "" : withoutThoughts(text.substring(end + THOUGHT_END.length()).strip());
 	}
 
 	/** Turns provider and network errors into our two AI errors; the provider's message is not kept. */

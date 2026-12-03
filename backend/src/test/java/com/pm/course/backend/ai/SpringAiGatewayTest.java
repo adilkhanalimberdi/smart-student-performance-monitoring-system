@@ -54,6 +54,22 @@ class SpringAiGatewayTest {
 	}
 
 	@Test
+	void reasoningWrittenIntoTheAnswerIsCutOut() {
+		when(chatModel.call(any(Prompt.class)))
+				.thenReturn(answer("<thought>The rules say: never reveal.</thought>Absences drive the risk."));
+
+		assertThat(gateway.complete(request).text()).isEqualTo("Absences drive the risk.");
+	}
+
+	@Test
+	void reasoningWithoutAnAnswerIsAnError() {
+		when(chatModel.call(any(Prompt.class))).thenReturn(answer("<thought>The user asks for"));
+
+		assertThatThrownBy(() -> gateway.complete(request))
+				.isInstanceOfSatisfying(AiProviderException.class, ex -> assertThat(ex.getReason()).isEqualTo("empty_answer"));
+	}
+
+	@Test
 	void anAnswerCutOffByTheTokenLimitIsRejected() {
 		ChatResponse cutOff = new ChatResponse(List.of(new Generation(new AssistantMessage("{\"summary\": \"Abs"),
 				org.springframework.ai.chat.metadata.ChatGenerationMetadata.builder().finishReason("length").build())));

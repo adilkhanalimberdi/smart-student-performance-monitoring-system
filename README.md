@@ -98,7 +98,7 @@ GPA. The default cutoffs follow SDU's letter scale: below 50 is F (critical), be
 
 - **Models:** Claude (Anthropic) through the official Java SDK answers when `ANTHROPIC_API_KEY` is set. Google Gemini
   through Spring AI is the fallback when Claude is down, too slow or at its limit, and the only provider when there
-  is no Claude key. A refusal by Claude is final and never sent to the fallback.
+  is no Claude key. A refusal by Claude is final and never sent to the fallback. Sonnet 5.5 was chosen by measuring (D31).
 - **Risk insight:** written in the background when a sync changes a student's level, or on the advisor's request. It
   explains the stored score, must name its real main factor and is rejected otherwise.
 - **Assistant:** the question is stored, the answer is written in the background and saved as it grows; the page polls,
@@ -201,7 +201,7 @@ new registration and students must sign in again.
   so the bot-detection script Cloudflare injects into HTML pages keeps working. HSTS is left to Cloudflare.
 - AI features are on when `ANTHROPIC_API_KEY` is set (Claude) or `AI_MODEL_API_KEY` and `AI_MODEL_ID` are both set
   (Gemini; the fallback when both are). Without either the app runs with AI hidden and `GET /api/v1/ai/status` says so.
-  - Claude: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_CHAT_EFFORT` (`low`), `ANTHROPIC_INSIGHT_EFFORT`
+  - Claude: `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`), `ANTHROPIC_CHAT_EFFORT` (`low`), `ANTHROPIC_INSIGHT_EFFORT`
     (`medium`). The container gets the key only if the production compose file passes it, e.g.
     `ANTHROPIC_API_KEY: ${SPMS_ANTHROPIC_API_KEY:-}` under the backend's `environment`.
   - Gemini: its OpenAI-compatible API by default, or OpenRouter when the model id looks like `vendor/model`;
