@@ -1,5 +1,7 @@
 package com.pm.course.backend.service.impl;
 
+import java.time.LocalDate;
+import org.springframework.data.domain.PageRequest;
 import com.pm.course.backend.dto.request.AdminStudentFilter;
 import com.pm.course.backend.dto.request.AdminUserFilter;
 import com.pm.course.backend.dto.request.AdviseeFilter;
@@ -62,6 +64,12 @@ class ListQueriesIntegrationTest {
 	@Autowired private JwtService jwtService;
 	@Value("${local.server.port}") private int port;
 
+	@Autowired
+	private InterventionRepository interventions;
+	@Autowired
+	private AiConversationRepository aiConversations;
+	@Autowired
+	private AiDailyUsageRepository usage;
 	private final String tag = UUID.randomUUID().toString().substring(0, 8);
 	private User advisor;
 	private User otherAdvisor;
@@ -207,6 +215,36 @@ class ListQueriesIntegrationTest {
 				.extracting("fullName").containsExactly("Gulnar Ending " + tag);
 		assertThat(adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, false, true, "name", 0, 20)).getContent())
 				.extracting("fullName").containsExactly("Hamit Failed " + tag);
+	}
+
+	@Test
+	void followUpsAndChatsFollowTheStudentToTheNewAdvisor() {
+		StudentProfile moved = student("Indira Moved " + tag, "210008", advisor, "20.00", RiskLevel.LOW, true);
+		interventions.save(Intervention.builder().studentId(moved.getUserId()).advisorId(advisor.getId())
+				.note("Met about absences").status(Intervention.Status.OPEN).build());
+		aiConversations.save(AiConversation.builder().ownerId(advisor.getId()).studentId(moved.getUserId()).title("About Indira").build());
+		assertThat(interventions.findOpenOfAssignedStudents(advisor.getId(), PageRequest.of(0, 20))).hasSize(1);
+		assertThat(aiConversations.findByAdvisorAboutAssignedStudents(advisor.getId(), PageRequest.of(0, 20))).hasSize(1);
+
+		moved.setAdvisor(otherAdvisor);
+		profiles.saveAndFlush(moved);
+
+		assertThat(interventions.findOpenOfAssignedStudents(advisor.getId(), PageRequest.of(0, 20))).isEmpty();
+		assertThat(interventions.findOpenOfAssignedStudents(otherAdvisor.getId(), PageRequest.of(0, 20))).hasSize(1);
+		assertThat(aiConversations.findByAdvisorAboutAssignedStudents(advisor.getId(), PageRequest.of(0, 20))).isEmpty();
+		interventions.deleteAll();
+		aiConversations.deleteAll();
+	}
+
+	@Test
+	void questionsOfAllUsersAreSummedPerDay() {
+		LocalDate day = LocalDate.of(2026, 1, 15);
+		usage.save(new AiDailyUsage(new AiDailyUsage.Key(advisor.getId(), day), 3));
+		usage.save(new AiDailyUsage(new AiDailyUsage.Key(otherAdvisor.getId(), day), 4));
+
+		assertThat(usage.sumQuestionsOn(day)).isEqualTo(7);
+		assertThat(usage.sumQuestionsOn(day.plusDays(1))).isZero();
+		usage.deleteAll();
 	}
 
 	@Test

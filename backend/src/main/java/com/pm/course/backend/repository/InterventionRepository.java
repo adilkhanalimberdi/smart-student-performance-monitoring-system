@@ -18,7 +18,17 @@ public interface InterventionRepository extends JpaRepository<Intervention, UUID
 	/** A student's interventions; the caller sorts (open first, then newest). */
 	Page<Intervention> findByStudentId(UUID studentId, Pageable pageable);
 
-	Page<Intervention> findByAdvisorIdAndStatus(UUID advisorId, Intervention.Status status, Pageable pageable);
+	/**
+	 * Open interventions of the students assigned to the advisor now, whoever wrote them: a student's new advisor
+	 * takes them over, the previous one no longer sees them (and could not resolve them).
+	 */
+	@Query("""
+			select i from Intervention i, StudentProfile p
+			where p.userId = i.studentId and p.advisor.id = :advisorId
+			and i.status = com.pm.course.backend.model.entity.Intervention.Status.OPEN
+			order by i.createdAt asc, i.id asc
+			""")
+	Page<Intervention> findOpenOfAssignedStudents(@Param("advisorId") UUID advisorId, Pageable pageable);
 
 	/** Open interventions per student, for the roster's Follow-ups column: rows of (studentId, count). */
 	@Query("""

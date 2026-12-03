@@ -1,12 +1,16 @@
 import type { ApiRiskLevel } from './student';
 
+export type AiProvider = 'CLAUDE' | 'GEMINI' | 'OPENROUTER' | 'OTHER';
+
 /** Which AI features the server has on (GET /ai/status). */
 export interface AiStatus {
   isEnabled: boolean;
   isInsightsEnabled: boolean;
   isChatEnabled: boolean;
-  /** GEMINI or OPENROUTER; null while AI is off or for any other service. */
-  provider: 'GEMINI' | 'OPENROUTER' | null;
+  /** The service that answers; null while AI is off. */
+  provider: AiProvider | null;
+  /** The service asked when the first one fails; null when there is none. */
+  fallbackProvider: AiProvider | null;
 }
 
 export interface AdvisorInsight {

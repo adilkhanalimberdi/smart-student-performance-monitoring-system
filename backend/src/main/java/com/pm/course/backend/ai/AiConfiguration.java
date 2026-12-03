@@ -20,18 +20,28 @@ public class AiConfiguration {
 
 	@Bean
 	public AiGateway aiGateway(AiProperties properties) {
-		if (!properties.available()) {
-			log.info("AI features are off: AI_MODEL_API_KEY or AI_MODEL_ID is not set");
+		AiGateway claude = properties.claude().isConfigured() ? new ClaudeGateway(properties.claude()) : null;
+		AiGateway compatible = compatibleGateway(properties);
+		if (claude == null && compatible == null) {
+			log.info("AI features are off: neither ANTHROPIC_API_KEY nor AI_MODEL_API_KEY with AI_MODEL_ID is usable");
 			return new DisabledAiGateway();
 		}
-		String host = httpHost(properties.effectiveBaseUrl());
-		if (host == null) {
-			log.warn("AI features are off: AI_BASE_URL is not a valid http(s) URL");
-			return new DisabledAiGateway();
-		}
-		log.info("AI features are on: model {} at {} (insights {}, chat {})", properties.chatModel(), host,
+		log.info("AI features are on: {}{} (insights {}, chat {})",
+				claude != null ? properties.claude().model() : properties.chatModel(),
+				claude != null && compatible != null ? ", fallback " + properties.chatModel() : "",
 				properties.insightsOn(), properties.chatOn());
-		return new SpringAiGateway(properties);
+		if (claude == null) {
+			return compatible;
+		}
+		return compatible == null ? claude : new FallbackAiGateway(claude, compatible);
+	}
+
+	/** The OpenAI-compatible provider (Gemini), or null when it is not configured or its endpoint is mistyped. */
+	private static AiGateway compatibleGateway(AiProperties properties) {
+		if (httpHost(properties.effectiveBaseUrl()) == null) {
+			log.warn("The OpenAI-compatible AI provider is off: AI_BASE_URL is not a valid http(s) URL");
+		}
+		return properties.hasCompatibleProvider() ? new SpringAiGateway(properties) : null;
 	}
 
 	/**

@@ -2,7 +2,7 @@ package com.pm.course.backend.model.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
@@ -23,8 +23,17 @@ public class AiConsent {
 	@Column(name = "user_id")
 	private UUID userId;
 
-	@CreatedDate
-	@Column(name = "accepted_at", nullable = false, updatable = false)
+	/** The notice names who receives what; a changed notice is accepted again. */
+	@Column(name = "notice_version", nullable = false)
+	private int noticeVersion;
+
+	/** Codes of the services the notice named, comma-separated; a service added later is accepted again. */
+	@Column(nullable = false, length = 64)
+	private String providers;
+
+	/** When the current version was accepted. */
+	@LastModifiedDate
+	@Column(name = "accepted_at", nullable = false)
 	private Instant acceptedAt;
 
 }

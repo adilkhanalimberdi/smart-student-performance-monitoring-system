@@ -10,6 +10,7 @@ import com.pm.course.backend.exception.AiProviderException;
 import com.pm.course.backend.exception.AiUnavailableException;
 import com.pm.course.backend.exception.AssistantException;
 import com.pm.course.backend.exception.ResourceNotFoundException;
+import com.pm.course.backend.model.entity.AiConsent;
 import com.pm.course.backend.model.entity.AiConversation;
 import com.pm.course.backend.model.entity.AiDailyUsage;
 import com.pm.course.backend.model.entity.AiMessage;
@@ -68,8 +69,28 @@ class AssistantServiceTest {
 	private final TransactionTemplate transactions = mock(TransactionTemplate.class);
 	private final List<AiMessage> stored = new ArrayList<>();
 	private final List<Runnable> queued = new ArrayList<>();
-	/** What the clock says when a message is saved. */
 	private Instant now = NOW;
+	/** Says whatever the test set, so time can pass within one answer. */
+	private final Clock clock = new Clock() {
+		@Override
+		public java.time.ZoneId getZone() {
+			return ZoneOffset.UTC;
+		}
+
+		@Override
+		public Clock withZone(java.time.ZoneId zone) {
+			return Clock.fixed(now, zone);
+		}
+
+		@Override
+		public Instant instant() {
+			return now;
+		}
+	};
+
+	private void tick(Duration duration) {
+		now = now.plus(duration);
+	}
 	private AssistantService service;
 	private AiConversation conversation;
 	private final Viewer student = new Viewer(STUDENT, false);
@@ -82,9 +103,9 @@ class AssistantServiceTest {
 	private AssistantService newService(boolean chatEnabled, int studentLimit, Instant clockTime) {
 		now = clockTime;
 		return new AssistantService(
-				new AiProperties("key", "", "gemini-4-hydrogen", "", true, chatEnabled, null, null, null),
-				new AssistantProperties(20, 2500, studentLimit, 150), gateway, contextBuilder, conversations, messages,
-				consents, usage, advisorService, transactions, queued::add, Clock.fixed(clockTime, ZoneOffset.UTC));
+				new AiProperties("key", "", "gemini-4-hydrogen", "", true, chatEnabled, null, null, null, null, null),
+				new AssistantProperties(20, 2500, studentLimit, 150, 500), gateway, contextBuilder, conversations, messages,
+				consents, usage, advisorService, transactions, queued::add, clock);
 	}
 
 	@BeforeEach
@@ -94,7 +115,7 @@ class AssistantServiceTest {
 		conversation = AiConversation.builder().id(UUID.randomUUID()).ownerId(STUDENT).studentId(STUDENT).title("New conversation").build();
 		when(conversations.findByIdAndOwnerId(conversation.getId(), STUDENT)).thenReturn(Optional.of(conversation));
 		when(conversations.findByIdAndOwnerId(any(), eq(ADVISOR))).thenReturn(Optional.empty());
-		when(consents.existsById(STUDENT)).thenReturn(true);
+		when(consents.findById(STUDENT)).thenReturn(Optional.of(AiConsent.builder().userId(STUDENT).noticeVersion(2).providers("GEMINI").build()));
 		when(transactions.execute(any())).thenAnswer(call -> ((TransactionCallback<Object>) call.getArgument(0)).doInTransaction(mock(TransactionStatus.class)));
 		doAnswer(call -> {
 			((Consumer<TransactionStatus>) call.getArgument(0)).accept(mock(TransactionStatus.class));
@@ -142,9 +163,13 @@ class AssistantServiceTest {
 		return stored.stream().filter(m -> m.getRole() == AiMessage.Role.ASSISTANT).reduce((first, second) -> second).orElseThrow();
 	}
 
+	private static AiGateway.AiAnswer answer(String text) {
+		return new AiGateway.AiAnswer(text, "claude-opus-5-5", 10, 5);
+	}
+
 	@Test
 	void aQuestionIsStoredAndAnsweredInTheBackground() {
-		when(gateway.complete(any())).thenReturn("Absences in Physics drive your risk.");
+		when(gateway.complete(any(), any())).thenReturn(answer("Absences in Physics drive your risk."));
 
 		AssistantMessageResponse pending = service.ask(student, conversation.getId(), "  Why is my risk medium? ", null);
 
@@ -157,24 +182,26 @@ class AssistantServiceTest {
 
 	@Test
 	void theModelGetsTheStudentDataAndTheConversationButNoIds() {
-		when(gateway.complete(any())).thenReturn("First answer", "Second answer");
+		when(gateway.complete(any(), any())).thenReturn(answer("First answer"), answer("Second answer"));
 		service.ask(student, conversation.getId(), "Why is my risk medium?", null);
 		queued.removeFirst().run();
 		service.ask(student, conversation.getId(), "And what should I do?", null);
 		queued.removeFirst().run();
 
 		ArgumentCaptor<AiGateway.AiRequest> request = ArgumentCaptor.forClass(AiGateway.AiRequest.class);
-		verify(gateway, times(2)).complete(request.capture());
+		verify(gateway, times(2)).complete(request.capture(), any());
 		AiGateway.AiRequest second = request.getAllValues().get(1);
 		assertThat(second.systemPrompt()).contains("Aruzhan").contains("<student_data>").contains("Score: 62 out of 100");
-		assertThat(second.userMessage()).contains("Student: Why is my risk medium?").contains("Assistant: First answer")
-				.endsWith("And what should I do?");
-		assertThat(second.systemPrompt() + second.userMessage()).doesNotContain(STUDENT.toString(), conversation.getId().toString());
+		assertThat(second.turns()).containsExactly(
+				new AiGateway.Turn(AiGateway.Role.USER, "Why is my risk medium?"),
+				new AiGateway.Turn(AiGateway.Role.ASSISTANT, "First answer"),
+				new AiGateway.Turn(AiGateway.Role.USER, "And what should I do?"));
+		assertThat(second.systemPrompt() + second.turns()).doesNotContain(STUDENT.toString(), conversation.getId().toString());
 	}
 
 	@Test
 	void aFailedAnswerCanBeRetried() {
-		when(gateway.complete(any())).thenThrow(new AiProviderException("timeout")).thenReturn("Now it works.");
+		when(gateway.complete(any(), any())).thenThrow(new AiProviderException("timeout")).thenReturn(answer("Now it works."));
 		service.ask(student, conversation.getId(), "Hello?", null);
 		queued.removeFirst().run();
 		assertThat(answer().getStatus()).isEqualTo(AiMessage.Status.FAILED);
@@ -187,11 +214,11 @@ class AssistantServiceTest {
 	}
 
 	@Test
-	void aRetryAfterARestartIsNotJudgedLostAndALateOldResultIsDropped() {
-		when(gateway.complete(any())).thenReturn("Late answer of the lost attempt", "Answer of the retry");
+	void aRetryAfterARestartIsNotJudgedLostAndTheOldAttemptIsSkipped() {
+		when(gateway.complete(any(), any())).thenReturn(answer("Answer of the retry"));
 		service.ask(student, conversation.getId(), "Hello?", null);
 		Runnable lostAttempt = queued.removeFirst();
-		service = newService(true, 40, NOW.plus(Duration.ofMinutes(11)));
+		service = newService(true, 40, NOW.plus(Duration.ofMinutes(31)));
 		assertThat(service.getMessages(student, conversation.getId()).getLast().status()).isEqualTo("FAILED");
 
 		service.retry(student, conversation.getId(), answer().getId());
@@ -205,7 +232,7 @@ class AssistantServiceTest {
 
 	@Test
 	void onlyTheNewestAnswerCanBeRetried() {
-		when(gateway.complete(any())).thenThrow(new AiProviderException("timeout")).thenReturn("ok");
+		when(gateway.complete(any(), any())).thenThrow(new AiProviderException("timeout")).thenReturn(answer("ok"));
 		service.ask(student, conversation.getId(), "First", null);
 		queued.removeFirst().run();
 		UUID firstAnswer = answer().getId();
@@ -218,7 +245,7 @@ class AssistantServiceTest {
 	@Test
 	void deletingConversationsDoesNotGiveQuestionsBack() {
 		service = newService(true, 1);
-		when(gateway.complete(any())).thenReturn("ok");
+		when(gateway.complete(any(), any())).thenReturn(answer("ok"));
 		service.ask(student, conversation.getId(), "First", null);
 		queued.removeFirst().run();
 		stored.clear();
@@ -230,7 +257,7 @@ class AssistantServiceTest {
 	@Test
 	void clearingConversationsDeletesOnlyTheUsersOwnAndKeepsTheLimit() {
 		service = newService(true, 1);
-		when(gateway.complete(any())).thenReturn("ok");
+		when(gateway.complete(any(), any())).thenReturn(answer("ok"));
 		when(conversations.deleteAllByOwnerId(STUDENT)).thenReturn(3);
 		service.ask(student, conversation.getId(), "First", null);
 		queued.removeFirst().run();
@@ -269,10 +296,151 @@ class AssistantServiceTest {
 
 	@Test
 	void theNoticeMustBeAcceptedFirst() {
-		when(consents.existsById(STUDENT)).thenReturn(false);
+		when(consents.findById(STUDENT)).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Hi", null))
 				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.CONSENT_REQUIRED));
+	}
+
+	@Test
+	void aChangedNoticeIsAcceptedAgain() {
+		AiConsent old = AiConsent.builder().userId(STUDENT).noticeVersion(1).providers("").build();
+		when(consents.findById(STUDENT)).thenReturn(Optional.of(old));
+		assertThat(service.hasConsent(STUDENT)).isFalse();
+
+		service.consent(STUDENT);
+
+		verify(consents).save(old);
+		assertThat(service.hasConsent(STUDENT)).isTrue();
+	}
+
+	@Test
+	void theAnswerCanBeReadWhileItIsWritten() {
+		List<String> read = new ArrayList<>();
+		when(gateway.complete(any(), any())).thenAnswer(call -> {
+			Consumer<String> onText = call.getArgument(1);
+			tick(Duration.ofMillis(500));
+			onText.accept("Absences");
+			read.add(answer().getStatus() + ":" + answer().getContent());
+			onText.accept("Absences in");
+			read.add("too soon:" + answer().getContent());
+			tick(Duration.ofMillis(500));
+			onText.accept("Absences in Physics");
+			read.add(answer().getStatus() + ":" + answer().getContent());
+			onText.accept("");
+			read.add("another provider starts:" + answer().getContent());
+			return answer("Absences in Physics.");
+		});
+		service.ask(student, conversation.getId(), "Why?", null);
+
+		queued.removeFirst().run();
+
+		assertThat(read).containsExactly("PENDING:Absences", "too soon:Absences", "PENDING:Absences in Physics", "another provider starts:");
+		assertThat(answer().getContent()).isEqualTo("Absences in Physics.");
+		assertThat(answer().getInputTokens()).isEqualTo(10);
+		assertThat(answer().getOutputTokens()).isEqualTo(5);
+	}
+
+	@Test
+	void aPreviewThatCannotBeSavedDoesNotLoseTheAnswer() {
+		when(gateway.complete(any(), any())).thenAnswer(call -> {
+			doThrow(new IllegalStateException("no connection")).doAnswer(tx -> {
+				((Consumer<TransactionStatus>) tx.getArgument(0)).accept(mock(TransactionStatus.class));
+				return null;
+			}).when(transactions).executeWithoutResult(any());
+			call.<Consumer<String>>getArgument(1).accept("");
+			return answer("The whole answer");
+		});
+		service.ask(student, conversation.getId(), "Why?", null);
+
+		queued.removeFirst().run();
+
+		assertThat(answer().getStatus()).isEqualTo(AiMessage.Status.COMPLETE);
+	}
+
+	@Test
+	void anAttemptAskedAgainWhileItWaitedIsNotPaidForTwice() {
+		when(gateway.complete(any(), any())).thenReturn(answer("Answer"));
+		service.ask(student, conversation.getId(), "Hello?", null);
+		Runnable waiting = queued.removeFirst();
+		answer().setAttempt(2);
+
+		waiting.run();
+
+		verifyNoInteractions(gateway);
+	}
+
+	@Test
+	void aResultThatArrivesAfterTryAgainIsDropped() {
+		when(gateway.complete(any(), any())).thenAnswer(call -> {
+			answer().setAttempt(2);
+			return answer("Late answer of the first attempt");
+		});
+		service.ask(student, conversation.getId(), "Hello?", null);
+
+		queued.removeFirst().run();
+
+		assertThat(answer().getStatus()).isEqualTo(AiMessage.Status.PENDING);
+		assertThat(answer().getContent()).isEmpty();
+	}
+
+	@Test
+	void aFullQueueDoesNotUseUpTheDailyLimit() {
+		service = new AssistantService(
+				new AiProperties("key", "", "gemini-4-hydrogen", "", true, true, null, null, null, null, null),
+				new AssistantProperties(20, 2500, 1, 150, 500), gateway, contextBuilder, conversations, messages, consents, usage,
+				advisorService, transactions, task -> { throw new org.springframework.core.task.TaskRejectedException("full"); }, clock);
+
+		for (int i = 0; i < 3; i++) {
+			assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Hi", null))
+					.isInstanceOf(com.pm.course.backend.exception.AiBusyException.class);
+		}
+	}
+
+	@Test
+	void aRetryNeedsTheCurrentNoticeToo() {
+		when(consents.findById(STUDENT)).thenReturn(Optional.of(AiConsent.builder().userId(STUDENT).noticeVersion(1).providers("").build()));
+
+		assertThatThrownBy(() -> service.retry(student, conversation.getId(), UUID.randomUUID()))
+				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.CONSENT_REQUIRED));
+	}
+
+	@Test
+	void aRetryCountsTowardsTheDailyLimit() {
+		service = newService(true, 1);
+		when(gateway.complete(any(), any())).thenThrow(new AiProviderException("timeout"));
+		service.ask(student, conversation.getId(), "Hello?", null);
+		queued.removeFirst().run();
+
+		assertThatThrownBy(() -> service.retry(student, conversation.getId(), answer().getId()))
+				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.LIMIT_REACHED));
+		assertThat(answer().getStatus()).isEqualTo(AiMessage.Status.FAILED);
+	}
+
+	@Test
+	void theWholeSystemHasADailyCap() {
+		when(usage.sumQuestionsOn(any())).thenReturn(500L);
+
+		assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Hi", null))
+				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.LIMIT_REACHED));
+		verifyNoInteractions(gateway);
+	}
+
+	@Test
+	void aServiceAddedLaterIsAskedAboutAgain() {
+		assertThat(service.hasConsent(STUDENT)).as("accepted while only Gemini answered").isTrue();
+
+		service = new AssistantService(
+				new AiProperties("key", "", "gemini-4-hydrogen", "", true, true, null, null, null, null,
+						new AiProperties.Claude("claude-key", "", "", "", null, null, "")),
+				new AssistantProperties(20, 2500, 40, 150, 500), gateway, contextBuilder, conversations, messages, consents, usage,
+				advisorService, transactions, queued::add, clock);
+
+		assertThat(service.hasConsent(STUDENT)).isFalse();
+		assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Hi", null))
+				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.CONSENT_REQUIRED));
+		service.consent(STUDENT);
+		assertThat(service.hasConsent(STUDENT)).isTrue();
 	}
 
 	@Test
@@ -286,7 +454,7 @@ class AssistantServiceTest {
 	@Test
 	void theDailyLimitStopsFurtherQuestions() {
 		service = newService(true, 1);
-		when(gateway.complete(any())).thenReturn("ok");
+		when(gateway.complete(any(), any())).thenReturn(answer("ok"));
 		service.ask(student, conversation.getId(), "First", null);
 		queued.removeFirst().run();
 

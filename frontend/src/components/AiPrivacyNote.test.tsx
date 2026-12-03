@@ -8,7 +8,7 @@ const getStatus = vi.fn<() => Promise<AiStatus>>();
 vi.mock('../service/aiService', () => ({ aiService: { getStatus: () => getStatus() } }));
 vi.mock('../context/useAuth', () => ({ useAuth: () => ({ user: { username: 'student.one' } }) }));
 
-const on: AiStatus = { isEnabled: true, isInsightsEnabled: true, isChatEnabled: false, provider: 'GEMINI' };
+const on: AiStatus = { isEnabled: true, isInsightsEnabled: true, isChatEnabled: false, fallbackProvider: null, provider: 'GEMINI' };
 
 describe('AiPrivacyNote', () => {
   beforeEach(() => {
@@ -24,11 +24,11 @@ describe('AiPrivacyNote', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss the AI privacy note' }));
 
     expect(screen.queryByText(/Gemini/)).not.toBeInTheDocument();
-    expect(localStorage.getItem(aiPrivacySeenKey('student.one'))).toBe('1');
+    expect(localStorage.getItem(aiPrivacySeenKey('student.one', on))).toBe('1');
   });
 
   it('stays in Settings even after it was dismissed on the dashboard', async () => {
-    localStorage.setItem(aiPrivacySeenKey('student.one'), '1');
+    localStorage.setItem(aiPrivacySeenKey('student.one', on), '1');
     getStatus.mockResolvedValue(on);
     render(<AiPrivacyNote heading="AI and your data" />);
 

@@ -22,11 +22,10 @@ function readSeen(key: string): boolean {
  */
 export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: boolean; heading?: string }) {
   const { user } = useAuth();
-  const key = aiPrivacySeenKey(user?.username);
   const status = useLoad(() => aiService.getStatus());
-  const [hidden, setHidden] = useState(() => dismissible && readSeen(key));
+  const [isDismissed, setIsDismissed] = useState(false);
 
-  if (hidden) return null;
+  if (isDismissed) return null;
   if (status.error && !dismissible) {
     return (
       <>
@@ -37,6 +36,8 @@ export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: 
   }
   // On the dashboard the note is extra information: while loading or after an error nothing is shown
   if (!status.data?.isEnabled) return null;
+  const key = aiPrivacySeenKey(user?.username, status.data);
+  if (dismissible && readSeen(key)) return null;
 
   const dismiss = () => {
     try {
@@ -44,7 +45,7 @@ export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: 
     } catch {
       // Storage blocked: the note is hidden now and comes back on the next visit, which errs on telling the student
     }
-    setHidden(true);
+    setIsDismissed(true);
   };
 
   return (

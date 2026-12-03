@@ -55,12 +55,12 @@ class SpringAiGatewayHttpTest {
 
 	private SpringAiGateway gateway() {
 		String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/openai";
-		return new SpringAiGateway(new AiProperties("test-key", baseUrl, "test-model", "", true, true, Duration.ofSeconds(5), 100, null));
+		return new SpringAiGateway(new AiProperties("test-key", baseUrl, "test-model", "insight-model", true, true, Duration.ofSeconds(5), 100, null, null, null));
 	}
 
 	@Test
 	void sendsTheKeyAndModelToTheCompatibleEndpoint() {
-		String answer = gateway().complete(new AiGateway.AiRequest("insight-model", "system text", "user text", 100));
+		String answer = gateway().complete(AiGateway.AiRequest.single(AiGateway.Purpose.INSIGHT, "system text", "user text", 100)).text();
 
 		assertThat(answer).isEqualTo("Absences drive the risk.");
 		assertThat(path.get()).isEqualTo("/v1beta/openai/chat/completions");
@@ -72,7 +72,7 @@ class SpringAiGatewayHttpTest {
 	void aRateLimitFromTheProviderIsBusy() {
 		status = 429;
 
-		assertThatThrownBy(() -> gateway().complete(new AiGateway.AiRequest("m", "s", "u", 100)))
+		assertThatThrownBy(() -> gateway().complete(AiGateway.AiRequest.single(AiGateway.Purpose.CHAT, "s", "u", 100)))
 				.isInstanceOf(AiBusyException.class);
 	}
 
