@@ -74,6 +74,9 @@ public class SduConnection {
 	 */
 	public static final Duration EXPIRES_SOON_WINDOW = Duration.ofDays(3);
 
+	/** How far ahead admins see access ending (US20): earlier than the student's own reminder, so they can act. */
+	public static final Duration MONITORING_WINDOW = Duration.ofDays(7);
+
 	public boolean isUsable(Instant now) {
 		return status == SduConnectionStatus.CONNECTED
 				&& accessTokenEnc != null

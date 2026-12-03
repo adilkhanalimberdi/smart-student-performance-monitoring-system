@@ -26,6 +26,8 @@ public record AdminStudentResponse(
 		SduConnectionStatus sduStatus,
 		Instant lastSyncAt,
 		SyncStatus lastSyncStatus,
+		/* Why the last sync failed, in words; null when it did not */
+		String lastSyncError,
 		boolean syncing,
 		Instant lastSuccessAt,
 		List<String> failedDatasets,

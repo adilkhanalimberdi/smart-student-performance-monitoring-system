@@ -47,6 +47,7 @@ public class AdminMapper {
 				.sduStatus(connection != null ? connection.getStatus() : null)
 				.lastSyncAt(connection != null ? connection.getLastSyncAt() : null)
 				.lastSyncStatus(connection != null ? connection.getLastSyncStatus() : null)
+				.lastSyncError(connection != null ? connection.getLastSyncError() : null)
 				.syncing(syncing)
 				.lastSuccessAt(connection != null ? connection.getLastSuccessAt() : null)
 				.failedDatasets(failedDatasets(connection))

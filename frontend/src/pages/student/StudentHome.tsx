@@ -5,7 +5,7 @@ import {
   PageHeader, ErrorBox, FirstSyncNotice, SduConnectionBanner, SduSyncSummary, RefreshButton,
   Skeleton, TableSkeleton, AiPrivacyNote, LimitBar,
 } from '../../components';
-import type { CourseStatus, StudentDashboard, ScheduleEntry } from '../../types';
+import type { CourseRef, CourseStatus, StudentDashboard, ScheduleEntry } from '../../types';
 import { studentService } from '../../service';
 import { aiService } from '../../service/aiService';
 import {
@@ -142,15 +142,15 @@ function StatusBlock({ dashboard, isChatEnabled }: { dashboard: StudentDashboard
 }
 
 /**
- * Up to three courses at warning or worse, each with its limit bar; one quiet line when all is fine. Without
- * `hasCourseLinks` (advisors, who have no course pages yet) the items are not links.
+ * Up to three courses at warning or worse, each with its limit bar; one quiet line when all is fine. Advisors pass
+ * their own `courseLink`.
  */
-export function NeedsAttention({ dashboard, hasCourseLinks = true }: { dashboard: StudentDashboard; hasCourseLinks?: boolean }) {
+export function NeedsAttention({ dashboard, courseLink = courseUrl }: { dashboard: StudentDashboard; courseLink?: (ref: CourseRef) => string }) {
   const { warn, crit } = absenceLimits(dashboard.riskDrivers ?? []);
   const courses = coursesNeedingAttention(dashboard.courses, warn);
   if (dashboard.courses.length === 0) return null;
   const period = dashboard.currentPeriod;
-  const link = (course: CourseStatus) => courseUrl({ lesson: course.lesson, year: period?.year, term: period?.term });
+  const link = (course: CourseStatus) => courseLink({ lesson: course.lesson, year: period?.year, term: period?.term });
 
   return (
     <section className="mb-8" aria-label="Needs attention">
@@ -161,7 +161,7 @@ export function NeedsAttention({ dashboard, hasCourseLinks = true }: { dashboard
         <ul className="m-0 p-0 list-none flex flex-col divide-y divide-border border-y border-border">
           {courses.map(course => (
             <li key={course.lesson}>
-              <AttentionItem to={hasCourseLinks ? link(course) : undefined}>
+              <AttentionItem to={link(course)}>
                 <span className="text-sm font-medium truncate">{course.lesson}</span>
                 <span className="text-xs text-fg-muted tabular-nums sm:order-last">{attentionReason(course, warn, crit)}</span>
                 {course.absencePercent != null && (
@@ -181,8 +181,7 @@ export function NeedsAttention({ dashboard, hasCourseLinks = true }: { dashboard
 
 const ATTENTION_ITEM = 'grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,1fr)_200px_auto] items-center gap-x-4 gap-y-1.5 py-3 px-1 no-underline text-fg';
 
-function AttentionItem({ to, children }: { to?: string; children: React.ReactNode }) {
-  if (!to) return <div className={ATTENTION_ITEM}>{children}</div>;
+function AttentionItem({ to, children }: { to: string; children: React.ReactNode }) {
   return (
     <Link to={to} className={cn(ATTENTION_ITEM, 'hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')}>
       {children}

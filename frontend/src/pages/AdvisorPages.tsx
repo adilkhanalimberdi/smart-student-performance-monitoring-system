@@ -14,8 +14,9 @@ import { fmtGpa, fmtPercent, fmtRelative, fmtRiskScore } from '../utils/format';
 import { absenceLimits, riskSentence } from '../utils/riskText';
 import { mergeCourses, sortCourses } from '../utils/courses';
 import { cn } from '../utils/cn';
-import { advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
-import { RiskDrivers, RiskTrend, AlertList, AlertInbox, TranscriptTable } from './StudentPages';
+import { advisorCourseUrl, advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
+import { RiskDrivers, RiskTrend, AlertList, AlertInbox, StudyPlan, TranscriptTable } from './StudentPages';
+import { Timetable } from './SchedulePage';
 import { NeedsAttention } from './student/StudentHome';
 import { CoursesTable } from './student/StudentCourses';
 import { StudentInterventions } from './advisor/Interventions';
@@ -145,6 +146,7 @@ export function AdvisorDashboard() {
 const tabLabels: Record<AdvisorStudentTab, string> = {
   overview: 'Overview',
   courses: 'Courses',
+  schedule: 'Schedule',
   record: 'Record',
   interventions: 'Interventions',
   assistant: 'Assistant',
@@ -183,6 +185,32 @@ function freshnessNote(sdu: SduStatus): string | null {
     return `Not updated in the last sync: ${sdu.failedDatasets.map(name => datasetNames[name]).join(', ')} (${lastUpdate}).`;
   }
   return null;
+}
+
+/** The student's timetable, as they see it (US11). */
+function AdvisorSchedule({ studentId, sdu }: { studentId: string; sdu: SduStatus }) {
+  const schedule = useLoad(() => advisorService.getSchedule(studentId), [studentId]);
+  if (schedule.loading && !schedule.data) return <LoadingBox label="Loading schedule..." headers={['Course', 'Class Types', 'Per Week', 'Teacher']} />;
+  if (schedule.error) return <ErrorBox message={schedule.error} onRetry={schedule.reload} />;
+  const entries = schedule.data?.items ?? [];
+  if (entries.length > 0) return <Timetable entries={entries} />;
+  if (sduFailed(sdu, 'schedule')) return <SduUnavailable what="the schedule" />;
+  return sduDatasetReady(sdu, 'schedule')
+    ? <EmptyState title="No classes scheduled" description="SDU has not returned a schedule for the current term." />
+    : <SduNotReady />;
+}
+
+/** The study plan under the transcript; nothing when SDU has none for the student. */
+function AdvisorStudyPlan({ studentId }: { studentId: string }) {
+  const plan = useLoad(() => advisorService.getCurriculum(studentId), [studentId]);
+  if (plan.error) return <ErrorBox message={plan.error} onRetry={plan.reload} />;
+  if (!plan.data?.items.length) return null;
+  return (
+    <section className="mt-8">
+      <SectionTitle>Study plan</SectionTitle>
+      <StudyPlan courses={plan.data.items} />
+    </section>
+  );
 }
 
 function SectionTitle({ children }: { children: string }) {
@@ -260,7 +288,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
         <div className="p-3 mb-5 border border-risk-medium/40 bg-risk-medium/5 rounded-[3px] text-xs text-fg" role="note">{note}</div>
       )}
 
-      <Tabs tabs={['Overview', 'Courses', 'Record', 'Interventions', 'Assistant']} active={tab} onChange={onTab} />
+      <Tabs tabs={['Overview', 'Courses', 'Schedule', 'Record', 'Interventions', 'Assistant']} active={tab} onChange={onTab} />
 
       {tab === 'Overview' && (
         <>
@@ -272,7 +300,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
               <RiskDrivers drivers={data.riskDrivers ?? []} isBare />
             </section>
           )}
-          <NeedsAttention dashboard={data} hasCourseLinks={false} />
+          <NeedsAttention dashboard={data} courseLink={ref => advisorCourseUrl(studentId, ref)} />
           {data.alerts.length > 0 && (
             <section className="mb-8">
               <SectionTitle>Recent alerts about this student</SectionTitle>
@@ -290,7 +318,8 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
           : grades.data && (
             <>
               <div className="mb-3"><FetchedAt value={grades.data[0].fetchedAt} /></div>
-              <CoursesTable rows={sortCourses(mergeCourses(grades.data[0].items, grades.data[1].items), false)} warn={warn} crit={crit} isAllTerms />
+              <CoursesTable rows={sortCourses(mergeCourses(grades.data[0].items, grades.data[1].items), false)} warn={warn} crit={crit} isAllTerms
+                courseLink={row => advisorCourseUrl(studentId, { lesson: row.lesson, year: row.year, term: row.term })} />
               <p className="text-[11px] text-fg-subtle mt-3">
                 Absences: share of classes missed. A warning starts at {fmtPercent(warn)}, the limit is {fmtPercent(crit)}.
               </p>
@@ -309,6 +338,10 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
             ? sduPending(sdu) ? <LoadingBox label="Syncing transcript..." /> : sduFailed(sdu, 'transcript') ? <SduUnavailable what="transcript" /> : <SduNotReady />
           : <TranscriptTable items={transcript.data?.items || []} />
       )}
+
+      {tab === 'Record' && <AdvisorStudyPlan studentId={studentId} />}
+
+      {tab === 'Schedule' && <AdvisorSchedule studentId={studentId} sdu={sdu} />}
     </div>
   );
 }

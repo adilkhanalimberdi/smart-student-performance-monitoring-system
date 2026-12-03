@@ -1,5 +1,6 @@
 package com.pm.course.backend.service.impl;
 
+import static org.assertj.core.api.Assertions.tuple;
 import java.time.LocalDate;
 import org.springframework.data.domain.PageRequest;
 import com.pm.course.backend.dto.request.AdminStudentFilter;
@@ -206,15 +207,19 @@ class ListQueriesIntegrationTest {
 	void adminListsAccessEndingSoonAndFailedSyncs() {
 		StudentProfile ending = student("Gulnar Ending " + tag, "210006", advisor, "20.00", RiskLevel.LOW, true);
 		connections.save(SduConnection.builder().user(ending.getUser()).status(SduConnectionStatus.CONNECTED).accessTokenEnc("enc")
-				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(2, ChronoUnit.DAYS)).build());
+				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(6, ChronoUnit.DAYS)).build());
+		StudentProfile later = student("Ilyas Later " + tag, "210009", advisor, "20.00", RiskLevel.LOW, true);
+		connections.save(SduConnection.builder().user(later.getUser()).status(SduConnectionStatus.CONNECTED).accessTokenEnc("enc")
+				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(8, ChronoUnit.DAYS)).build());
 		StudentProfile failed = student("Hamit Failed " + tag, "210007", advisor, "20.00", RiskLevel.LOW, true);
 		connections.save(SduConnection.builder().user(failed.getUser()).status(SduConnectionStatus.CONNECTED).accessTokenEnc("enc")
-				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(30, ChronoUnit.DAYS)).lastSyncStatus(SyncStatus.FAILED).build());
+				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(30, ChronoUnit.DAYS)).lastSyncStatus(SyncStatus.FAILED)
+				.lastSyncError("SDU did not answer in time").build());
 
 		assertThat(adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, true, false, "name", 0, 20)).getContent())
 				.extracting("fullName").containsExactly("Gulnar Ending " + tag);
 		assertThat(adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, false, true, "name", 0, 20)).getContent())
-				.extracting("fullName").containsExactly("Hamit Failed " + tag);
+				.extracting("fullName", "lastSyncError").containsExactly(tuple("Hamit Failed " + tag, "SDU did not answer in time"));
 	}
 
 	@Test
