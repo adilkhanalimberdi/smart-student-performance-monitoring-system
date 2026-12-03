@@ -6,7 +6,7 @@ production site. It is the single plan for finishing the project before the defe
 | File | What it is |
 |---|---|
 | [AUDIT.md](AUDIT.md) | What is left per user story, bugs, security issues, UX problems, with IDs |
-| [DECISIONS.md](DECISIONS.md) | Binding decisions (D1-D22) and the ones waiting for the owner |
+| [DECISIONS.md](DECISIONS.md) | Binding decisions (D1-D30) and the ones waiting for the owner |
 | [ROADMAP.md](ROADMAP.md) | Order, dependencies, dates, what to cut if time runs out |
 | [PLAN.md](PLAN.md) | Work packages: scope, branch, tests, acceptance; §0 is the workflow for every package |
 | [AI_ASSISTANT.md](AI_ASSISTANT.md) | Design of the US18 risk insight and the assistant chat |
@@ -27,21 +27,26 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 2.1 | AI foundation + US18 insight | `feat/ai-foundation`, `feat/us18-ai-insight` | Done | #41, #42, #43 |
 | 2.4 | Paging and search (US16, US17) | `feat/paging-search` | Done | #45 |
 | 2.2 | US19 interventions | `feat/us19-interventions`, `feat/ai-intervention-notes` | Done | #50, #51 |
-| 2.3 | Advisor parity (US11) | `feat/advisor-student-views` | Todo | |
-| 2.5 | US10 semester GPA, US20 lists, US3 edit staff | 3 branches | Todo | |
+| 2.3 | Advisor parity (US11) | `feat/us11-us20` | Done | #53 |
+| 2.5 | US10 semester GPA, US20 lists, US3 edit staff | `feat/ui-student`, `feat/staff-edit`, `feat/us11-us20` | Done | #47, #49, #53 |
 | 3.1 | UI shell | `feat/ui-shell` | Done | #46 |
 | 3.2 | Student pages | `feat/ui-student`, `feat/ui-course-settings` | Done | #47, #48 |
-| 3.3 | Advisor pages | `feat/ui-student` | Done (Schedule, Interventions tabs wait for WP-2.2/2.3) | #47 |
+| 3.3 | Advisor pages | `feat/ui-student` | Done | #47, #50, #53 |
 | 3.4 | Admin pages, Settings | `feat/ui-student`, `feat/ui-course-settings`, `feat/staff-edit` | Done | #47, #48, #49 |
 | 4.1 | Assistant backend | `feat/assistant` | Done | #44 |
 | 4.2 | Assistant UI | `feat/assistant` | Done | #44 |
+| 4.3 | Claude through the official SDK, Gemini fallback (owner, 03.12.26) | `feat/claude-gateway` | Done; waits for the key (O9) and the model comparison | #52 |
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
 | 6.1 | Delete my data, OpenAPI (optional) | `feat/us4-delete-my-data` | Todo | |
 | 6.2 | Regression suite | `test/regression` | Todo | |
-| 6.3 | Final documentation, xlsx | `docs/final-docs` | Todo | |
+| 6.3 | Final documentation, xlsx | `docs/final-docs` | In review (repeated after the visual rework) | |
 | 6.4 | E2E on production with the owner | - | Todo | |
+
+**Known gaps of "Done" rows (found in the audit of 03.12.26):** no security review for #44 and #51, no code review
+for #48-#51 and the advisor and admin parts of #47, no screenshots or Lighthouse runs for Phase 3. They are to be
+closed with the visual rework and WP-6.2.
 
 Rows are in build order (2.4 before 2.2 on purpose: it is part of the Sprint 6 deadline).
 Statuses: Todo → In progress → In review (PR open) → Done (merged and deployed) / Blocked (reason) / Skipped
@@ -61,4 +66,5 @@ the meantime.
 | O5 | ~~Host nginx/Cloudflare must not buffer SSE~~ not needed for the chat: it polls (D28); still relevant for WP-5.1 | - | Phase 5 |
 | O6 | Web Push needs VAPID keys in the prod `.env` + compose | skip WP-5.3 | Phase 5 |
 | O7 | Real-student checks (US7/US9/US14 data, E2E): the owner runs the agent's checklist in his own browser, or signs in with SDU himself in the agent's browser panel. No credentials are ever shared | agent tests as demo student and staff | week of 24.11, so findings can still be fixed |
+| O9 | Add `ANTHROPIC_API_KEY: ${SPMS_ANTHROPIC_API_KEY:-}` to the backend in the prod compose file and the key to the prod `.env`; the key to the local `.env` as `ANTHROPIC_API_KEY` | Gemini answers alone | before the model comparison |
 | O8 | Should `.agents/` (AGENTS.md, DESIGN.md) be committed for the team? | stays local | any time |

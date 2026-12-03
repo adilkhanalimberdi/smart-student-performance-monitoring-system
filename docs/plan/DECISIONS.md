@@ -330,3 +330,19 @@ older attempt is dropped. Conversations are visible only to their owner (404 for
 access to the student is checked on every read and question, so an unassigned advisor cannot read or continue
 an old conversation. The chat flag defaults to on
 (`AI_CHAT_ENABLED`). Streaming can come later without changing the tables.
+
+## D29. Claude through the official SDK first, Gemini through Spring AI as the fallback. Accepted (owner, 03.12.26)
+
+Replaces the provider choice of D3 and the timeouts of D26 for Claude. Free-tier Gemini took 9-76 s per answer and
+failed under load. `ClaudeGateway` uses `anthropic-java` (`claude-opus-5-5`, effort low for the chat, medium for insights,
+prompt caching, streaming); `SpringAiGateway` stays for Gemini. `FallbackAiGateway` asks Gemini when Claude is down, slow or at its limit,
+never after a refusal. Streaming reaches the page through the database: the partial answer is saved about every 400 ms
+and the page polls every 500 ms while it is PENDING, so D28 (no SSE through the proxies) still holds. Every paid call counts
+towards the daily limit, retries too; there is a daily total and a daily number of insights. The AI notice is accepted
+per service (V13), so switching Claude on asks everyone again. Without `ANTHROPIC_API_KEY` nothing changes.
+
+## D30. Admins see access ending 7 days ahead, students 3 days ahead. Accepted (03.12.26)
+
+US20 and the plan say 7 days; the admin list had used the students' 3-day reminder window. Admins need more time to reach
+a student, so `SduConnection.MONITORING_WINDOW` (7 days) is used for the counter, the filter and the row, and the student's own
+reminder stays at 3 days. Failed syncs are described from the dataset error codes, in words for an admin.

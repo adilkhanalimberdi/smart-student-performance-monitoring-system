@@ -1,5 +1,7 @@
 # Audit (19.11.26)
 
+> A snapshot of 19.11.26. The current state is in [README.md](README.md) and `sprints/ROADMAP.md`.
+
 What the code on `master` (610dd7e) does against `docs/SSPMS_user_stories.xlsx`, and what is broken or missing.
 I read the whole backend and frontend and looked at production as the demo student. Every finding has an ID
 that [PLAN.md](PLAN.md) refers to. Line numbers are as of 610dd7e.
