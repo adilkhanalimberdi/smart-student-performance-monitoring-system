@@ -17,7 +17,7 @@ class AiControllerTest {
 
 	@Test
 	void withoutAKeyEveryAiFeatureIsHidden() throws Exception {
-		mockMvc(new AiProperties("", "", "", "", true, true, null, null, null))
+		mockMvc(new AiProperties("", "", "", "", true, true, null, null, null, null))
 				.perform(get("/ai/status"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.isEnabled").value(false))
@@ -28,12 +28,22 @@ class AiControllerTest {
 
 	@Test
 	void eachFeatureFollowsItsReleaseFlag() throws Exception {
-		mockMvc(new AiProperties("key", "", "gemini-4-hydrogen", "", true, false, null, null, null))
+		mockMvc(new AiProperties("key", "", "gemini-4-hydrogen", "", true, false, null, null, null, null))
 				.perform(get("/ai/status"))
 				.andExpect(jsonPath("$.data.isEnabled").value(true))
 				.andExpect(jsonPath("$.data.isInsightsEnabled").value(true))
 				.andExpect(jsonPath("$.data.isChatEnabled").value(false))
-				.andExpect(jsonPath("$.data.provider").value("GEMINI"));
+				.andExpect(jsonPath("$.data.provider").value("GEMINI"))
+				.andExpect(jsonPath("$.data.fallbackProvider").doesNotExist());
+	}
+
+	@Test
+	void theNoticeNamesClaudeAndTheProviderBehindIt() throws Exception {
+		mockMvc(new AiProperties("key", "", "gemini-4-hydrogen", "", true, true, null, null, null,
+				new AiProperties.Claude("claude-key", "", "", "", null, null, "")))
+				.perform(get("/ai/status"))
+				.andExpect(jsonPath("$.data.provider").value("CLAUDE"))
+				.andExpect(jsonPath("$.data.fallbackProvider").value("GEMINI"));
 	}
 
 }

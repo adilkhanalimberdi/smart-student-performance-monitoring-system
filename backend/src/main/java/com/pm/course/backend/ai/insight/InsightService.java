@@ -259,13 +259,13 @@ public class InsightService implements DisposableBean {
 			}
 			Set<String> accepted = acceptedFactors(risk.drivers());
 			String userMessage = "<student_data>\n" + StudentContextRenderer.render(context) + "</student_data>";
-			String model = properties.effectiveInsightModel();
 
 			for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-				String answer = gateway.complete(new AiGateway.AiRequest(model, systemPrompt, userMessage, properties.insightMaxTokens()));
-				Answer parsed = parse(answer);
+				AiGateway.AiAnswer answer = gateway.complete(AiGateway.AiRequest.single(AiGateway.Purpose.INSIGHT,
+						systemPrompt, userMessage, properties.insightMaxTokens()));
+				Answer parsed = parse(answer.text());
 				if (parsed != null && accepted.contains(parsed.mainFactor())) {
-					store(studentId, context, parsed, model, trigger);
+					store(studentId, context, parsed, answer.model(), trigger);
 					log.info("Insight for student {} generated ({}) in {} ms", studentId, trigger,
 							Duration.ofNanos(System.nanoTime() - started).toMillis());
 					return true;

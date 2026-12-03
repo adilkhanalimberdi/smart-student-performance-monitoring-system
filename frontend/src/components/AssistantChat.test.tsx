@@ -53,6 +53,14 @@ describe('AssistantChat', () => {
     expect(screen.queryByText(/Thinking/)).toBeNull();
   });
 
+  it('shows the part of the answer that is already written', async () => {
+    getMessages.mockResolvedValue([message('q1', 'USER', 'COMPLETE', 'Why?'), message('a1', 'ASSISTANT', 'PENDING', 'Your risk is medium because')]);
+    await openConversation();
+
+    expect(await screen.findByText('Your risk is medium because')).toBeInTheDocument();
+    expect(screen.queryByText(/Thinking/)).toBeNull();
+  });
+
   it('offers Try again only on the last answer', async () => {
     getMessages.mockResolvedValue([
       message('q1', 'USER', 'COMPLETE', 'First'), message('a1', 'ASSISTANT', 'FAILED'),

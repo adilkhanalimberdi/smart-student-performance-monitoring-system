@@ -59,7 +59,7 @@ class InsightServiceTest {
 	private StudentProfile profile;
 
 	private static AiProperties properties(boolean insightsEnabled) {
-		return new AiProperties("key", "", "gemini-4-hydrogen", "", insightsEnabled, false, null, null, Duration.ofMinutes(10));
+		return new AiProperties("key", "", "gemini-4-hydrogen", "", insightsEnabled, false, null, null, Duration.ofMinutes(10), null);
 	}
 
 	private final List<Runnable> queued = new ArrayList<>();
@@ -104,9 +104,13 @@ class InsightServiceTest {
 		return saved.getValue();
 	}
 
+	private static AiGateway.AiAnswer answer(String text) {
+		return new AiGateway.AiAnswer(text, "test-model", 10, 5);
+	}
+
 	@Test
 	void aLevelChangeStoresAnInsightThatExplainsTheStoredScore() {
-		when(gateway.complete(any())).thenReturn(VALID);
+		when(gateway.complete(any())).thenReturn(answer(VALID));
 
 		service.onRiskLevelChanged(new RiskLevelChangedEvent(STUDENT, RiskLevel.LOW, RiskLevel.HIGH, new BigDecimal("72.00")));
 
@@ -124,16 +128,16 @@ class InsightServiceTest {
 
 	@Test
 	void theModelGetsTheTopDriverInsideTheDataFence() {
-		when(gateway.complete(any())).thenReturn(VALID);
+		when(gateway.complete(any())).thenReturn(answer(VALID));
 
 		service.generate(STUDENT, InsightService.MANUAL);
 
 		ArgumentCaptor<AiGateway.AiRequest> request = ArgumentCaptor.forClass(AiGateway.AiRequest.class);
 		verify(gateway).complete(request.capture());
-		assertThat(request.getValue().userMessage()).startsWith("<student_data>").endsWith("</student_data>")
+		assertThat(request.getValue().turns().getFirst().text()).startsWith("<student_data>").endsWith("</student_data>")
 				.contains("[ABSENCE]").contains("Physics 1").contains("22.5%");
 		assertThat(request.getValue().systemPrompt()).contains("Never change it").contains("mainFactor");
-		assertThat(request.getValue().model()).isEqualTo("gemini-4-hydrogen");
+		assertThat(request.getValue().purpose()).isEqualTo(AiGateway.Purpose.INSIGHT);
 	}
 
 	@Test
@@ -151,7 +155,7 @@ class InsightServiceTest {
 
 	@Test
 	void anAnswerNamingTheWrongMainFactorIsRetriedOnce() {
-		when(gateway.complete(any())).thenReturn(VALID.replace("\"ABSENCE\"", "\"GPA\""), VALID);
+		when(gateway.complete(any())).thenReturn(answer(VALID.replace("\"ABSENCE\"", "\"GPA\"")), answer(VALID));
 
 		service.generate(STUDENT, InsightService.MANUAL);
 
@@ -161,7 +165,7 @@ class InsightServiceTest {
 
 	@Test
 	void twoUnusableAnswersStoreNothing() {
-		when(gateway.complete(any())).thenReturn("I cannot help with that.", VALID.replace("\"ABSENCE\"", "\"GPA\""));
+		when(gateway.complete(any())).thenReturn(answer("I cannot help with that."), answer(VALID.replace("\"ABSENCE\"", "\"GPA\"")));
 
 		service.generate(STUDENT, InsightService.MANUAL);
 
@@ -199,7 +203,7 @@ class InsightServiceTest {
 
 	@Test
 	void anAdvisorCannotAskAgainDuringTheCooldown() {
-		when(gateway.complete(any())).thenReturn(VALID);
+		when(gateway.complete(any())).thenReturn(answer(VALID));
 		service.requestInsight(STUDENT);
 
 		assertThatThrownBy(() -> service.requestInsight(STUDENT))
@@ -225,7 +229,7 @@ class InsightServiceTest {
 	@Test
 	void aLevelChangeDuringARunningJobGetsOneMoreRunAfterIt() {
 		service = newService(properties(true), queued::add);
-		when(gateway.complete(any())).thenReturn(VALID);
+		when(gateway.complete(any())).thenReturn(answer(VALID));
 		RiskLevelChangedEvent event = new RiskLevelChangedEvent(STUDENT, RiskLevel.LOW, RiskLevel.HIGH, BigDecimal.TEN);
 
 		service.onRiskLevelChanged(event);
@@ -246,7 +250,7 @@ class InsightServiceTest {
 		service.requestInsight(STUDENT);
 
 		assertThat(service.getInsight(STUDENT).hasFailed()).isTrue();
-		doReturn(VALID).when(gateway).complete(any());
+		doReturn(answer(VALID)).when(gateway).complete(any());
 		service.requestInsight(STUDENT);
 		assertThat(service.getInsight(STUDENT).hasFailed()).isFalse();
 	}
@@ -279,7 +283,7 @@ class InsightServiceTest {
 	void aLateAnswerForAnOlderScoreIsDiscarded() {
 		AiInsight newer = AiInsight.builder().studentId(STUDENT).sourceComputedAt(COMPUTED.plusSeconds(60)).build();
 		when(insights.findFirstByStudentIdOrderByGeneratedAtDesc(STUDENT)).thenReturn(Optional.of(newer));
-		when(gateway.complete(any())).thenReturn(VALID);
+		when(gateway.complete(any())).thenReturn(answer(VALID));
 
 		service.generate(STUDENT, InsightService.LEVEL_CHANGE);
 

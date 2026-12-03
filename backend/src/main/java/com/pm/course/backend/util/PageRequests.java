@@ -20,6 +20,12 @@ public final class PageRequests {
 	private PageRequests() {
 	}
 
+	/** For queries that order themselves. */
+	public static Pageable unsorted(int page, int size) {
+		int safeSize = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
+		return PageRequest.of(Math.max(0, page), safeSize);
+	}
+
 	public static Pageable of(int page, int size, Sort sort, String idProperty) {
 		int safeSize = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
 		return PageRequest.of(Math.max(0, page), safeSize, sort.and(Sort.by(idProperty)));

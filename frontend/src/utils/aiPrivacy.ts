@@ -1,21 +1,29 @@
-import type { AiStatus } from '../types';
+import type { AiProvider, AiStatus } from '../types';
 
-/** Per user, so another account on the same computer still sees the note. */
+/** Per user, so another account on the same computer still sees the note; v2 names Claude, so it is shown again. */
 export function aiPrivacySeenKey(username: string | undefined) {
-  return `sspms.aiPrivacyNoteSeen.${username || 'anonymous'}`;
+  return `sspms.aiPrivacyNoteSeen.v2.${username || 'anonymous'}`;
 }
 
-const providerNames: Record<string, string> = {
+const providerNames: Record<AiProvider, string> = {
+  CLAUDE: "Anthropic's Claude AI service",
   GEMINI: "Google's Gemini AI service",
   OPENROUTER: 'an external AI service (OpenRouter)',
 };
+
+type Providers = Pick<AiStatus, 'provider' | 'fallbackProvider'>;
+
+/** "Anthropic's Claude AI service (or Google's Gemini AI service when it is unavailable)". */
+export function aiServiceName({ provider, fallbackProvider }: Providers): string {
+  const service = provider ? providerNames[provider] : 'an external AI service';
+  return fallbackProvider ? `${service} (or ${providerNames[fallbackProvider]} when it is unavailable)` : service;
+}
 
 /**
  * What students are told before any of their data reaches an AI provider (decision D4): which service, for which
  * of the features that are on, and what it receives.
  */
-export function aiPrivacyText(status: Pick<AiStatus, 'provider' | 'isInsightsEnabled' | 'isChatEnabled'>): string {
-  const service = (status.provider && providerNames[status.provider]) || 'an external AI service';
+export function aiPrivacyText(status: Providers & Pick<AiStatus, 'isInsightsEnabled' | 'isChatEnabled'>): string {
   const uses = [
     status.isInsightsEnabled ? 'to explain risk scores to your advisor' : null,
     status.isChatEnabled ? 'to answer your questions if you use the assistant' : null,
@@ -25,6 +33,6 @@ export function aiPrivacyText(status: Pick<AiStatus, 'provider' | 'isInsightsEna
     // Advisors' follow-up notes go into the advisor's insight and chats about the student, never into the student's
     + (status.isInsightsEnabled || status.isChatEnabled ? '; for your advisor also their follow-up notes about you' : '')
     + ', not your email or SDU ID.';
-  const freeTier = status.provider === 'GEMINI' ? ' On the free tier Google may use this content to improve its products.' : '';
-  return `SSPMS uses ${service} ${uses || 'for its AI features'}. ${received}${freeTier}`;
+  const freeTier = status.provider === 'GEMINI' || status.fallbackProvider === 'GEMINI' ? ' On Gemini\'s free tier Google may use this content to improve its products.' : '';
+  return `SSPMS uses ${aiServiceName(status)} ${uses || 'for its AI features'}. ${received}${freeTier}`;
 }
