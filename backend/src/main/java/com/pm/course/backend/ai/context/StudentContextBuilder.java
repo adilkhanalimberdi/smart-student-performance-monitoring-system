@@ -98,7 +98,9 @@ public class StudentContextBuilder {
 		if (trimmed.equals(sduStudentId) || trimmed.chars().anyMatch(Character::isDigit)) {
 			return null;
 		}
-		return trimmed.split("\\s+")[0];
+		String first = trimmed.split("\\s+")[0];
+		// It becomes part of the instructions, so only what a name is made of
+		return first.matches("[\\p{L}\\p{M}'’-]{1,40}") ? first : null;
 	}
 
 }

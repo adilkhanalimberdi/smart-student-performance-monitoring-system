@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Talks to an OpenAI-compatible endpoint (Gemini by default, D3) through Spring AI. Logs model, latency and outcome
@@ -31,8 +32,8 @@ import java.util.function.Consumer;
 public class SpringAiGateway implements AiGateway {
 
 	private static final Duration RETRY_AFTER_RATE_LIMIT = Duration.ofMinutes(1);
-	private static final String THOUGHT_START = "<thought>";
-	private static final String THOUGHT_END = "</thought>";
+	private static final Pattern THOUGHT = Pattern.compile("(?is)<thought>.*?(</thought>|$)");
+	private static final Pattern UNTIL_THOUGHT_END = Pattern.compile("(?is)^.*</thought>");
 
 	private final ChatModel chatModel;
 	private final AiProperties properties;
@@ -94,15 +95,15 @@ public class SpringAiGateway implements AiGateway {
 	}
 
 	/**
-	 * Gemma writes its reasoning as {@code <thought>...</thought>} at the start of the answer; it is not for the reader
-	 * and quotes the instructions. Reasoning that never ends leaves no answer.
+	 * Gemma writes its reasoning as {@code <thought>...</thought>} into the answer; it is not for the reader and quotes
+	 * the instructions. Everything up to the last closing tag is dropped, and reasoning that never ends leaves no answer.
 	 */
 	static String withoutThoughts(String text) {
-		if (text == null || !text.stripLeading().startsWith(THOUGHT_START)) {
-			return text;
+		if (text == null) {
+			return null;
 		}
-		int end = text.indexOf(THOUGHT_END);
-		return end < 0 ? "" : withoutThoughts(text.substring(end + THOUGHT_END.length()).strip());
+		String answer = UNTIL_THOUGHT_END.matcher(text).replaceFirst("");
+		return THOUGHT.matcher(answer).replaceAll("").strip();
 	}
 
 	/** Turns provider and network errors into our two AI errors; the provider's message is not kept. */
