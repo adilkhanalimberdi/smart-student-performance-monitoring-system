@@ -29,9 +29,16 @@ function FactValue({ children, isMissing = false }: { children: React.ReactNode;
   return <div className={isMissing ? 'text-xl font-semibold text-fg-subtle' : 'text-xl font-semibold text-fg tabular-nums'}>{children}</div>;
 }
 
-function Breadcrumbs({ lesson, to }: { lesson?: string; to: string }) {
+/** Whose course an advisor is looking at. */
+interface CourseOwner {
+  name: string;
+  url: string;
+}
+
+function Breadcrumbs({ lesson, to, student }: { lesson?: string; to: string; student?: CourseOwner }) {
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-1 mb-3 text-xs text-fg-muted">
+      {student && <><Link to={student.url} className="text-accent no-underline hover:underline">{student.name}</Link><ChevronRight size={12} aria-hidden /></>}
       <Link to={to} className="text-accent no-underline hover:underline">Courses</Link>
       {lesson && <><ChevronRight size={12} aria-hidden /><span className="text-fg truncate" aria-current="page">{lesson}</span></>}
     </nav>
@@ -60,6 +67,7 @@ export function AdvisorCoursePage() {
   const { studentId = '' } = useParams();
   const location = useLocation();
   const coursesUrl = advisorStudentUrl(studentId, 'courses');
+  const dashboard = useLoad(() => advisorService.getStudent(studentId), [studentId]);
   return (
     <CourseView
       key={studentId}
@@ -68,12 +76,13 @@ export function AdvisorCoursePage() {
       loadCourse={ref => advisorService.getCourse(studentId, ref)}
       loadLimits={() => advisorService.getAbsenceLimits(studentId)}
       planUrl={advisorStudentUrl(studentId, 'record')}
+      student={{ name: dashboard.data?.student.fullName ?? 'Student', url: advisorStudentUrl(studentId) }}
     />
   );
 }
 
 /** One course (UX_REDESIGN §3.3): grade, absences against the limit and course risk, then timetable and plan. */
-function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, planUrl }: {
+function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, planUrl, student }: {
   course: CourseRef | null;
   coursesUrl: string;
   loadCourse: (ref: CourseRef) => Promise<CourseDetail>;
@@ -81,6 +90,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
   /** Asks the student's own assistant; advisors have theirs on the student's page. */
   assistantUrl?: (lesson: string) => string;
   planUrl: string;
+  student?: CourseOwner;
 }) {
   const { data, error, loading, reload } = useLoad(
     () => (course ? loadCourse(course) : Promise.resolve(null)),
@@ -92,7 +102,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
   if (!course) {
     return (
       <div>
-        <Breadcrumbs to={coursesUrl} />
+        <Breadcrumbs student={student} to={coursesUrl} />
         <EmptyState title="Course not found" description="This link does not point to a course. Open one from Courses." />
       </div>
     );
@@ -101,7 +111,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
     return (
       <div role="status" aria-live="polite">
         <span className="sr-only">Loading course...</span>
-        <Breadcrumbs lesson={course.lesson} to={coursesUrl} />
+        <Breadcrumbs student={student} lesson={course.lesson} to={coursesUrl} />
         <Skeleton className="h-5 w-64 mb-2" />
         <Skeleton className="h-3 w-48 mb-6" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
@@ -112,7 +122,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
   if (error && !data) {
     return (
       <div>
-        <Breadcrumbs lesson={course.lesson} to={coursesUrl} />
+        <Breadcrumbs student={student} lesson={course.lesson} to={coursesUrl} />
         <ErrorBox message={error} onRetry={reload} />
       </div>
     );
@@ -128,10 +138,10 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
 
   return (
     <div className="fade-in">
-      <Breadcrumbs lesson={data.lesson} to={coursesUrl} />
+      <Breadcrumbs student={student} lesson={data.lesson} to={coursesUrl} />
       <PageHeader
         title={data.lesson}
-        description={[code, termLabel(data.year, data.term), credits, studyPlan?.courseType].filter(Boolean).join(' · ')}
+        description={[student?.name, code, termLabel(data.year, data.term), credits, studyPlan?.courseType].filter(Boolean).join(' · ')}
         actions={<FetchedAt value={data.fetchedAt} />}
       />
 

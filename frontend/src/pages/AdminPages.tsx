@@ -29,7 +29,7 @@ import type {
   UpdateRiskConfigPayload,
 } from '../types';
 import { adminService } from '../service';
-import { toRiskLevel, useLoad, useListParams, usePageInRange, fmtNum, fmtDateTime, datasetNames, datasetError, sduUsable } from '../utils';
+import { toRiskLevel, useLoad, useListParams, usePageInRange, fmtNum, fmtDateTime, datasetNames, datasetError, syncFailureText, sduUsable } from '../utils';
 import { cn } from '../utils/cn';
 import { fmtRelative } from '../utils/format';
 import { paths } from '../routes';
@@ -297,11 +297,6 @@ function AttentionTable({ title, emptyText, query, describe, moreTo }: {
   );
 }
 
-function failedText(student: AdminStudent): string {
-  const what = student.failedDatasets.length > 0 ? ` (${student.failedDatasets.map(name => datasetNames[name]).join(', ')})` : '';
-  return `${student.lastSyncError || 'The sync failed'}${what} · ${fmtRelative(student.lastSyncAt)}`;
-}
-
 /** Admin Overview (UX_REDESIGN §3.8): counters, then who needs attention, with Sync now. */
 export function AdminOverview() {
   const { data: stats, error, loading, reload } = useLoad<AdminOverviewStats>(() => adminService.getOverviewStats());
@@ -349,7 +344,7 @@ export function AdminOverview() {
         title="Last sync failed"
         emptyText="Every student's last sync worked."
         query={{ hasFailedSync: true, sort: 'name' }}
-        describe={failedText}
+        describe={student => `${syncFailureText(student)} · ${fmtRelative(student.lastSyncAt)}`}
         moreTo={paths.adminStudents}
       />
     </div>

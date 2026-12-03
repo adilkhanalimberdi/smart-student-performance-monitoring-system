@@ -51,6 +51,8 @@ class AdminServiceTest {
 	@Mock
 	private SduConnectionRepository sduConnectionRepository;
 	@Mock
+	private SduSyncDatasetRepository sduSyncDatasetRepository;
+	@Mock
 	private RiskThresholdRepository riskThresholdRepository;
 	@Mock
 	private PasswordEncoder passwordEncoder;
