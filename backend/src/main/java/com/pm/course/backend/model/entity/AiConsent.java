@@ -27,6 +27,10 @@ public class AiConsent {
 	@Column(name = "notice_version", nullable = false)
 	private int noticeVersion;
 
+	/** Codes of the services the notice named, comma-separated; a service added later is accepted again. */
+	@Column(nullable = false, length = 64)
+	private String providers;
+
 	/** When the current version was accepted. */
 	@LastModifiedDate
 	@Column(name = "accepted_at", nullable = false)
