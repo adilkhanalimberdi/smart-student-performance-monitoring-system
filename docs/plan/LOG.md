@@ -81,3 +81,8 @@ on that day). #53: the advisor opens a student's course page, schedule and study
 checked in the browser on local data. Documents and the workbook updated; workbook results name the test or the date
 of the hand check, everything else is "Not run". Owner: master stays unprotected (teammates push), no backup, frontend rework later.
 Next: key (O9), model comparison, visual rework, WP-5, WP-6.1/6.2/6.4.
+
+**04.12.26: live Claude, model comparison, prompts.** The owner added the Claude key locally and on the server. Live answers checked
+locally through the app: demo student (Russian, English, Kazakh, prompt injection), an advisor about a student, the
+insight on request; later questions read the prompt cache while the data does not change. D31: Sonnet 5.5 by default, new prompts and a fuller context, reasoning of
+Gemma cut out. An unknown API address now answers 404 instead of 500. Not verified: a live fallback inside the app.
