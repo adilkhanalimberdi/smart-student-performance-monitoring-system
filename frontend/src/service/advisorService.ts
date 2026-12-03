@@ -2,12 +2,17 @@ import apiClient from './api';
 import type {
   ApiResponse,
   Absence,
+  AbsenceLimits,
   AcademicAlert,
   AdvisorInsightState,
   AdvisorStudent,
   AdviseeQuery,
   AlertQuery,
+  CourseDetail,
+  CourseRef,
+  CurriculumCourse,
   Page,
+  ScheduleEntry,
   Dataset,
   Grade,
   Intervention,
@@ -37,6 +42,10 @@ export const advisorService = {
     const response = await apiClient.patch<ApiResponse<Intervention>>(`/advisor/interventions/${id}/resolve`, { outcome });
     return response.data.data;
   },
+  getCourse: (id: string, ref: CourseRef) => get<CourseDetail>(`/advisor/students/${id}/course`, { ...ref }),
+  getAbsenceLimits: (id: string) => get<AbsenceLimits>(`/advisor/students/${id}/absence-limits`),
+  getSchedule: (id: string) => get<Dataset<ScheduleEntry>>(`/advisor/students/${id}/schedule`),
+  getCurriculum: (id: string) => get<Dataset<CurriculumCourse>>(`/advisor/students/${id}/curriculum`),
   getInsight: (id: string) => get<AdvisorInsightState>(`/advisor/students/${id}/insight`),
   /** Starts a new AI insight; it appears in getInsight once written. */
   async requestInsight(id: string): Promise<AdvisorInsightState> {

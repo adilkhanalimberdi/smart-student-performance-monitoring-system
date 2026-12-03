@@ -71,7 +71,7 @@ public final class StudentProfileSpecifications {
 		};
 	}
 
-	/** Connected, with SDU access ending within the reminder window: the same students the overview counts. */
+	/** Connected, with SDU access ending within the monitoring window: the same students the overview counts. */
 	public static Specification<StudentProfile> withAccessEndingSoon(Instant now) {
 		return (root, query, cb) -> {
 			Subquery<UUID> connection = query.subquery(UUID.class);
@@ -79,7 +79,7 @@ public final class StudentProfileSpecifications {
 			connection.select(c.get("userId")).where(
 					cb.equal(c.get("userId"), root.get("userId")),
 					cb.equal(c.get("status"), SduConnectionStatus.CONNECTED),
-					cb.between(c.get("expiresAt"), now, now.plus(SduConnection.EXPIRES_SOON_WINDOW)));
+					cb.between(c.get("expiresAt"), now, now.plus(SduConnection.MONITORING_WINDOW)));
 			return cb.exists(connection);
 		};
 	}

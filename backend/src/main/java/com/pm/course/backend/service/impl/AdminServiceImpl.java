@@ -79,7 +79,7 @@ public class AdminServiceImpl implements AdminService {
 				.sduReconnectNeededCount(sduConnectionRepository.countByStatus(SduConnectionStatus.EXPIRED)
 						+ sduConnectionRepository.countByStatus(SduConnectionStatus.RECONNECT_REQUIRED))
 				.sduExpiringSoonCount(sduConnectionRepository.countByStatusAndExpiresAtBetween(SduConnectionStatus.CONNECTED,
-						Instant.now(), Instant.now().plus(SduConnection.EXPIRES_SOON_WINDOW)))
+						Instant.now(), Instant.now().plus(SduConnection.MONITORING_WINDOW)))
 				.syncFailedCount(sduConnectionRepository.countByLastSyncStatus(SyncStatus.FAILED))
 				.unassignedStudentsCount(studentProfileRepository.countByAdvisorIsNull())
 				.highRiskStudentsCount(studentProfileRepository.countByRiskLevel(RiskLevel.HIGH))

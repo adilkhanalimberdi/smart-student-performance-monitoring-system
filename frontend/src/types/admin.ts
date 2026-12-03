@@ -10,7 +10,7 @@ export interface AdminOverviewStats {
   sduConnectedCount: number;
   sduReconnectNeededCount: number;
   syncFailedCount: number;
-  /** Connected, but SDU access ends within 3 days */
+  /** Connected, but SDU access ends within 7 days */
   sduExpiringSoonCount: number;
   unassignedStudentsCount: number;
   highRiskStudentsCount: number;
@@ -44,6 +44,8 @@ export interface AdminStudent {
   sduStatus: SduConnectionStatus | null;
   lastSyncAt: string | null;
   lastSyncStatus: SyncStatus | null;
+  /** Why the last sync failed, in words; null when it did not. */
+  lastSyncError: string | null;
   syncing: boolean;
   lastSuccessAt: string | null;
   failedDatasets: SduDataset[];
@@ -99,7 +101,7 @@ export interface AdminStudentQuery extends PageParams {
   hasAdvisor?: boolean;
   /** A connection status, or NONE for never connected. */
   sduStatus?: SduConnectionStatus | 'NONE';
-  /** Connected students whose SDU access ends within 3 days. */
+  /** Connected students whose SDU access ends within 7 days. */
   isExpiringSoon?: boolean;
   /** Students whose last sync failed. */
   hasFailedSync?: boolean;

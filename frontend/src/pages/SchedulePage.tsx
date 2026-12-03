@@ -14,14 +14,14 @@ interface Slot {
   end: string;
 }
 
-interface Timetable {
+interface TimetableGrid {
   days: number[];
   slots: Slot[];
   cells: Map<string, ScheduleEntry[]>;
   unscheduled: ScheduleEntry[];
 }
 
-function buildTimetable(entries: ScheduleEntry[]): Timetable {
+function buildTimetable(entries: ScheduleEntry[]): TimetableGrid {
   const cells = new Map<string, ScheduleEntry[]>();
   const slots = new Map<string, Slot>();
   const days = new Set<number>([1, 2, 3, 4, 5]);
@@ -75,22 +75,8 @@ function ClassCell({ entry }: { entry: ScheduleEntry }) {
   );
 }
 
-export function StudentSchedule() {
-  const { data, error, loading, reload } = useLoad(() => studentService.getSchedule());
-  const sdu = useSduStatus(reload);
-  const [retrying, setRetrying] = useState(false);
-  async function retry() {
-    setRetrying(true);
-    try {
-      await studentService.sync();
-    } catch {
-      // The page keeps showing what is missing
-    } finally {
-      setRetrying(false);
-      reload();
-    }
-  }
-  const entries = useMemo(() => data?.items || [], [data]);
+/** Next class, the week as a grid and the courses behind it; shared by the student's Schedule and the advisor's tab. */
+export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
   const timetable = useMemo(() => buildTimetable(entries), [entries]);
   const next = useMemo(() => nextClass(entries), [entries]);
   const today = todayNumber();
@@ -109,6 +95,136 @@ export function StudentSchedule() {
   }, [entries]);
 
   const onlineCount = entries.filter(e => e.isOnline).length;
+
+  return (
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
+        <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">
+            {next?.when === 'Today' ? 'Next class today' : 'Next class'}
+          </div>
+          {next ? (
+            <>
+              <div className="text-[15px] font-semibold text-fg">{next.entry.courseCode || next.entry.courseName}</div>
+              <div className="text-xs text-fg-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <Clock size={11} />
+                  {next.when !== 'Today' && `${next.when}, `}{next.start}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  {next.entry.isOnline ? <Monitor size={11} /> : <MapPin size={11} />}{place(next.entry)}
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="text-xs text-fg-muted">—</div>
+          )}
+        </div>
+        <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">Classes per week</div>
+          <div className="text-[22px] font-semibold text-fg">{entries.length}</div>
+          <div className="text-xs text-fg-muted">{courses.length} courses{onlineCount > 0 ? ` · ${onlineCount} online` : ''}</div>
+        </div>
+        <div className="p-4 sm:px-5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">Today</div>
+          <div className="text-[22px] font-semibold text-fg">
+            {entries.filter(e => dayNumber(e.dayOfWeek) === today).length}
+          </div>
+          <div className="text-xs text-fg-muted">{DAYS[today - 1]}</div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-border rounded-[3px] bg-surface mb-6">
+        <table className="w-full border-collapse table-fixed min-w-[720px]">
+          <thead>
+            <tr>
+              <th className="w-[92px] px-2 py-2 text-left text-[11px] font-semibold text-fg-muted uppercase tracking-wider border-b border-border">
+                Time
+              </th>
+              {timetable.days.map(day => (
+                <th
+                  key={day}
+                  className={cn(
+                    'px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider border-b border-l border-border',
+                    day === today ? 'text-accent bg-accent/5' : 'text-fg-muted'
+                  )}
+                >
+                  {DAYS[day - 1].slice(0, 3)}
+                  {day === today && <span className="ml-1 normal-case font-medium tracking-normal">· today</span>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {timetable.slots.map(slot => {
+              const slotKey = `${slot.start}-${slot.end}`;
+              return (
+                <tr key={slotKey} className="border-b border-border last:border-b-0">
+                  <td className="px-2 py-2 align-top font-mono text-[11px] text-fg-muted whitespace-nowrap">
+                    {slot.start}
+                    {slot.end && <div className="text-fg-subtle">{slot.end}</div>}
+                  </td>
+                  {timetable.days.map(day => {
+                    const items = timetable.cells.get(`${day}|${slotKey}`) || [];
+                    return (
+                      <td key={day} className={cn('p-1.5 align-top border-l border-border', day === today && 'bg-accent/5')}>
+                        <div className="space-y-1">
+                          {items.map((entry, i) => <ClassCell key={i} entry={entry} />)}
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3">Courses This Term</div>
+      <Table headers={['Course', 'Class Types', 'Per Week', 'Teacher']}>
+        {courses.map(c => (
+          <TR key={c.code}>
+            <TD>
+              <div className="font-medium text-fg">{c.code}</div>
+              {c.name && c.name !== c.code && <div className="text-xs text-fg-muted">{c.name}</div>}
+            </TD>
+            <TD muted>{[...c.types].join(', ') || '—'}</TD>
+            <TD mono>{c.weekly}</TD>
+            <TD muted>
+              {c.teachers.size > 0 ? (
+                <span className="inline-flex items-center gap-1"><User size={11} />{[...c.teachers].join(', ')}</span>
+              ) : '—'}
+            </TD>
+          </TR>
+        ))}
+      </Table>
+
+      {timetable.unscheduled.length > 0 && (
+        <p className="text-[11px] text-fg-subtle mt-3">
+          {timetable.unscheduled.length} class(es) have no day or time in SDU and are listed only above.
+        </p>
+      )}
+    </>
+  );
+}
+
+export function StudentSchedule() {
+  const { data, error, loading, reload } = useLoad(() => studentService.getSchedule());
+  const sdu = useSduStatus(reload);
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    setRetrying(true);
+    try {
+      await studentService.sync();
+    } catch {
+      // The page keeps showing what is missing
+    } finally {
+      setRetrying(false);
+      reload();
+    }
+  }
+  const entries = useMemo(() => data?.items || [], [data]);
 
   return (
     <div>
@@ -132,115 +248,7 @@ export function StudentSchedule() {
       ) : entries.length === 0 ? (
         <EmptyState title="No classes scheduled" description="SDU has not returned a schedule for the current term." />
       ) : (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
-            <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">
-                {next?.when === 'Today' ? 'Next class today' : 'Next class'}
-              </div>
-              {next ? (
-                <>
-                  <div className="text-[15px] font-semibold text-fg">{next.entry.courseCode || next.entry.courseName}</div>
-                  <div className="text-xs text-fg-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock size={11} />
-                      {next.when !== 'Today' && `${next.when}, `}{next.start}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      {next.entry.isOnline ? <Monitor size={11} /> : <MapPin size={11} />}{place(next.entry)}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <div className="text-xs text-fg-muted">—</div>
-              )}
-            </div>
-            <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">Classes per week</div>
-              <div className="text-[22px] font-semibold text-fg">{entries.length}</div>
-              <div className="text-xs text-fg-muted">{courses.length} courses{onlineCount > 0 ? ` · ${onlineCount} online` : ''}</div>
-            </div>
-            <div className="p-4 sm:px-5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">Today</div>
-              <div className="text-[22px] font-semibold text-fg">
-                {entries.filter(e => dayNumber(e.dayOfWeek) === today).length}
-              </div>
-              <div className="text-xs text-fg-muted">{DAYS[today - 1]}</div>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto border border-border rounded-[3px] bg-surface mb-6">
-            <table className="w-full border-collapse table-fixed min-w-[720px]">
-              <thead>
-                <tr>
-                  <th className="w-[92px] px-2 py-2 text-left text-[11px] font-semibold text-fg-muted uppercase tracking-wider border-b border-border">
-                    Time
-                  </th>
-                  {timetable.days.map(day => (
-                    <th
-                      key={day}
-                      className={cn(
-                        'px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider border-b border-l border-border',
-                        day === today ? 'text-accent bg-accent/5' : 'text-fg-muted'
-                      )}
-                    >
-                      {DAYS[day - 1].slice(0, 3)}
-                      {day === today && <span className="ml-1 normal-case font-medium tracking-normal">· today</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {timetable.slots.map(slot => {
-                  const slotKey = `${slot.start}-${slot.end}`;
-                  return (
-                    <tr key={slotKey} className="border-b border-border last:border-b-0">
-                      <td className="px-2 py-2 align-top font-mono text-[11px] text-fg-muted whitespace-nowrap">
-                        {slot.start}
-                        {slot.end && <div className="text-fg-subtle">{slot.end}</div>}
-                      </td>
-                      {timetable.days.map(day => {
-                        const items = timetable.cells.get(`${day}|${slotKey}`) || [];
-                        return (
-                          <td key={day} className={cn('p-1.5 align-top border-l border-border', day === today && 'bg-accent/5')}>
-                            <div className="space-y-1">
-                              {items.map((entry, i) => <ClassCell key={i} entry={entry} />)}
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3">Courses This Term</div>
-          <Table headers={['Course', 'Class Types', 'Per Week', 'Teacher']}>
-            {courses.map(c => (
-              <TR key={c.code}>
-                <TD>
-                  <div className="font-medium text-fg">{c.code}</div>
-                  {c.name && c.name !== c.code && <div className="text-xs text-fg-muted">{c.name}</div>}
-                </TD>
-                <TD muted>{[...c.types].join(', ') || '—'}</TD>
-                <TD mono>{c.weekly}</TD>
-                <TD muted>
-                  {c.teachers.size > 0 ? (
-                    <span className="inline-flex items-center gap-1"><User size={11} />{[...c.teachers].join(', ')}</span>
-                  ) : '—'}
-                </TD>
-              </TR>
-            ))}
-          </Table>
-
-          {timetable.unscheduled.length > 0 && (
-            <p className="text-[11px] text-fg-subtle mt-3">
-              {timetable.unscheduled.length} class(es) have no day or time in SDU and are listed only above.
-            </p>
-          )}
-        </>
+        <Timetable entries={entries} />
       )}
     </div>
   );

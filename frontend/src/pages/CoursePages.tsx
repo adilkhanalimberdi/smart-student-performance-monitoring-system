@@ -1,16 +1,17 @@
 import { ChevronRight, Sparkles } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   PageHeader, RiskIndicator, Table, TR, TD, Divider, EmptyState,
   FetchedAt, ErrorBox, Skeleton, TableSkeleton, LimitBar,
 } from '../components';
-import { studentService } from '../service';
+import type { AbsenceLimits, CourseDetail, CourseRef } from '../types';
+import { advisorService, studentService } from '../service';
 import { aiService } from '../service/aiService';
 import { toRiskLevel, useLoad, fmtNum, termLabel } from '../utils';
 import { absenceStatus, courseRiskReason } from '../utils/courses';
 import { fmtPercent } from '../utils/format';
 import { absenceMargin } from '../utils/riskText';
-import { courseRefFromLocation, paths } from '../routes';
+import { advisorStudentUrl, courseRefFromLocation, paths } from '../routes';
 
 const SCHEDULE_HEADERS = ['Day', 'Time', 'Type', 'Room', 'Teacher'];
 const DEFAULT_WARN = 15;
@@ -28,10 +29,10 @@ function FactValue({ children, isMissing = false }: { children: React.ReactNode;
   return <div className={isMissing ? 'text-xl font-semibold text-fg-subtle' : 'text-xl font-semibold text-fg tabular-nums'}>{children}</div>;
 }
 
-function Breadcrumbs({ lesson }: { lesson?: string }) {
+function Breadcrumbs({ lesson, to }: { lesson?: string; to: string }) {
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-1 mb-3 text-xs text-fg-muted">
-      <Link to={paths.studentCourses} className="text-accent no-underline hover:underline">Courses</Link>
+      <Link to={to} className="text-accent no-underline hover:underline">Courses</Link>
       {lesson && <><ChevronRight size={12} aria-hidden /><span className="text-fg truncate" aria-current="page">{lesson}</span></>}
     </nav>
   );
@@ -39,21 +40,59 @@ function Breadcrumbs({ lesson }: { lesson?: string }) {
 
 // ---- Course detail ----
 
-/** One course (UX_REDESIGN §3.3): grade, absences against the limit and course risk, then timetable and plan. */
+/** The student's own course page. */
 export function CourseDetailPage() {
   const location = useLocation();
-  const course = courseRefFromLocation(location.pathname, location.search);
+  return (
+    <CourseView
+      course={courseRefFromLocation(location.pathname, location.search)}
+      coursesUrl={paths.studentCourses}
+      loadCourse={studentService.getCourse}
+      loadLimits={studentService.getAbsenceLimits}
+      assistantUrl={lesson => `${paths.studentAssistant}?ask=${encodeURIComponent(`What should I do in ${lesson} this term?`)}`}
+      planUrl={`${paths.studentRecord}?tab=plan`}
+    />
+  );
+}
+
+/** The same page for an advisor's student (US11 scenario 3). */
+export function AdvisorCoursePage() {
+  const { studentId = '' } = useParams();
+  const location = useLocation();
+  const coursesUrl = advisorStudentUrl(studentId, 'courses');
+  return (
+    <CourseView
+      key={studentId}
+      course={courseRefFromLocation(location.pathname, location.search, coursesUrl)}
+      coursesUrl={coursesUrl}
+      loadCourse={ref => advisorService.getCourse(studentId, ref)}
+      loadLimits={() => advisorService.getAbsenceLimits(studentId)}
+      planUrl={advisorStudentUrl(studentId, 'record')}
+    />
+  );
+}
+
+/** One course (UX_REDESIGN §3.3): grade, absences against the limit and course risk, then timetable and plan. */
+function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, planUrl }: {
+  course: CourseRef | null;
+  coursesUrl: string;
+  loadCourse: (ref: CourseRef) => Promise<CourseDetail>;
+  loadLimits: () => Promise<AbsenceLimits>;
+  /** Asks the student's own assistant; advisors have theirs on the student's page. */
+  assistantUrl?: (lesson: string) => string;
+  planUrl: string;
+}) {
   const { data, error, loading, reload } = useLoad(
-    () => (course ? studentService.getCourse(course) : Promise.resolve(null)),
+    () => (course ? loadCourse(course) : Promise.resolve(null)),
     [course?.lesson, course?.year, course?.term]
   );
-  const limits = useLoad(() => studentService.getAbsenceLimits());
+  const limits = useLoad(loadLimits);
   const ai = useLoad(() => aiService.getStatus());
 
   if (!course) {
     return (
       <div>
-        <Breadcrumbs />
+        <Breadcrumbs to={coursesUrl} />
         <EmptyState title="Course not found" description="This link does not point to a course. Open one from Courses." />
       </div>
     );
@@ -62,7 +101,7 @@ export function CourseDetailPage() {
     return (
       <div role="status" aria-live="polite">
         <span className="sr-only">Loading course...</span>
-        <Breadcrumbs lesson={course.lesson} />
+        <Breadcrumbs lesson={course.lesson} to={coursesUrl} />
         <Skeleton className="h-5 w-64 mb-2" />
         <Skeleton className="h-3 w-48 mb-6" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
@@ -73,7 +112,7 @@ export function CourseDetailPage() {
   if (error && !data) {
     return (
       <div>
-        <Breadcrumbs lesson={course.lesson} />
+        <Breadcrumbs lesson={course.lesson} to={coursesUrl} />
         <ErrorBox message={error} onRetry={reload} />
       </div>
     );
@@ -86,11 +125,10 @@ export function CourseDetailPage() {
   const code = studyPlan?.courseCode || data.schedule.find(s => s.courseCode)?.courseCode;
   const credits = [grade?.credits != null ? `${fmtNum(grade.credits)} credits` : null, grade?.ects != null ? `${fmtNum(grade.ects)} ECTS` : null]
     .filter(Boolean).join(' · ');
-  const question = `What should I do in ${data.lesson} this term?`;
 
   return (
     <div className="fade-in">
-      <Breadcrumbs lesson={data.lesson} />
+      <Breadcrumbs lesson={data.lesson} to={coursesUrl} />
       <PageHeader
         title={data.lesson}
         description={[code, termLabel(data.year, data.term), credits, studyPlan?.courseType].filter(Boolean).join(' · ')}
@@ -141,9 +179,9 @@ export function CourseDetailPage() {
         </Fact>
       </div>
 
-      {ai.data?.isChatEnabled && (
+      {assistantUrl && ai.data?.isChatEnabled && (
         <Link
-          to={`${paths.studentAssistant}?ask=${encodeURIComponent(question)}`}
+          to={assistantUrl(data.lesson)}
           className="inline-flex items-center gap-1.5 mb-8 text-xs text-accent no-underline hover:underline"
         >
           <Sparkles size={13} aria-hidden /> Ask the assistant about this course
@@ -184,10 +222,10 @@ export function CourseDetailPage() {
           </dd>
         </dl>
       ) : (
-        <EmptyState title="Not in your study plan" description="SDU's curriculum has no entry matching this course." />
+        <EmptyState title="Not in the study plan" description="SDU's curriculum has no entry matching this course." />
       )}
-      <Link to={`${paths.studentRecord}?tab=plan`} className="text-xs text-accent no-underline hover:underline">
-        Open your full study plan
+      <Link to={planUrl} className="text-xs text-accent no-underline hover:underline">
+        Open the full study plan
       </Link>
     </div>
   );
