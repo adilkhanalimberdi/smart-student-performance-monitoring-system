@@ -84,8 +84,12 @@ public class SduConnection {
 	}
 
 	public boolean expiresSoon(Instant now) {
+		return expiresWithin(EXPIRES_SOON_WINDOW, now);
+	}
+
+	public boolean expiresWithin(Duration window, Instant now) {
 		return status == SduConnectionStatus.CONNECTED && expiresAt != null
-				&& expiresAt.isAfter(now) && expiresAt.isBefore(now.plus(EXPIRES_SOON_WINDOW));
+				&& expiresAt.isAfter(now) && expiresAt.isBefore(now.plus(window));
 	}
 
 }

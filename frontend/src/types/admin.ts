@@ -44,8 +44,8 @@ export interface AdminStudent {
   sduStatus: SduConnectionStatus | null;
   lastSyncAt: string | null;
   lastSyncStatus: SyncStatus | null;
-  /** Why the last sync failed, in words; null when it did not. */
-  lastSyncError: string | null;
+  /** Error code of every dataset that is failing. */
+  datasetErrors: Partial<Record<SduDataset, string>>;
   syncing: boolean;
   lastSuccessAt: string | null;
   failedDatasets: SduDataset[];

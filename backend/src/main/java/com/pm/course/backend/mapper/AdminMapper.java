@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class AdminMapper {
@@ -29,7 +30,8 @@ public class AdminMapper {
 				.build();
 	}
 
-	public AdminStudentResponse toStudentResponse(StudentProfile profile, SduConnection connection, boolean syncing) {
+	public AdminStudentResponse toStudentResponse(StudentProfile profile, SduConnection connection, Map<String, String> datasetErrors,
+												boolean syncing) {
 		User user = profile.getUser();
 		User advisor = profile.getAdvisor();
 		return AdminStudentResponse.builder()
@@ -47,12 +49,12 @@ public class AdminMapper {
 				.sduStatus(connection != null ? connection.getStatus() : null)
 				.lastSyncAt(connection != null ? connection.getLastSyncAt() : null)
 				.lastSyncStatus(connection != null ? connection.getLastSyncStatus() : null)
-				.lastSyncError(connection != null ? connection.getLastSyncError() : null)
+				.datasetErrors(datasetErrors)
 				.syncing(syncing)
 				.lastSuccessAt(connection != null ? connection.getLastSuccessAt() : null)
 				.failedDatasets(failedDatasets(connection))
 				.sduExpiresAt(connection != null ? connection.getExpiresAt() : null)
-				.sduExpiresSoon(connection != null && connection.expiresSoon(Instant.now()))
+				.sduExpiresSoon(connection != null && connection.expiresWithin(SduConnection.MONITORING_WINDOW, Instant.now()))
 				.build();
 	}
 

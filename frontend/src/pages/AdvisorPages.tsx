@@ -187,30 +187,61 @@ function freshnessNote(sdu: SduStatus): string | null {
   return null;
 }
 
-/** The student's timetable, as they see it (US11). */
-function AdvisorSchedule({ studentId, sdu }: { studentId: string; sdu: SduStatus }) {
-  const schedule = useLoad(() => advisorService.getSchedule(studentId), [studentId]);
-  if (schedule.loading && !schedule.data) return <LoadingBox label="Loading schedule..." headers={['Course', 'Class Types', 'Per Week', 'Teacher']} />;
-  if (schedule.error) return <ErrorBox message={schedule.error} onRetry={schedule.reload} />;
+/** Data of one student, read again when a sync finishes; an empty answer from before that sync counts as loading. */
+function useLoadAfterSync<T>(load: () => Promise<T>, studentId: string, sdu: SduStatus) {
+  const { lastSyncAt } = sdu;
+  const result = useLoad(() => load().then(data => ({ data, lastSyncAt })), [studentId, lastSyncAt]);
+  const isFromBefore = result.data?.lastSyncAt !== lastSyncAt;
+  return {
+    data: result.data?.data ?? null,
+    error: result.error,
+    isLoading: !result.error && (result.loading || isFromBefore),
+    reload: result.reload,
+  };
+}
+
+/** The student's timetable, as they see it (US11). It is read again when a sync finishes. */
+export function AdvisorSchedule({ studentId, sdu }: { studentId: string; sdu: SduStatus }) {
+  const schedule = useLoadAfterSync(() => advisorService.getSchedule(studentId), studentId, sdu);
   const entries = schedule.data?.items ?? [];
-  if (entries.length > 0) return <Timetable entries={entries} />;
+  if (entries.length === 0 && (schedule.isLoading || sduPending(sdu))) {
+    return <LoadingBox label="Loading schedule..." headers={['Course', 'Class Types', 'Per Week', 'Teacher']} />;
+  }
+  if (schedule.error) return <ErrorBox message={schedule.error} onRetry={schedule.reload} />;
+  if (entries.length > 0) {
+    return (
+      <>
+        <div className="mb-3"><FetchedAt value={schedule.data?.fetchedAt} /></div>
+        <Timetable entries={entries} />
+      </>
+    );
+  }
   if (sduFailed(sdu, 'schedule')) return <SduUnavailable what="the schedule" />;
   return sduDatasetReady(sdu, 'schedule')
     ? <EmptyState title="No classes scheduled" description="SDU has not returned a schedule for the current term." />
     : <SduNotReady />;
 }
 
-/** The study plan under the transcript; nothing when SDU has none for the student. */
-function AdvisorStudyPlan({ studentId }: { studentId: string }) {
-  const plan = useLoad(() => advisorService.getCurriculum(studentId), [studentId]);
-  if (plan.error) return <ErrorBox message={plan.error} onRetry={plan.reload} />;
-  if (!plan.data?.items.length) return null;
-  return (
-    <section className="mt-8">
-      <SectionTitle>Study plan</SectionTitle>
-      <StudyPlan courses={plan.data.items} />
-    </section>
-  );
+/** The study plan under the transcript. */
+export function AdvisorStudyPlan({ studentId, sdu }: { studentId: string; sdu: SduStatus }) {
+  const plan = useLoadAfterSync(() => advisorService.getCurriculum(studentId), studentId, sdu);
+  const courses = plan.data?.items ?? [];
+
+  let body;
+  if (courses.length === 0 && (plan.isLoading || sduPending(sdu))) {
+    body = <LoadingBox label="Loading study plan..." headers={['Code', 'Course', 'ECTS', 'Type', 'Status']} />;
+  } else if (plan.error) {
+    body = <ErrorBox message={plan.error} onRetry={plan.reload} />;
+  } else if (courses.length > 0) {
+    body = <><div className="mb-3"><FetchedAt value={plan.data?.fetchedAt} /></div><StudyPlan courses={courses} /></>;
+  } else if (sduFailed(sdu, 'curriculum')) {
+    body = <SduUnavailable what="the study plan" />;
+  } else {
+    body = sduDatasetReady(sdu, 'curriculum')
+      ? <EmptyState title="No study plan" description="SDU returned no courses for the student's curriculum." />
+      : <SduNotReady />;
+  }
+  return <section className="mt-8"><SectionTitle>Study plan</SectionTitle>{body}</section>;
 }
 
 function SectionTitle({ children }: { children: string }) {
@@ -339,7 +370,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
           : <TranscriptTable items={transcript.data?.items || []} />
       )}
 
-      {tab === 'Record' && <AdvisorStudyPlan studentId={studentId} />}
+      {tab === 'Record' && <AdvisorStudyPlan studentId={studentId} sdu={sdu} />}
 
       {tab === 'Schedule' && <AdvisorSchedule studentId={studentId} sdu={sdu} />}
     </div>

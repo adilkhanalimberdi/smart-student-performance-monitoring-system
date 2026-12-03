@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -213,13 +214,15 @@ class ListQueriesIntegrationTest {
 				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(8, ChronoUnit.DAYS)).build());
 		StudentProfile failed = student("Hamit Failed " + tag, "210007", advisor, "20.00", RiskLevel.LOW, true);
 		connections.save(SduConnection.builder().user(failed.getUser()).status(SduConnectionStatus.CONNECTED).accessTokenEnc("enc")
-				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(30, ChronoUnit.DAYS)).lastSyncStatus(SyncStatus.FAILED)
-				.lastSyncError("SDU did not answer in time").build());
+				.connectedAt(Instant.now()).expiresAt(Instant.now().plus(30, ChronoUnit.DAYS)).lastSyncStatus(SyncStatus.FAILED).build());
+		datasets.save(SduSyncDataset.builder().id(new SduSyncDatasetId(failed.getUserId(), "grades")).lastAttemptAt(Instant.now())
+				.errorCode("timeout").consecutiveFailures(1).build());
 
 		assertThat(adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, true, false, "name", 0, 20)).getContent())
-				.extracting("fullName").containsExactly("Gulnar Ending " + tag);
+				.as("the row flag agrees with the filter: 6 days is inside the admin's 7-day window")
+				.extracting("fullName", "sduExpiresSoon").containsExactly(tuple("Gulnar Ending " + tag, true));
 		assertThat(adminService.getStudents(new AdminStudentFilter(tag, null, null, null, false, false, true, "name", 0, 20)).getContent())
-				.extracting("fullName", "lastSyncError").containsExactly(tuple("Hamit Failed " + tag, "SDU did not answer in time"));
+				.extracting("fullName", "datasetErrors").containsExactly(tuple("Hamit Failed " + tag, Map.of("grades", "timeout")));
 	}
 
 	@Test
