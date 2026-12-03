@@ -115,7 +115,7 @@ class AssistantServiceTest {
 		conversation = AiConversation.builder().id(UUID.randomUUID()).ownerId(STUDENT).studentId(STUDENT).title("New conversation").build();
 		when(conversations.findByIdAndOwnerId(conversation.getId(), STUDENT)).thenReturn(Optional.of(conversation));
 		when(conversations.findByIdAndOwnerId(any(), eq(ADVISOR))).thenReturn(Optional.empty());
-		when(consents.findById(STUDENT)).thenReturn(Optional.of(AiConsent.builder().userId(STUDENT).noticeVersion(2).build()));
+		when(consents.findById(STUDENT)).thenReturn(Optional.of(AiConsent.builder().userId(STUDENT).noticeVersion(2).providers("GEMINI").build()));
 		when(transactions.execute(any())).thenAnswer(call -> ((TransactionCallback<Object>) call.getArgument(0)).doInTransaction(mock(TransactionStatus.class)));
 		doAnswer(call -> {
 			((Consumer<TransactionStatus>) call.getArgument(0)).accept(mock(TransactionStatus.class));
@@ -304,7 +304,7 @@ class AssistantServiceTest {
 
 	@Test
 	void aChangedNoticeIsAcceptedAgain() {
-		AiConsent old = AiConsent.builder().userId(STUDENT).noticeVersion(1).build();
+		AiConsent old = AiConsent.builder().userId(STUDENT).noticeVersion(1).providers("").build();
 		when(consents.findById(STUDENT)).thenReturn(Optional.of(old));
 		assertThat(service.hasConsent(STUDENT)).isFalse();
 
@@ -399,7 +399,7 @@ class AssistantServiceTest {
 
 	@Test
 	void aRetryNeedsTheCurrentNoticeToo() {
-		when(consents.findById(STUDENT)).thenReturn(Optional.of(AiConsent.builder().userId(STUDENT).noticeVersion(1).build()));
+		when(consents.findById(STUDENT)).thenReturn(Optional.of(AiConsent.builder().userId(STUDENT).noticeVersion(1).providers("").build()));
 
 		assertThatThrownBy(() -> service.retry(student, conversation.getId(), UUID.randomUUID()))
 				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.CONSENT_REQUIRED));
@@ -424,6 +424,23 @@ class AssistantServiceTest {
 		assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Hi", null))
 				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.LIMIT_REACHED));
 		verifyNoInteractions(gateway);
+	}
+
+	@Test
+	void aServiceAddedLaterIsAskedAboutAgain() {
+		assertThat(service.hasConsent(STUDENT)).as("accepted while only Gemini answered").isTrue();
+
+		service = new AssistantService(
+				new AiProperties("key", "", "gemini-4-hydrogen", "", true, true, null, null, null, null,
+						new AiProperties.Claude("claude-key", "", "", "", null, null, "")),
+				new AssistantProperties(20, 2500, 40, 150, 500), gateway, contextBuilder, conversations, messages, consents, usage,
+				advisorService, transactions, queued::add, clock);
+
+		assertThat(service.hasConsent(STUDENT)).isFalse();
+		assertThatThrownBy(() -> service.ask(student, conversation.getId(), "Hi", null))
+				.isInstanceOfSatisfying(AssistantException.class, ex -> assertThat(ex.getCode()).isEqualTo(AssistantException.CONSENT_REQUIRED));
+		service.consent(STUDENT);
+		assertThat(service.hasConsent(STUDENT)).isTrue();
 	}
 
 	@Test
