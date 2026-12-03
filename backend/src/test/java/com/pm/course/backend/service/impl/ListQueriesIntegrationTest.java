@@ -1,5 +1,6 @@
 package com.pm.course.backend.service.impl;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import java.time.LocalDate;
 import org.springframework.data.domain.PageRequest;
@@ -7,6 +8,8 @@ import com.pm.course.backend.dto.request.AdminStudentFilter;
 import com.pm.course.backend.dto.request.AdminUserFilter;
 import com.pm.course.backend.dto.request.AdviseeFilter;
 import com.pm.course.backend.dto.response.AdvisorStudentResponse;
+import com.pm.course.backend.dto.response.CourseDetailResponse;
+import com.pm.course.backend.exception.ResourceNotFoundException;
 import com.pm.course.backend.model.entity.*;
 import com.pm.course.backend.model.enums.RiskLevel;
 import com.pm.course.backend.model.enums.SduConnectionStatus;
@@ -59,6 +62,9 @@ class ListQueriesIntegrationTest {
 	@Autowired private SduSyncDatasetRepository datasets;
 	@Autowired private RiskScoreSnapshotRepository snapshots;
 	@Autowired private StudentAttendanceRepository attendance;
+	@Autowired private StudentGradeRepository grades;
+	@Autowired private ScheduleEntryRepository schedule;
+	@Autowired private CurriculumCourseRepository curriculum;
 	@Autowired private AcademicAlertRepository alerts;
 	@Autowired private AdvisorService advisorService;
 	@Autowired private AdminService adminService;
@@ -281,6 +287,35 @@ class ListQueriesIntegrationTest {
 		assertThat(studentDataService.getAlertPage(owner, null, 1, 20).getContent()).hasSize(5);
 		assertThat(studentDataService.getAlertPage(owner, null, 0, 20).getContent().getFirst().title()).isEqualTo("Alert 0");
 		assertThat(studentDataService.getAlertPage(owner, false, 0, 100).getTotalElements()).isEqualTo(12);
+	}
+
+	@Test
+	void theCoursePageBringsGradeAbsencesTimetableAndPlanTogether() {
+		UUID id = student("Course Page " + tag, "210011", advisor, "20.00", RiskLevel.LOW, true).getUserId();
+		Instant now = Instant.now();
+		grades.save(StudentGrade.builder().studentId(id).year(2026).term(1).lesson("Databases").grade(new BigDecimal("82.00"))
+				.credits(new BigDecimal("3.00")).fetchedAt(now).build());
+		attendance.save(StudentAttendance.builder().studentId(id).year(2026).term(1).lesson("Databases")
+				.absencePercent(new BigDecimal("12.50")).fetchedAt(now).build());
+		attendance.save(StudentAttendance.builder().studentId(id).year(2026).term(1).lesson("Physics")
+				.absencePercent(new BigDecimal("5.00")).fetchedAt(now).build());
+		schedule.save(ScheduleEntry.builder().studentId(id).courseCode("INF 202").courseName("DATABASES").dayOfWeek("Monday")
+				.startTime("10:00").endTime("10:50").fetchedAt(now).build());
+		curriculum.save(CurriculumCourse.builder().studentId(id).courseCode("INF 202").courseName("Database Systems").semester(3)
+				.fetchedAt(now).build());
+
+		CourseDetailResponse course = studentDataService.getCourseDetail(id, "databases", null, null);
+		assertThat(course.grade().grade()).isEqualByComparingTo("82");
+		assertThat(course.grade().credits()).isEqualByComparingTo("3");
+		assertThat(course.absencePercent()).isEqualByComparingTo("12.5");
+		assertThat(course.schedule()).extracting("startTime").containsExactly("10:00");
+		assertThat(course.studyPlan().courseCode()).as("linked through the timetable's course code").isEqualTo("INF 202");
+
+		CourseDetailResponse ungraded = studentDataService.getCourseDetail(id, "Physics", null, null);
+		assertThat(ungraded.grade()).isNull();
+		assertThat(ungraded.absencePercent()).isEqualByComparingTo("5");
+		assertThatThrownBy(() -> studentDataService.getCourseDetail(id, "Chemistry", null, null))
+				.isInstanceOf(ResourceNotFoundException.class);
 	}
 
 	@Test
