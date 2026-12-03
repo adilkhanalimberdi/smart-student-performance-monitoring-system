@@ -16,13 +16,17 @@ A student signs in with their **SDU portal account**. SSPMS then pulls their gra
 schedule, transcript and study plan from **SDU Platform** and keeps them up to date.
 From that data it computes a transparent, formula-based **risk score** (no machine learning) and shows:
 
-- **Students:** a dashboard with risk status, GPA, current-term courses (grade and absences), risk trend,
-  weekly timetable, grades by term, a page per course, absence limits per course, transcript and study plan,
-  and alerts.
-- **Academic advisors:** their assigned students sorted by risk, each student's full picture, and alerts when
-  a student's risk level rises.
-- **Administrators:** the student roster with SDU connection state and per-dataset sync details, advisor
-  assignment, staff accounts and the risk formula settings.
+- **Students:** a home page that says the risk level, its main reason and what to do next; courses with grades,
+  absences and the limit, a page per course, weekly timetable, transcript with GPA per semester, study plan,
+  notifications, and an AI assistant that answers questions about their own data.
+- **Academic advisors:** their assigned students sorted by risk with search and filters, each student's full
+  picture (courses, schedule, record), an AI explanation of the risk with one next step, a log of follow-ups
+  (interventions) from open to resolved, alerts, and the assistant about one assigned student.
+- **Administrators:** an overview with counters and who needs attention (access ending within 7 days, failed
+  syncs with the reason), the student roster with SDU state, advisor assignment, staff accounts and the risk
+  formula settings.
+
+The AI only explains numbers SSPMS already has. It never computes or changes the risk score.
 
 No academic data is typed in by hand. Earlier sprints planned a manual teacher gradebook; that model was
 replaced in October 2026 when SDU Platform's API became available (see [sprints/README.md](sprints/README.md)).
@@ -90,12 +94,26 @@ progress (letter `IP`), and SDU sends no PF either until assessments are entered
 grade component covers only the courses that already have a total and the risk rests mostly on absences and
 GPA. The default cutoffs follow SDU's letter scale: below 50 is F (critical), below 70 is under C+ (warning).
 
+## AI: risk insight and assistant
+
+- **Models:** Claude (Anthropic) through the official Java SDK answers when `ANTHROPIC_API_KEY` is set. Google Gemini
+  through Spring AI is the fallback when Claude is down, too slow or at its limit, and the only provider when there
+  is no Claude key. A refusal by Claude is final and never sent to the fallback.
+- **Risk insight:** written in the background when a sync changes a student's level, or on the advisor's request. It
+  explains the stored score, must name its real main factor and is rejected otherwise.
+- **Assistant:** the question is stored, the answer is written in the background and saved as it grows; the page polls,
+  so no long connection has to survive the proxies. One question at a time per conversation.
+- **Privacy:** nothing is sent before the user accepts the notice that names the services; a service added later is
+  asked about again. Names, emails and SDU ids are not sent (only the first name in a student's own chat). Prompts
+  and answers are never logged. Conversations are visible to their owner only.
+- **Limits:** questions per user and day, a daily total for all users, and a daily number of insights.
+
 ## Tech stack
 
 - **Backend:** Java 21, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA, Flyway, PostgreSQL 16,
-  MapStruct, Lombok, Spring `RestClient` for SDU Platform, Spring AI (OpenAI-compatible API via OpenRouter)
-  for the AI risk insights planned in Sprint 6.
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, axios, recharts, lucide-react.
+  MapStruct, Lombok, Spring `RestClient` for SDU Platform, the Anthropic
+  Java SDK (Claude) and Spring AI (Gemini, OpenAI-compatible) for the AI features.
+- **Frontend:** React 19, TypeScript, Vite, React Router, Tailwind CSS 4, axios, recharts, lucide-react; Vitest.
 - **Delivery:** Docker images built and pushed to GHCR by GitHub Actions on `master`, deployed over SSH.
 
 ## Project structure
@@ -103,8 +121,9 @@ GPA. The default cutoffs follow SDU's letter scale: below 50 is F (critical), be
 ```
 backend/                Spring Boot API (context path /api/v1)
   .../integration/sdu   SDU Platform client, PKCE, token encryption, response mapping
+  .../ai                Claude and Gemini gateways, insight, assistant chat, context sent to the model
   .../service/impl      sign-in, sync, risk, student/advisor/admin services, nightly scheduler
-  .../resources/db/migration   Flyway migrations V1-V7
+  .../resources/db/migration   Flyway migrations V1-V13
 frontend/               React single-page app
 docs/                   ERD, user stories workbook, QA notes
 sprints/                sprint plans and status
@@ -118,18 +137,19 @@ All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "dat
 shape: `{ "statusCode", "message", "errors" (validation errors per field), "code", "details" }`, where `code` is
 a machine-readable reason (e.g. `ACCOUNT_LOCKED`) and `details` holds its values (e.g. `retryAfterSeconds`).
 Lists are paged: `?page` (from 0) and `?size` (default 20, max 100) return `{ "content": [...], "page": { "size",
-"number", "totalElements", "totalPages" } }`. Search and filters run in the database: `/advisor/students?q&level&stale&sort=risk|name`,
-`/admin/students?q&advisorId&advisor=none&sduStatus&sort`, `/admin/users?q&role&active`, `/student/alerts` and
-`/advisor/alerts` with `?unread=true`.
+"number", "totalElements", "totalPages" } }`. Search and filters run in the database: `/advisor/students?search&level&isDataStale&sort=risk|name`,
+`/admin/students?search&advisorId&hasAdvisor&sduStatus&isExpiringSoon&hasFailedSync&sort`,
+`/admin/users?search&role&isActive`, `/student/alerts` and `/advisor/alerts` with `?isRead=false`.
 
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/login` (staff), `POST /auth/refresh`, `GET /auth/sdu/authorize`, `GET /auth/sdu/callback`, `POST /auth/sdu/exchange` |
 | Student (own data) | `GET /student/dashboard`, `/periods`, `/grades?year&term`, `/absences?year&term`, `/absence-limits`, `/course?lesson&year&term`, `/schedule`, `/transcript`, `/curriculum`, `/alerts`, `/sdu`; `POST /student/sdu/sync`, `POST /student/sdu/disconnect` |
-| Advisor (assigned students only) | `GET /advisor/students`, `/advisor/alerts`, `/advisor/students/{id}`, `.../grades`, `.../absences`, `.../transcript`, `GET/POST .../insight` (AI risk insight, US18) |
+| Advisor (assigned students only) | `GET /advisor/students`, `/advisor/alerts`, `/advisor/students/{id}`, `.../grades`, `.../absences`, `.../transcript`, `.../curriculum`, `.../schedule`, `.../course?lesson&year&term`, `.../absence-limits`, `GET/POST .../insight` (AI risk insight, US18), `GET/POST .../interventions`; `GET /advisor/interventions`, `PATCH /advisor/interventions/{id}/resolve` |
+| Assistant (student, advisor; own conversations only) | `GET/POST /assistant/consent`, `GET/POST/DELETE /assistant/conversations`, `DELETE /assistant/conversations/{id}`, `GET/POST .../messages` (202, answer in the background), `POST .../messages/{messageId}/retry`, `GET /assistant/suggestions` |
 | AI | `GET /ai/status` (which AI features are on, any signed-in user) |
 | Student, advisor | `GET /alerts/unread-count`, `PATCH /alerts/{id}/read`, `POST /alerts/read-all` (own alerts only) |
-| Admin | `GET /admin/overview`, `GET/POST /admin/users`, `PATCH /admin/users/{id}/toggle-status`, `POST /admin/users/{id}/reset-password`, `GET /admin/students`, `PATCH /admin/students/{id}/advisor`, `GET /admin/students/{id}/sdu`, `POST /admin/students/{id}/sync`, `GET/PUT /admin/risk-config` |
+| Admin | `GET /admin/overview`, `GET/POST /admin/users`, `PATCH /admin/users/{id}`, `PATCH /admin/users/{id}/toggle-status`, `POST /admin/users/{id}/reset-password`, `GET /admin/students`, `PATCH /admin/students/{id}/advisor`, `GET /admin/students/{id}/sdu`, `POST /admin/students/{id}/sync`, `GET/PUT /admin/risk-config` |
 | Users | `GET /users/me`, `POST /users/me/password` (staff), `GET /users/{id}` (admin) |
 
 ## Running locally
@@ -179,11 +199,15 @@ new registration and students must sign in again.
 - The frontend nginx sends security headers and a Content-Security-Policy (`frontend/security-headers.conf`):
   scripts only from the site itself, styles and fonts also from Google Fonts. The CSP carries a per-request nonce
   so the bot-detection script Cloudflare injects into HTML pages keeps working. HSTS is left to Cloudflare.
-- AI features (risk insight, assistant) are on only when `AI_MODEL_API_KEY` and `AI_MODEL_ID` are both set;
-  without them the app runs with AI hidden and `GET /api/v1/ai/status` says so. The endpoint is Google Gemini's
-  OpenAI-compatible API by default, or OpenRouter when the model id looks like `vendor/model`; `AI_BASE_URL`
-  overrides both. Optional: `AI_INSIGHT_MODEL_ID` (default: the chat model), `AI_INSIGHTS_ENABLED` and
-  `AI_CHAT_ENABLED` (release flags; insights default `true`, chat `false` until the assistant ships). Prompts and answers are never logged.
+- AI features are on when `ANTHROPIC_API_KEY` is set (Claude) or `AI_MODEL_API_KEY` and `AI_MODEL_ID` are both set
+  (Gemini; the fallback when both are). Without either the app runs with AI hidden and `GET /api/v1/ai/status` says so.
+  - Claude: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_CHAT_EFFORT` (`low`), `ANTHROPIC_INSIGHT_EFFORT`
+    (`medium`). The container gets the key only if the production compose file passes it, e.g.
+    `ANTHROPIC_API_KEY: ${SPMS_ANTHROPIC_API_KEY:-}` under the backend's `environment`.
+  - Gemini: its OpenAI-compatible API by default, or OpenRouter when the model id looks like `vendor/model`;
+    `AI_BASE_URL` overrides both, `AI_INSIGHT_MODEL_ID` sets another model for insights.
+  - Flags and limits: `AI_INSIGHTS_ENABLED`, `AI_CHAT_ENABLED` (both `true`), `AI_STUDENT_DAILY_QUESTIONS` (40),
+    `AI_ADVISOR_DAILY_QUESTIONS` (150), `AI_TOTAL_DAILY_QUESTIONS` (500), `AI_INSIGHT_DAILY_MAX` (200).
 - Password sign-in (staff) is protected against guessing: a username is locked for
   `APP_AUTH_LOCKOUT_DURATION` (default `15m`) after `APP_AUTH_MAX_FAILED_ATTEMPTS` (default `5`) consecutive
   failures. After `APP_AUTH_MAX_FAILED_LOGINS_PER_MINUTE` (default `30`) failed sign-ins in one minute, usernames
@@ -195,9 +219,9 @@ new registration and students must sign in again.
 
 - Backend: `cd backend && mvn test`. SDU Platform is mocked (MockRestServiceServer / Mockito); no real
   credentials are used. Covers the OAuth flow (denied consent, wrong/replayed/expired state, wrong PKCE
-  verifier, two students isolated), sync failure handling, the risk formula and admin rules.
-  `SduSyncIntegrationTest` runs the sync against a real PostgreSQL in Testcontainers and needs a running
-  Docker engine.
+  verifier, two students isolated), sync failure handling, the risk formula, admin rules, and the AI
+  gateways against local servers that answer like Anthropic and Gemini.
+  The `*IntegrationTest` classes run against a real PostgreSQL in Testcontainers and need a running Docker engine.
 - Frontend: `cd frontend && npm run lint && npm run build && npm test`. `npm test` runs the Vitest unit and
   component tests (`src/**/*.test.ts(x)`, jsdom + Testing Library; `npm run test:watch` while developing) and
   then the node test script in `scripts/`. `npm run test:ui` runs browser
