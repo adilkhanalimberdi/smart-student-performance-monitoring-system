@@ -72,3 +72,12 @@ US19: V12 (updated_at, status check, indexes), log per student (open first), res
 of the advisor's open entries, open count in the roster; only the currently assigned advisor reads or writes.
 PR #51 gives the newest notes to the advisor's chat and insight context (§1.5), never to the student's own chat;
 the advisor's chat notice, the hint under the note and the students' privacy note say so. Production had no rows in `interventions` before V12 (checked read-only).
+
+**03.12.26: audit, Claude (PR #52), US11/US20 (PR #53), documents.** Audit of server, repository and product: production
+healthy; one of four SDU connections works, the others need the student to sign in again. #52: D29, 294 backend and 100
+frontend tests, code review (10 findings fixed), security review (no high or medium findings), V13 checked on a
+schema copy of production. Not verified: a live Claude answer (no key yet) and a live Gemini answer (Gemini returned 503
+on that day). #53: the advisor opens a student's course page, schedule and study plan; D30; code review (10 findings fixed);
+checked in the browser on local data. Documents and the workbook updated; workbook results name the test or the date
+of the hand check, everything else is "Not run". Owner: master stays unprotected (teammates push), no backup, frontend rework later.
+Next: key (O9), model comparison, visual rework, WP-5, WP-6.1/6.2/6.4.
