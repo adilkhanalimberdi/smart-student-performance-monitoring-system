@@ -1,9 +1,10 @@
 # Database schema
 
-PostgreSQL, managed by Flyway (`backend/src/main/resources/db/migration`, V1–V7). This diagram matches the
-schema after `V4__sdu_integration.sql`, which replaced the manual teacher gradebook with data synced from
-SDU Platform, `V5__drop_moodle_deadlines.sql`, which removed Moodle deadlines, `V6__sdu_sync_failed_datasets.sql`
-and `V7__sdu_sync_dataset_state.sql`, which record the sync state of every SDU dataset.
+PostgreSQL, managed by Flyway (`backend/src/main/resources/db/migration`, V1–V13). This diagram matches the
+schema after V13. `V4` replaced the manual teacher gradebook with data synced from SDU Platform, `V5` removed Moodle
+deadlines, `V6` and `V7` record the sync state of every SDU dataset, `V8` makes one-time alerts unique, `V9` keeps when
+the risk was last computed, `V10` the source of an AI insight, `V11` the assistant's conversations, `V12` completes
+the interventions, `V13` stores token use and which AI services a user accepted.
 
 ```mermaid
 erDiagram
@@ -23,6 +24,10 @@ erDiagram
     users ||--o{ interventions : "student / advisor"
     users ||--o{ ai_insights : ""
     users ||--o{ risk_thresholds : "updated by"
+    users ||--o{ ai_conversations : "owner / student"
+    ai_conversations ||--o{ ai_messages : ""
+    users ||--o| ai_consents : "AI notice"
+    users ||--o{ ai_daily_usage : "questions per day"
 
     users {
         uuid id PK
@@ -164,15 +169,53 @@ erDiagram
         uuid student_id FK
         uuid advisor_id FK
         text note
-        varchar status
+        varchar status "OPEN | RESOLVED"
         text outcome
+        timestamptz created_at
+        timestamptz resolved_at
+        timestamptz updated_at
     }
     ai_insights {
         uuid id PK
         uuid student_id FK
         text summary_text
         text recommendation_text
-        decimal source_risk_score
+        decimal source_risk_score "the stored score it explains"
+        varchar source_risk_level
+        timestamptz source_computed_at
+        varchar main_factor
+        varchar model
+        varchar trigger_type
+        timestamptz generated_at
+    }
+    ai_conversations {
+        uuid id PK
+        uuid owner_id FK
+        uuid student_id FK "whom it is about"
+        varchar title
+    }
+    ai_messages {
+        uuid id PK
+        uuid conversation_id FK
+        varchar role
+        text content "grows while the answer is written"
+        varchar status "PENDING | COMPLETE | FAILED"
+        varchar model
+        uuid client_message_id "repeated request, same answer"
+        int attempt
+        int input_tokens
+        int output_tokens
+    }
+    ai_consents {
+        uuid user_id PK,FK
+        timestamptz accepted_at
+        int notice_version
+        varchar providers "services the notice named"
+    }
+    ai_daily_usage {
+        uuid user_id PK,FK
+        date usage_date PK
+        int questions
     }
     refresh_tokens {
         bigint id PK
@@ -191,4 +234,5 @@ erDiagram
 - `sdu_sync_datasets` drives the retry: the next sync reads only datasets with an `error_code` and, for
   grades and absences, only the terms in `failed_periods`. `sdu_connections.last_sync_failed` is the derived
   summary kept for the admin roster.
-- `interventions` and `ai_insights` exist in the schema for Sprints 6–7 and have no application code yet.
+- An insight keeps the score and level it explains, so it can be shown as outdated when they change.
+- Conversations belong to their owner; deleting them does not reset `ai_daily_usage`.

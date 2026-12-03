@@ -8,7 +8,10 @@ Two features share one foundation:
    about the student and answers questions, with saved history. Students talk about themselves; advisors talk
    about one assigned student.
 
-Binding decisions: D3-D8 in [DECISIONS.md](DECISIONS.md). Read them first.
+Binding decisions: D3-D8, D26, D28, D29 in [DECISIONS.md](DECISIONS.md). Read them first.
+
+> This is the design of 19.11.26. What was built differs in two points: Claude is the first provider and Gemini the
+> fallback (D29), and the chat polls instead of streaming over SSE (D28). Where they disagree, the decisions win.
 
 ---
 
