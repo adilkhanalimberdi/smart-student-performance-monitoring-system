@@ -24,15 +24,6 @@ function RiskDot({ level }: { level: ApiRiskLevel | undefined }) {
   return <span role="img" aria-label={riskLevelText(level)} className={cn('w-2 h-2 rounded-full shrink-0', color)} />;
 }
 
-function MaybeLink({ to, className, children }: { to?: string; className: string; children: React.ReactNode }) {
-  if (!to) return <div className={className}>{children}</div>;
-  return (
-    <Link to={to} className={cn(className, 'hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')}>
-      {children}
-    </Link>
-  );
-}
-
 /** Current grade, or the final one once SDU issued it, with the letter. */
 function gradeText(grade: Grade | undefined): { main: string; note?: string } {
   if (!grade) return { main: '—' };
@@ -55,16 +46,16 @@ function AbsenceCell({ row, warn, crit }: { row: CourseRow; warn: number; crit: 
   );
 }
 
-/** The courses table; `courseLink` makes rows links (advisors have no course pages yet, D11). */
+/** The courses table, for the student and for their advisor. */
 export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByCourse }: {
-  rows: CourseRow[]; warn: number; crit: number; isAllTerms: boolean; courseLink?: (row: CourseRow) => string;
+  rows: CourseRow[]; warn: number; crit: number; isAllTerms: boolean; courseLink: (row: CourseRow) => string;
   /** This term's course risk; rows of other terms show a dash. */
   riskByCourse?: Map<string, ApiRiskLevel>;
 }) {
   if (rows.length === 0) {
     return <EmptyState title="No courses for this term" description="SDU has not returned any grades or absences for this term." />;
   }
-  const itemClass = 'block py-3 px-1 no-underline text-fg';
+  const itemClass = 'block py-3 px-1 no-underline text-fg hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
   return (
     <>
       {/* Phones: one two-line item per course */}
@@ -74,7 +65,7 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
           const percent = row.absence?.absencePercent;
           return (
             <li key={`${row.year}-${row.term}-${row.lesson}`}>
-              <MaybeLink to={courseLink?.(row)} className={itemClass}>
+              <Link to={courseLink(row)} className={itemClass}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-medium flex items-center gap-2">
                     {riskByCourse?.has(courseRiskKey(row.lesson)) && <RiskDot level={riskByCourse.get(courseRiskKey(row.lesson))} />}
@@ -92,7 +83,7 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
                     </>
                   ) : <span>No absence data</span>}
                 </div>
-              </MaybeLink>
+              </Link>
             </li>
           );
         })}
@@ -105,7 +96,7 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
             return (
               <TR key={`${row.year}-${row.term}-${row.lesson}`}>
                 <TD>
-                  {courseLink ? <CellLink to={courseLink(row)}>{row.lesson}</CellLink> : <span className="font-medium text-fg">{row.lesson}</span>}
+                  <CellLink to={courseLink(row)}>{row.lesson}</CellLink>
                   {isAllTerms && <div className="text-xs text-fg-muted">{termLabel(row.year, row.term)}</div>}
                 </TD>
                 <TD>

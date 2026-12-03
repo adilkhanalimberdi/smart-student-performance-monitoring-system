@@ -74,6 +74,9 @@ public class SduConnection {
 	 */
 	public static final Duration EXPIRES_SOON_WINDOW = Duration.ofDays(3);
 
+	/** How far ahead admins see access ending (US20): earlier than the student's own reminder, so they can act. */
+	public static final Duration MONITORING_WINDOW = Duration.ofDays(7);
+
 	public boolean isUsable(Instant now) {
 		return status == SduConnectionStatus.CONNECTED
 				&& accessTokenEnc != null
@@ -81,8 +84,12 @@ public class SduConnection {
 	}
 
 	public boolean expiresSoon(Instant now) {
+		return expiresWithin(EXPIRES_SOON_WINDOW, now);
+	}
+
+	public boolean expiresWithin(Duration window, Instant now) {
 		return status == SduConnectionStatus.CONNECTED && expiresAt != null
-				&& expiresAt.isAfter(now) && expiresAt.isBefore(now.plus(EXPIRES_SOON_WINDOW));
+				&& expiresAt.isAfter(now) && expiresAt.isBefore(now.plus(window));
 	}
 
 }

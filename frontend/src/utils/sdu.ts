@@ -1,4 +1,4 @@
-import type { SduDataset, SduStatus } from '../types';
+import type { AdminStudent, SduDataset, SduStatus } from '../types';
 
 export const SDU_COMPLETE_PATH = '/auth/sdu/complete';
 
@@ -42,6 +42,19 @@ export function datasetError(code: string | null): string {
     internal: 'Could not update this data',
   };
   return messages[code || ''] || 'Could not update this data';
+}
+
+/** Why a student's last sync failed, in words for an admin; equal reasons are said once. */
+export function syncFailureText({ sduStatus, datasetErrors }: Pick<AdminStudent, 'sduStatus' | 'datasetErrors'>): string {
+  if (sduStatus === 'REVOKED') return 'The student disconnected SDU';
+  if (sduStatus !== 'CONNECTED') return 'SDU access ended; the student must sign in with SDU again';
+  const names = new Map<string, string[]>();
+  for (const [dataset, code] of Object.entries(datasetErrors)) {
+    const reason = code === 'forbidden' ? 'SDU refused access; the student should sign in again' : datasetError(code);
+    names.set(reason, [...(names.get(reason) ?? []), datasetNames[dataset as SduDataset]]);
+  }
+  if (names.size === 0) return 'The sync failed';
+  return [...names].map(([reason, datasets]) => `${reason} (${datasets.join(', ')})`).join('; ');
 }
 
 /** Empty rows are authoritative only after this dataset has succeeded. */

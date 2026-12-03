@@ -62,6 +62,46 @@ public class AdvisorController {
 		return ResponseEntity.ok(ApiResponse.success(new PagedModel<>(studentDataService.getAlertPage(me.getId(), isRead, page, size))));
 	}
 
+	/** One course of an assigned student: the same page the student has (US11). */
+	@GetMapping("/students/{studentId}/course")
+	public ResponseEntity<ApiResponse<CourseDetailResponse>> getCourseDetail(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId,
+			@RequestParam String lesson,
+			@RequestParam(required = false) Integer year,
+			@RequestParam(required = false) Integer term
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getCourseDetail(studentId, lesson, year, term)));
+	}
+
+	@GetMapping("/students/{studentId}/absence-limits")
+	public ResponseEntity<ApiResponse<AbsenceLimitResponse>> getAbsenceLimits(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getAbsenceLimits(studentId)));
+	}
+
+	@GetMapping("/students/{studentId}/schedule")
+	public ResponseEntity<ApiResponse<DatasetResponse<ScheduleEntryResponse>>> getSchedule(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getSchedule(studentId)));
+	}
+
+	@GetMapping("/students/{studentId}/curriculum")
+	public ResponseEntity<ApiResponse<DatasetResponse<CurriculumCourseResponse>>> getCurriculum(
+			@AuthenticationPrincipal CustomUserDetails me,
+			@PathVariable UUID studentId
+	) {
+		advisorService.checkAdvisee(me.getId(), studentId);
+		return ResponseEntity.ok(ApiResponse.success(studentDataService.getCurriculum(studentId)));
+	}
+
 	/** A student's interventions, open first, then newest (US19). */
 	@GetMapping("/students/{studentId}/interventions")
 	public ResponseEntity<ApiResponse<PagedModel<InterventionResponse>>> getInterventions(
