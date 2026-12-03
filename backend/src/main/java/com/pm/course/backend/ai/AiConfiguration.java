@@ -38,14 +38,10 @@ public class AiConfiguration {
 
 	/** The OpenAI-compatible provider (Gemini), or null when it is not configured or its endpoint is mistyped. */
 	private static AiGateway compatibleGateway(AiProperties properties) {
-		if (!properties.hasCompatibleProvider()) {
-			return null;
-		}
 		if (httpHost(properties.effectiveBaseUrl()) == null) {
 			log.warn("The OpenAI-compatible AI provider is off: AI_BASE_URL is not a valid http(s) URL");
-			return null;
 		}
-		return new SpringAiGateway(properties);
+		return properties.hasCompatibleProvider() ? new SpringAiGateway(properties) : null;
 	}
 
 	/**

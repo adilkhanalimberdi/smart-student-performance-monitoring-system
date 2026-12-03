@@ -46,8 +46,8 @@ app:
       model: ${ANTHROPIC_MODEL:claude-opus-5-5}
       chat-effort: ${ANTHROPIC_CHAT_EFFORT:low}
       insight-effort: ${ANTHROPIC_INSIGHT_EFFORT:medium}
-      max-tokens: 16000
-      timeout: 60s
+      max-tokens: 6000
+      timeout: 90s
     # Gemini (or another OpenAI-compatible provider) is usable only when both are set
     api-key: ${AI_MODEL_API_KEY:}
     chat-model: ${AI_MODEL_ID:}
@@ -60,12 +60,14 @@ app:
     insight-timeout: 90s
     insight-max-tokens: 2000
     insight-regenerate-cooldown: 10m
+    # Insights of all students together per day
+    insight-daily-max: ${AI_INSIGHT_DAILY_MAX:200}
   assistant:
     max-history-messages: 20
     max-tokens: 2500
     student-daily-questions: ${AI_STUDENT_DAILY_QUESTIONS:40}
     advisor-daily-questions: ${AI_ADVISOR_DAILY_QUESTIONS:150}
-    # All users together, so a bug or abuse cannot run up the bill
+    # Chat questions of all users together, so a bug or abuse cannot run up the bill
     total-daily-questions: ${AI_TOTAL_DAILY_QUESTIONS:500}
   demo:
     enabled: ${APP_DEMO_ENABLED:false}
