@@ -12,7 +12,9 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.lang.reflect.Method;
@@ -67,6 +69,14 @@ class GlobalExceptionHandlerTest {
 				new NoResourceFoundException(HttpMethod.GET, "/api/v1/nothing", "nothing"));
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void aWrongMethodIs405AndAnUnreadableRequestIs400() {
+		assertThat(exceptionHandler.handleMethodNotSupportedException(new HttpRequestMethodNotSupportedException("POST")).getStatusCode())
+				.isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+		assertThat(exceptionHandler.handleUnreadableRequest(new MissingServletRequestParameterException("lesson", "String")).getStatusCode())
+				.isEqualTo(HttpStatus.BAD_REQUEST);
 	}
 
 	@Test
