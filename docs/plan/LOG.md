@@ -86,3 +86,6 @@ Next: key (O9), model comparison, visual rework, WP-5, WP-6.1/6.2/6.4.
 locally through the app: demo student (Russian, English, Kazakh, prompt injection), an advisor about a student, the
 insight on request; later questions read the prompt cache while the data does not change. D31: Sonnet 5.5 by default, new prompts and a fuller context, reasoning of
 Gemma cut out. An unknown API address now answers 404 instead of 500. Not verified: a live fallback inside the app.
+
+**04.12.26: hand-off.** The owner tried the assistant on production and is satisfied (three answers in the log, 5-7 s, prompt cache read, no
+errors). Next is a complete frontend redesign in a new session: HANDOFF_FRONTEND.md. No design skill is installed until the direction is chosen.
