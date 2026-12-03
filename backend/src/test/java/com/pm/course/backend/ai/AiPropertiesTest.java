@@ -58,7 +58,7 @@ class AiPropertiesTest {
 		assertThat(withClaude("", "c").fallbackProviderCode()).isNull();
 		assertThat(withClaude("g", "").providerCode()).isEqualTo("GEMINI");
 		assertThat(withClaude("g", "").fallbackProviderCode()).isNull();
-		assertThat(withClaude("g", "c").claude().model()).isEqualTo("claude-opus-5-5");
+		assertThat(withClaude("g", "c").claude().model()).isEqualTo("claude-sonnet-5-5");
 		assertThat(withClaude("g", "c").claude().chatEffort()).isEqualTo("low");
 	}
 

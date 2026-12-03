@@ -53,7 +53,7 @@ public record AiProperties(
 
 		public Claude {
 			apiKey = trimToEmpty(apiKey);
-			model = trimToEmpty(model).isEmpty() ? "claude-opus-5-5" : model.trim();
+			model = trimToEmpty(model).isEmpty() ? "claude-sonnet-5-5" : model.trim();
 			chatEffort = trimToEmpty(chatEffort).isEmpty() ? "low" : chatEffort.trim().toLowerCase(Locale.ROOT);
 			insightEffort = trimToEmpty(insightEffort).isEmpty() ? "medium" : insightEffort.trim().toLowerCase(Locale.ROOT);
 			if (maxTokens == null || maxTokens < 1) {

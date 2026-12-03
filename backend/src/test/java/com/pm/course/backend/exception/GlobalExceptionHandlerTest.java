@@ -5,6 +5,7 @@ import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -12,6 +13,7 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.lang.reflect.Method;
 import java.time.Duration;
@@ -57,6 +59,14 @@ class GlobalExceptionHandlerTest {
 		assertThat(response.getBody()).isNotNull();
 		assertThat(response.getBody().statusCode()).isEqualTo(404);
 		assertThat(response.getBody().message()).isEqualTo("Course not found");
+	}
+
+	@Test
+	void anUnknownAddressIs404NotAServerError() {
+		ResponseEntity<ErrorResponse> response = exceptionHandler.handleNoResourceFoundException(
+				new NoResourceFoundException(HttpMethod.GET, "/api/v1/nothing", "nothing"));
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 	}
 
 	@Test
