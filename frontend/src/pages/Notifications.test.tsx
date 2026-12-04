@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AcademicAlert, Page } from '../types';
 import { ALERTS_CHANGED } from '../service/alertService';
-import { AlertInbox } from './Notifications';
+import { AlertInbox, AlertList } from './Notifications';
 
 const unreadCount = vi.fn<() => Promise<number>>();
 const markRead = vi.fn<(id: string) => Promise<void>>();
@@ -58,5 +58,17 @@ describe('AlertInbox', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Everything is read.' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mark all as read' })).toBeNull();
+  });
+});
+
+describe('AlertList', () => {
+  it("shows someone else's alerts without letting them be opened or marked read", () => {
+    markRead.mockReset();
+    render(<MemoryRouter><AlertList alerts={[alert('a1', 'Risk is now medium')]} isReadOnly /></MemoryRouter>);
+
+    fireEvent.click(screen.getByText('Risk is now medium'));
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Unread' })).toBeNull();
+    expect(markRead).not.toHaveBeenCalled();
   });
 });

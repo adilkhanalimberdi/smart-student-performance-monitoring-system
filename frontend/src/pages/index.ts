@@ -1,4 +1,3 @@
-export * from './StudentPages';
 export * from './AdvisorPages';
 export * from './AdminPages';
 export * from './Login';

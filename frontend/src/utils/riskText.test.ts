@@ -22,6 +22,10 @@ describe('riskSentence', () => {
     expect(riskSentence('LOW', [])).toBe('Your grades and absences are within the limits.');
   });
 
+  it("speaks about the student, not to them, on the advisor's page", () => {
+    expect(riskSentence('LOW', [], true)).toBe('Grades and absences are within the limits.');
+  });
+
   it('does not call a medium risk fine when no part is past its warning', () => {
     expect(riskSentence('MEDIUM', [driver({ level: 'LOW', courseValue: 14 })]))
       .toBe('No single part is past its warning, but together they raise the score; the largest is absences in Physics (14% missed).');
