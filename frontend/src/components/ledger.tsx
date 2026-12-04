@@ -17,14 +17,21 @@ export function Kicker({ children, className }: { children: React.ReactNode; cla
 }
 
 /**
- * A figure written as text ("62", "3.5") that counts up to its value when it appears; its box keeps the final width, so
- * nothing beside it moves. Text that is not a number is shown as it is.
+ * A figure written as text ("62", "3.5") that counts up to its value when it appears. While it counts, the final value
+ * holds the box (hidden), the counting digits are drawn over it and screen readers get only the final value, so nothing
+ * beside it moves and nobody hears a passing number. Text that is not a number is shown as it is.
  */
 export function CountUp({ text }: { text: string }) {
   const digits = text.split('.')[1]?.length ?? 0;
   const shown = useCountUp(Number(text), digits);
-  if (!Number.isFinite(Number(text))) return <>{text}</>;
-  return <span className="inline-block" style={{ minWidth: `${text.length}ch` }}>{shown}</span>;
+  if (!Number.isFinite(Number(text)) || shown === text) return <>{text}</>;
+  return (
+    <span className="relative inline-block">
+      <span className="invisible">{text}</span>
+      <span aria-hidden className="absolute left-0 top-0">{shown}</span>
+      <span className="sr-only">{text}</span>
+    </span>
+  );
 }
 
 /** A section: heading above a 2 px rule, an optional link or note on the right. */

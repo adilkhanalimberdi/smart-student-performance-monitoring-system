@@ -206,7 +206,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
         </div>
         {isMenuOpen && (
           <>
-            <div className="fixed inset-0 top-14 bg-bg/60 z-30" onClick={() => setIsMenuOpen(false)} aria-hidden />
+            <div className="fixed inset-0 top-14 bg-black/40 z-30 fade-in" onClick={() => setIsMenuOpen(false)} aria-hidden />
             <div id="account-menu" className="absolute left-0 right-0 top-14 z-40 px-5 py-5 bg-panel border-b-2 border-rule menu-enter">
               <div className="mb-4">
                 <div className="text-[15px] font-medium text-fg">{userName}</div>

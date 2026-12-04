@@ -38,5 +38,7 @@ export function useCountUp(target: number, digits = 0): string {
     return () => cancelAnimationFrame(frame);
   }, [isAnimated, target]);
 
-  return (isAnimated && Number.isFinite(target) ? shown : target).toFixed(digits);
+  const text = (isAnimated && Number.isFinite(target) ? shown : target).toFixed(digits);
+  // Counting towards a negative value passes -0.3, which would print "-0"
+  return Number(text) === 0 ? (0).toFixed(digits) : text;
 }
