@@ -237,7 +237,7 @@ export function StudentManagement() {
       <>
         {/* Six columns with a select and three buttons need the full desktop width */}
         <table className="hidden xl:table w-full border-collapse fade-in">
-          <thead><tr>{HEADERS.map(head => <th key={head || 'actions'} className={HEAD}>{head}</th>)}</tr></thead>
+          <thead><tr>{HEADERS.map(head => <th key={head || 'actions'} className={HEAD}>{head || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
           <tbody>
             {list.map(s => (
               <tr key={s.id} className="border-b border-line align-top">

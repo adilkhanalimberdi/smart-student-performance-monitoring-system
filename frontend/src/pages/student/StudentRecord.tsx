@@ -261,6 +261,8 @@ export function StudentRecord() {
         ? <RecordAnswer transcript={transcript.data?.items ?? []} plan={curriculum.data?.items ?? []} />
         : <h1 className="m-0 mb-10 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Record</h1>}
       <Tabs tabs={RECORD_TABS} active={tab} onChange={setTab} />
+      {/* The tab names the panel for screen readers too, so the semester headings below sit under a level-2 heading */}
+      <h2 className="sr-only">{tab}</h2>
       {body}
     </div>
   );

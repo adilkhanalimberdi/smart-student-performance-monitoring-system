@@ -5,6 +5,7 @@ import { useAuth } from '../context/useAuth';
 import { aiPrivacySeenKey, aiPrivacyText } from '../utils/aiPrivacy';
 import { useLoad } from '../utils/useLoad';
 import { Divider } from './ui';
+import { Skeleton } from './skeleton';
 import { ErrorBox } from './sdu';
 import { cn } from '../utils/cn';
 
@@ -27,6 +28,15 @@ export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: 
   const [isDismissed, setIsDismissed] = useState(false);
 
   if (isDismissed) return null;
+  // In Settings the section holds its place while loading, so the sections under it do not jump when it arrives
+  if (heading && status.loading && !status.data) {
+    return (
+      <>
+        <Divider label={heading} />
+        <div className="mt-4 pl-[27px]" aria-hidden><Skeleton className="h-3.5 w-full mb-2.5" /><Skeleton className="h-3.5 w-3/4" /></div>
+      </>
+    );
+  }
   if (status.error && !dismissible) {
     return (
       <>
