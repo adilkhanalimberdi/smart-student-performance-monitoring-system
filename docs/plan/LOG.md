@@ -100,3 +100,10 @@ Schedule, Record, Notifications, Assistant, Settings.
 
 **04.12.26: content centered.** At the owner's request the page column is centered in the space right of the sidebar
 (it was pinned to the left, most visible in Settings); Settings and Risk formula keep their narrow column, now centered.
+
+**04.12.26: Ledger step (c), the student's other pages.** Schedule opens with the next class and the week in numbers,
+the week is a grid on wide screens and a list by day on phones. Record answers with the GPA; the transcript and study
+plan go by semester, passed plan courses folded away, and the page no longer loads recharts. Notifications are grouped
+by day with severity as shape and word; the unread count follows alerts as they are opened. Assistant and Settings use
+rules instead of boxes. The advisor's Record and Schedule tabs keep the overall GPA and the next class. Checked at 375,
+700, 1024 and 1440 in both themes on local demo data. Next: step (d), the advisor.

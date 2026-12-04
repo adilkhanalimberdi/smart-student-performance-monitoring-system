@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Clock, MapPin, Monitor, User } from 'lucide-react';
 import {
-  PageHeader, EmptyState, FetchedAt, LoadingBox, ErrorBox, Table, TR, TD, FirstSyncNotice, SduUnavailable, SduNotReady, SduConnectionBanner, SduSyncSummary,
+  EmptyState, FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, SduNotReady, SduConnectionBanner, SduSyncSummary,
+  TableSkeleton, Skeleton, Section, TopLine, SduState,
 } from '../components';
 import type { ScheduleEntry } from '../types';
 import { studentService } from '../service';
-import { useLoad, useSduStatus, sduPending, sduFailed, sduDatasetReady, sduUsable } from '../utils';
-import { DAYS, dayNumber, nextClass, normalizeTime } from '../utils/schedule';
+import { useLoad, useSduStatus, sduPending, sduFailed, sduDatasetReady, sduUsable, needsSduSignIn } from '../utils';
+import { DAYS, byDay, countOf, coursesOf, dayNumber, nextClass, nextClassSentence, normalizeTime, placeOf, weekSummary } from '../utils/schedule';
 import { cn } from '../utils/cn';
 
 interface Slot {
@@ -55,102 +55,55 @@ function todayNumber(): number {
   return day === 0 ? 7 : day;
 }
 
-function place(entry: ScheduleEntry): string {
-  if (entry.isOnline) return 'Online';
-  return [entry.room, entry.building].filter(Boolean).join(', ') || '—';
+const HEAD = 'py-3 pr-4 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line';
+
+function lessonLine(entry: ScheduleEntry): string {
+  return [entry.lessonType, entry.section].filter(Boolean).join(' · ');
 }
 
 function ClassCell({ entry }: { entry: ScheduleEntry }) {
-  const type = entry.lessonType?.toLowerCase() || '';
-  const accent = type.startsWith('lec') ? 'border-l-accent' : type.startsWith('lab') ? 'border-l-risk-medium' : 'border-l-risk-low';
   return (
-    <div className={cn('border-l-[3px] bg-surface-muted/60 rounded-[2px] px-2 py-1.5 text-left', accent)}>
-      <div className="text-[12px] font-semibold text-fg leading-tight">{entry.courseCode || entry.courseName || '—'}</div>
-      {entry.lessonType && <div className="text-[11px] text-fg-muted">{entry.lessonType}{entry.section ? ` · ${entry.section}` : ''}</div>}
-      <div className="text-[11px] text-fg-muted flex items-center gap-1 mt-0.5">
-        {entry.isOnline ? <Monitor size={10} /> : <MapPin size={10} />}
-        {place(entry)}
-      </div>
+    <div className="py-1">
+      <div className="text-[13px] font-semibold text-fg leading-snug">{entry.courseCode || entry.courseName || '—'}</div>
+      {lessonLine(entry) && <div className="text-xs text-fg-2">{lessonLine(entry)}</div>}
+      <div className="text-xs text-fg-3">{placeOf(entry)}</div>
     </div>
   );
 }
 
-/** Next class, the week as a grid and the courses behind it; shared by the student's Schedule and the advisor's tab. */
+/** The answer of the timetable: the next class, then the week in numbers. A heading on the student's page, a line for the advisor. */
+export function ScheduleAnswer({ entries, isHeading = false }: { entries: ScheduleEntry[]; isHeading?: boolean }) {
+  const next = useMemo(() => nextClass(entries), [entries]);
+  const sentence = next ? nextClassSentence(next) : 'No class in the timetable has a day and time.';
+  return (
+    <>
+      {isHeading
+        ? <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[900px] text-balance">{sentence}</h1>
+        : <p className="m-0 font-display font-semibold text-2xl tracking-[-0.02em] text-balance">{sentence}</p>}
+      <p className="m-0 mt-3 text-[17px] text-fg-2">{weekSummary(entries)}</p>
+    </>
+  );
+}
+
+/** The week (a grid on wide screens, a list by day on phones) and the courses behind it; shared with the advisor's tab. */
 export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
   const timetable = useMemo(() => buildTimetable(entries), [entries]);
-  const next = useMemo(() => nextClass(entries), [entries]);
+  const days = useMemo(() => byDay(entries), [entries]);
+  const courses = useMemo(() => coursesOf(entries), [entries]);
   const today = todayNumber();
-
-  const courses = useMemo(() => {
-    const byCourse = new Map<string, { code: string; name: string | null; types: Set<string>; teachers: Set<string>; weekly: number }>();
-    entries.forEach(e => {
-      const code = e.courseCode || e.courseName || '—';
-      const course = byCourse.get(code) || { code, name: e.courseName, types: new Set(), teachers: new Set(), weekly: 0 };
-      if (e.lessonType) course.types.add(e.lessonType);
-      if (e.teacher) course.teachers.add(e.teacher);
-      course.weekly += 1;
-      byCourse.set(code, course);
-    });
-    return [...byCourse.values()].sort((a, b) => a.code.localeCompare(b.code));
-  }, [entries]);
-
-  const onlineCount = entries.filter(e => e.isOnline).length;
 
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-[3px] mb-6 bg-surface">
-        <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">
-            {next?.when === 'Today' ? 'Next class today' : 'Next class'}
-          </div>
-          {next ? (
-            <>
-              <div className="text-[15px] font-semibold text-fg">{next.entry.courseCode || next.entry.courseName}</div>
-              <div className="text-xs text-fg-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
-                <span className="inline-flex items-center gap-1">
-                  <Clock size={11} />
-                  {next.when !== 'Today' && `${next.when}, `}{next.start}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  {next.entry.isOnline ? <Monitor size={11} /> : <MapPin size={11} />}{place(next.entry)}
-                </span>
-              </div>
-            </>
-          ) : (
-            <div className="text-xs text-fg-muted">—</div>
-          )}
-        </div>
-        <div className="p-4 sm:px-5 border-b sm:border-b-0 sm:border-r border-border">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">Classes per week</div>
-          <div className="text-[22px] font-semibold text-fg">{entries.length}</div>
-          <div className="text-xs text-fg-muted">{courses.length} courses{onlineCount > 0 ? ` · ${onlineCount} online` : ''}</div>
-        </div>
-        <div className="p-4 sm:px-5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-1.5">Today</div>
-          <div className="text-[22px] font-semibold text-fg">
-            {entries.filter(e => dayNumber(e.dayOfWeek) === today).length}
-          </div>
-          <div className="text-xs text-fg-muted">{DAYS[today - 1]}</div>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto border border-border rounded-[3px] bg-surface mb-6">
-        <table className="w-full border-collapse table-fixed min-w-[720px]">
+      <Section title="This week" aside={countOf(entries.length, 'class', 'classes')}>
+        {/* Each day keeps at least 110px; a week that does not fit scrolls instead of squeezing */}
+        <div className="hidden md:block overflow-x-auto">
+        <table className="w-full border-collapse table-fixed fade-in" style={{ minWidth: 84 + timetable.days.length * 110 }}>
           <thead>
             <tr>
-              <th className="w-[92px] px-2 py-2 text-left text-[11px] font-semibold text-fg-muted uppercase tracking-wider border-b border-border">
-                Time
-              </th>
+              <th className={cn(HEAD, 'w-[84px]')}>Time</th>
               {timetable.days.map(day => (
-                <th
-                  key={day}
-                  className={cn(
-                    'px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider border-b border-l border-border',
-                    day === today ? 'text-accent bg-accent/5' : 'text-fg-muted'
-                  )}
-                >
-                  {DAYS[day - 1].slice(0, 3)}
-                  {day === today && <span className="ml-1 normal-case font-medium tracking-normal">· today</span>}
+                <th key={day} className={cn(HEAD, 'pl-3', day === today && 'text-accent')} aria-current={day === today ? 'date' : undefined}>
+                  {DAYS[day - 1].slice(0, 3)}{day === today && ' · today'}
                 </th>
               ))}
             </tr>
@@ -159,53 +112,81 @@ export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
             {timetable.slots.map(slot => {
               const slotKey = `${slot.start}-${slot.end}`;
               return (
-                <tr key={slotKey} className="border-b border-border last:border-b-0">
-                  <td className="px-2 py-2 align-top font-mono text-[11px] text-fg-muted whitespace-nowrap">
+                <tr key={slotKey} className="border-b border-line">
+                  <td className="py-3 pr-4 align-top font-mono text-xs text-fg-2 whitespace-nowrap">
                     {slot.start}
-                    {slot.end && <div className="text-fg-subtle">{slot.end}</div>}
+                    {slot.end && <div className="text-fg-3">{slot.end}</div>}
                   </td>
-                  {timetable.days.map(day => {
-                    const items = timetable.cells.get(`${day}|${slotKey}`) || [];
-                    return (
-                      <td key={day} className={cn('p-1.5 align-top border-l border-border', day === today && 'bg-accent/5')}>
-                        <div className="space-y-1">
-                          {items.map((entry, i) => <ClassCell key={i} entry={entry} />)}
-                        </div>
-                      </td>
-                    );
-                  })}
+                  {timetable.days.map(day => (
+                    <td key={day} className={cn('py-2 pl-3 pr-2 align-top border-l border-line', day === today && 'bg-soft')}>
+                      {(timetable.cells.get(`${day}|${slotKey}`) || []).map((entry, i) => <ClassCell key={i} entry={entry} />)}
+                    </td>
+                  ))}
                 </tr>
               );
             })}
           </tbody>
         </table>
-      </div>
+        </div>
 
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-3">Courses This Term</div>
-      <Table headers={['Course', 'Class Types', 'Per Week', 'Teacher']}>
-        {courses.map(c => (
-          <TR key={c.code}>
-            <TD>
-              <div className="font-medium text-fg">{c.code}</div>
-              {c.name && c.name !== c.code && <div className="text-xs text-fg-muted">{c.name}</div>}
-            </TD>
-            <TD muted>{[...c.types].join(', ') || '—'}</TD>
-            <TD mono>{c.weekly}</TD>
-            <TD muted>
-              {c.teachers.size > 0 ? (
-                <span className="inline-flex items-center gap-1"><User size={11} />{[...c.teachers].join(', ')}</span>
-              ) : '—'}
-            </TD>
-          </TR>
-        ))}
-      </Table>
+        <div className="md:hidden fade-in">
+          {days.map(({ day, entries: list }) => (
+            <div key={day} className="mt-5 first:mt-4">
+              <h3 className={cn('m-0 mb-1 text-sm font-semibold', day === today ? 'text-accent' : 'text-fg')}>
+                {DAYS[day - 1]}{day === today && ' · today'}
+              </h3>
+              <ul className="m-0 p-0 list-none">
+                {list.map((entry, i) => (
+                  <li key={i} className="grid grid-cols-[56px_1fr] gap-3 py-3 border-b border-line">
+                    <span className="font-mono text-xs text-fg-2 pt-0.5">{normalizeTime(entry.startTime)}</span>
+                    <span className="min-w-0">
+                      <span className="block font-medium">{entry.courseCode || entry.courseName || '—'}</span>
+                      <span className="block text-[13px] text-fg-2">{[lessonLine(entry), placeOf(entry)].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
 
-      {timetable.unscheduled.length > 0 && (
-        <p className="text-[11px] text-fg-subtle mt-3">
-          {timetable.unscheduled.length} class(es) have no day or time in SDU and are listed only above.
-        </p>
-      )}
+        {timetable.unscheduled.length > 0 && (
+          <p className="m-0 mt-3 text-[13px] text-fg-3">
+            {timetable.unscheduled.length === 1 ? 'One class has' : `${timetable.unscheduled.length} classes have`} no day or time in SDU and {timetable.unscheduled.length === 1 ? 'is' : 'are'} listed under Courses.
+          </p>
+        )}
+      </Section>
+
+      <Section title="Courses" aside={`${countOf(courses.length, 'course')} this term`}>
+        <ul className="m-0 p-0 list-none">
+          {courses.map(course => (
+            <li key={course.code} className="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_90px_minmax(0,2fr)] gap-x-5 gap-y-0.5 py-3.5 border-b border-line">
+              <span className="min-w-0">
+                <span className="block font-medium">{course.code}</span>
+                {course.name && course.name !== course.code && <span className="block text-[13px] text-fg-2">{course.name}</span>}
+              </span>
+              <span className="hidden sm:block text-fg-2">{course.types.join(', ') || '—'}</span>
+              <span className="hidden sm:block text-fg-2 tabular-nums">{course.weekly} a week</span>
+              <span className="hidden sm:block text-fg-2">{course.teachers.join(', ') || 'Teacher not in SDU'}</span>
+              <span className="sm:hidden text-[13px] text-fg-2">
+                {[course.types.join(', '), `${course.weekly} a week`, course.teachers.join(', ')].filter(Boolean).join(' · ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
     </>
+  );
+}
+
+function ScheduleSkeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading schedule...</span>
+      <Skeleton className="h-10 w-full max-w-[640px] mb-3" />
+      <Skeleton className="h-4 w-64 mb-12" />
+      <TableSkeleton headers={['Time', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']} rows={5} />
+    </div>
   );
 }
 
@@ -226,30 +207,38 @@ export function StudentSchedule() {
   }
   const entries = useMemo(() => data?.items || [], [data]);
 
+  const hasEntries = entries.length > 0;
+
+  let body;
+  if ((loading && !data) || (!hasEntries && (sduPending(sdu) || retrying))) {
+    body = <ScheduleSkeleton />;
+  } else if (error) {
+    body = <ErrorBox message={error} onRetry={reload} />;
+  } else if (!hasEntries && sduFailed(sdu, 'schedule')) {
+    body = <SduUnavailable what="your schedule" onRetry={sduUsable(sdu) ? retry : undefined} busy={retrying} />;
+  } else if (!hasEntries && !sduDatasetReady(sdu, 'schedule')) {
+    body = <SduNotReady />;
+  } else if (!hasEntries) {
+    body = <EmptyState title="No classes scheduled" description="SDU has not returned a timetable for the current term." />;
+  } else {
+    body = (
+      <>
+        <ScheduleAnswer entries={entries} isHeading />
+        <Timetable entries={entries} />
+      </>
+    );
+  }
+
   return (
     <div>
-      <PageHeader
-        title="Schedule"
-        description="Current academic term"
-        actions={<FetchedAt value={data?.fetchedAt} pending={sdu?.syncing || retrying} />}
-      />
+      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>
+        Schedule · <FetchedAt value={data?.fetchedAt} pending={sdu?.syncing || retrying} className="text-[13px]" />
+      </TopLine>
       <SduConnectionBanner status={sdu} />
-      {sdu && <SduSyncSummary status={sdu} />}
+      {sdu && !needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
-
-      {(loading && !data) || (entries.length === 0 && (sduPending(sdu) || retrying)) ? (
-        <LoadingBox label="Loading schedule..." headers={['Course', 'Class Types', 'Per Week', 'Teacher']} />
-      ) : error ? (
-        <ErrorBox message={error} onRetry={reload} />
-      ) : entries.length === 0 && sduFailed(sdu, 'schedule') ? (
-        <SduUnavailable what="your schedule" onRetry={sduUsable(sdu) ? retry : undefined} busy={retrying} />
-      ) : entries.length === 0 && !sduDatasetReady(sdu, 'schedule') ? (
-        <SduNotReady />
-      ) : entries.length === 0 ? (
-        <EmptyState title="No classes scheduled" description="SDU has not returned a schedule for the current term." />
-      ) : (
-        <Timetable entries={entries} />
-      )}
+      {!hasEntries && <h1 className="m-0 mb-10 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Schedule</h1>}
+      {body}
     </div>
   );
 }

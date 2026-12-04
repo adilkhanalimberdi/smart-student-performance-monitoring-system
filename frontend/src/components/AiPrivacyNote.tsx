@@ -6,6 +6,7 @@ import { aiPrivacySeenKey, aiPrivacyText } from '../utils/aiPrivacy';
 import { useLoad } from '../utils/useLoad';
 import { Divider } from './ui';
 import { ErrorBox } from './sdu';
+import { cn } from '../utils/cn';
 
 function readSeen(key: string): boolean {
   try {
@@ -51,7 +52,8 @@ export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: 
   return (
     <>
       {heading && <Divider label={heading} />}
-      <div className="flex items-start gap-3 mt-14 mb-2 pt-4 border-t border-line text-[13px] text-fg-2">
+      {/* On Home a footnote under a line; under its own heading in Settings, plain text */}
+      <div className={cn('flex items-start gap-3 text-fg-2', heading ? 'mt-4 text-[15px]' : 'mt-14 mb-2 pt-4 border-t border-line text-[13px]')}>
         <Info size={15} className="shrink-0 mt-0.5 text-accent" aria-hidden />
         <p className="m-0 flex-1 leading-relaxed max-w-[760px]">{aiPrivacyText(status.data)}</p>
         {dismissible && (

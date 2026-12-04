@@ -15,8 +15,10 @@ import { absenceLimits, riskSentence } from '../utils/riskText';
 import { mergeCourses, sortCourses } from '../utils/courses';
 import { cn } from '../utils/cn';
 import { advisorCourseUrl, advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
-import { RiskDrivers, RiskTrend, AlertList, AlertInbox, StudyPlan, TranscriptTable } from './StudentPages';
-import { Timetable } from './SchedulePage';
+import { RiskDrivers, RiskTrend } from './StudentPages';
+import { AlertList, AlertInbox } from './Notifications';
+import { StudyPlan, TranscriptTable } from './student/StudentRecord';
+import { ScheduleAnswer, Timetable } from './SchedulePage';
 import { NeedsAttention } from './student/StudentHome';
 import { CoursesTable } from './student/StudentCourses';
 import { StudentInterventions } from './advisor/Interventions';
@@ -212,6 +214,7 @@ export function AdvisorSchedule({ studentId, sdu }: { studentId: string; sdu: Sd
     return (
       <>
         <div className="mb-3"><FetchedAt value={schedule.data?.fetchedAt} /></div>
+        <ScheduleAnswer entries={entries} />
         <Timetable entries={entries} />
       </>
     );
@@ -367,7 +370,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
           ? <ErrorBox message={transcript.error} onRetry={transcript.reload} />
           : !transcript.data?.items.length && !sduDatasetReady(sdu, 'transcript')
             ? sduPending(sdu) ? <LoadingBox label="Syncing transcript..." /> : sduFailed(sdu, 'transcript') ? <SduUnavailable what="transcript" /> : <SduNotReady />
-          : <TranscriptTable items={transcript.data?.items || []} />
+          : <TranscriptTable items={transcript.data?.items || []} isTotalShown />
       )}
 
       {tab === 'Record' && <AdvisorStudyPlan studentId={studentId} sdu={sdu} />}

@@ -133,8 +133,8 @@ export function PageHeader({ title, description, actions, kicker, className }: {
 export function Divider({ label, className }: { label?: string; className?: string }) {
   if (label) {
     return (
-      <div className={cn('mt-8 mb-4 pb-2 border-b-2 border-rule', className)}>
-        <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.02em] text-fg">{label}</h2>
+      <div className={cn('mt-14 first:mt-0 mb-1 pb-2.5 border-b-2 border-rule', className)}>
+        <h2 className="m-0 font-display text-2xl font-semibold tracking-[-0.02em] text-fg">{label}</h2>
       </div>
     );
   }
