@@ -260,7 +260,7 @@ function StaffProfile({ role }: { role: Role }) {
 
 export function SettingsPage({ role }: { role: Role }) {
   return (
-    <div className="max-w-[720px]">
+    <div className="max-w-[720px] mx-auto">
       <PageHeader title="Settings" description="Your account and preferences" />
 
       {role === 'student' ? (
