@@ -39,9 +39,9 @@ against `--bg`, WCAG AA (4.5:1) for all text tokens.
 | Token | Light | Dark | Use | Contrast L / D |
 |---|---|---|---|---|
 | `--bg` | `#f6f4ef` | `#0d121c` | page: warm paper / night blue | |
-| `--fg` | `#18191e` | `#eceef3` | text, rules, primary button | 16.9 / 16.2 |
-| `--fg-2` | `#50525a` | `#a5abba` | secondary text | 7.6 / 8.2 |
-| `--fg-3` | `#62646c` | `#8a91a3` | labels, captions, axis ticks | 5.6 / 5.9 |
+| `--fg` | `#18191e` | `#eceef3` | text, rules, primary button | 16.0 / 16.1 |
+| `--fg-2` | `#50525a` | `#a5abba` | secondary text | 7.1 / 8.2 |
+| `--fg-3` | `#62646c` | `#8a91a3` | labels, captions, axis ticks | 5.4 / 5.9 |
 | `--line` | `#e0ddd4` | `#222a3a` | row lines, track background | |
 | `--rule` | `#2b2d34` | `#dfe3ec` | 2 px section rules, the risk line | |
 | `--soft` | `#ece9e1` | `#161d2b` | hover, notices | |
