@@ -175,6 +175,6 @@ export function LinkRow({ to, children, className }: {
     if (event.metaKey || event.ctrlKey || event.shiftKey || window.getSelection()?.toString()) return;
     navigate(to, { state: FROM_APP });
   };
-  return <tr onClick={open} className={cn('border-b border-line cursor-pointer hover:bg-soft', className)}>{children}</tr>;
+  return <tr onClick={open} className={cn('border-b border-line cursor-pointer transition-colors hover:bg-soft', className)}>{children}</tr>;
 }
 

@@ -41,6 +41,8 @@ describe('AdminOverview', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '36 of 42 students are connected to SDU.' })).toBeInTheDocument();
     expect(screen.getByText('4 need to sign in with SDU again · 2 not connected · 2 without an advisor.')).toBeInTheDocument();
     expect(await screen.findByText("Every student's last sync worked.")).toBeInTheDocument();
+    expect(screen.getByText('Active accounts')).toBeInTheDocument();
+    expect(screen.getByText('of 44')).toBeInTheDocument();
   });
 });
 

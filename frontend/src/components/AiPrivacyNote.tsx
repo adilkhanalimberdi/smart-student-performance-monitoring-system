@@ -45,6 +45,14 @@ export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: 
       </>
     );
   }
+  if (heading && status.data && !status.data.isEnabled) {
+    return (
+      <>
+        <Divider label={heading} />
+        <p className="m-0 mt-4 text-[15px] text-fg-2">AI features are switched off on this server, so no data goes to an AI service.</p>
+      </>
+    );
+  }
   // On the dashboard the note is extra information: while loading or after an error nothing is shown
   if (!status.data?.isEnabled) return null;
   const key = aiPrivacySeenKey(user?.username, status.data);

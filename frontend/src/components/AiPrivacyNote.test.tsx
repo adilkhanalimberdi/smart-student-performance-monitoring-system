@@ -36,13 +36,13 @@ describe('AiPrivacyNote', () => {
     expect(screen.getByText('AI and your data')).toBeInTheDocument();
   });
 
-  it('shows nothing while AI is off', async () => {
+  it('shows nothing on the dashboard while AI is off', async () => {
     getStatus.mockResolvedValue({ ...on, isEnabled: false, provider: null });
-    render(<AiPrivacyNote heading="AI and your data" />);
+    const { container } = render(<AiPrivacyNote dismissible />);
 
     await waitFor(() => expect(getStatus).toHaveBeenCalled());
     expect(screen.queryByText(/SSPMS uses/)).not.toBeInTheDocument();
-    expect(screen.queryByText('AI and your data')).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('keeps its heading in place in Settings while the status loads, and nothing on the dashboard', () => {
@@ -53,6 +53,14 @@ describe('AiPrivacyNote', () => {
 
     const { container } = render(<AiPrivacyNote dismissible />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('says in Settings that AI is off instead of leaving a gap', async () => {
+    getStatus.mockResolvedValue({ ...on, isEnabled: false, provider: null });
+    render(<AiPrivacyNote heading="AI and your data" />);
+
+    expect(await screen.findByText('AI features are switched off on this server, so no data goes to an AI service.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'AI and your data' })).toBeInTheDocument();
   });
 
   it('offers a retry in Settings when the status cannot be loaded', async () => {
