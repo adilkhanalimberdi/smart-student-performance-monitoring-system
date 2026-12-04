@@ -104,7 +104,7 @@ export function AdvisorDashboard() {
               const known = student.riskComputedAt != null && student.riskScore != null;
               const trend = student.trend ? TREND[student.trend] : null;
               return (
-                <LinkRow key={student.id} to={advisorStudentUrl(student.id)} riskLevel={known ? toRiskLevel(student.riskLevel) : undefined}>
+                <LinkRow key={student.id} to={advisorStudentUrl(student.id)}>
                   <TD>
                     <CellLink to={advisorStudentUrl(student.id)}>{student.fullName}</CellLink>
                     <div className="text-xs text-fg-muted">{[student.sduStudentId, student.program].filter(Boolean).join(' · ') || '—'}</div>
@@ -148,7 +148,7 @@ const tabLabels: Record<AdvisorStudentTab, string> = {
   courses: 'Courses',
   schedule: 'Schedule',
   record: 'Record',
-  interventions: 'Interventions',
+  'follow-ups': 'Follow-ups',
   assistant: 'Assistant',
 };
 
@@ -157,9 +157,9 @@ export function AdvisorStudentDetail() {
   const tab = toAdvisorStudentTab(tabParam);
   const navigate = useNavigate();
   const location = useLocation();
-  const onBack = useBack(paths.advisorHome);
+  const onBack = useBack(paths.home);
 
-  if (!studentId || !tab) return <Navigate to={paths.advisorHome} replace />;
+  if (!studentId || !tab) return <Navigate to={paths.home} replace />;
   // An old tab name (grades, transcript) moves to the new address
   if (tabParam && tabParam !== tab) return <Navigate to={advisorStudentUrl(studentId, tab)} replace state={location.state} />;
 
@@ -319,7 +319,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
         <div className="p-3 mb-5 border border-risk-medium/40 bg-risk-medium/5 rounded-[3px] text-xs text-fg" role="note">{note}</div>
       )}
 
-      <Tabs tabs={['Overview', 'Courses', 'Schedule', 'Record', 'Interventions', 'Assistant']} active={tab} onChange={onTab} />
+      <Tabs tabs={['Overview', 'Courses', 'Schedule', 'Record', 'Follow-ups', 'Assistant']} active={tab} onChange={onTab} />
 
       {tab === 'Overview' && (
         <>
@@ -358,7 +358,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
           )
       )}
 
-      {tab === 'Interventions' && <StudentInterventions studentId={studentId} />}
+      {tab === 'Follow-ups' && <StudentInterventions studentId={studentId} />}
 
       {tab === 'Assistant' && <AssistantChat studentId={studentId} />}
 

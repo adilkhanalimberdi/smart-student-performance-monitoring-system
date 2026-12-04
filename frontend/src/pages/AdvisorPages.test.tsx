@@ -49,10 +49,10 @@ describe("an advisor's view of a student's schedule and study plan", () => {
     vi.spyOn(advisorService, 'getCourse').mockResolvedValue(course as unknown as Awaited<ReturnType<typeof advisorService.getCourse>>);
 
     render(
-      <MemoryRouter initialEntries={['/advisor/students/s1/courses/Physics%201?year=2026&term=1']}>
-        <Routes><Route path="/advisor/students/:studentId/courses/:lesson" element={<AdvisorCoursePage />} /></Routes>
+      <MemoryRouter initialEntries={['/students/s1/courses/Physics%201?year=2026&term=1']}>
+        <Routes><Route path="/students/:studentId/courses/:lesson" element={<AdvisorCoursePage />} /></Routes>
       </MemoryRouter>
     );
-    expect(await screen.findByRole('link', { name: 'Aruzhan Test' })).toHaveAttribute('href', '/advisor/students/s1');
+    expect(await screen.findByRole('link', { name: 'Aruzhan Test' })).toHaveAttribute('href', '/students/s1');
   });
 });

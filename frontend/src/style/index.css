@@ -1,89 +1,112 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+/* Fonts are served by the site itself (CSP); each file carries unicode ranges, so only the scripts in use are downloaded */
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
 @import "./input.css";
 
+/* Ledger design tokens (docs/plan/DESIGN_SYSTEM.md §3). Every text color meets WCAG AA on --bg. */
 :root {
-  --bg: #f5f5f5;
-  --fg: #111111;
-  --surface: #ffffff;
-  --surface-muted: #f0f0f0;
-  --fg-muted: #666666;
-  --fg-subtle: #999999;
-  --border: #e2e2e2;
-  --border-strong: #ccc;
-  --accent: #1e40af;
-  --accent-hover: #1d3a9e;
+  --bg: #fbfbf9;
+  --fg: #0f0f10;
+  --fg-2: #55565c;
+  --fg-3: #6e6f75;
+  --line: #e3e3df;
+  --rule: #0f0f10;
+  --soft: #f1f1ed;
+  --accent: #2a3cf4;
+  --accent-soft: #e8eaff;
   --accent-fg: #ffffff;
-  --sidebar: #ffffff;
-  --header: #ffffff;
-  --risk-low: #15803d;
-  --risk-medium: #b45309;
-  --risk-high: #b91c1c;
-  --risk-low-border: #86efac;
-  --risk-medium-border: #fcd34d;
-  --risk-high-border: #fca5a5;
-  --row-hover: #f9f9f9;
-  --skeleton: #ececec;
-  --skeleton-shine: #f7f7f7;
+  --risk-low: #157a4f;
+  --risk-medium: #a65a00;
+  --risk-high: #c4321c;
+  --skeleton: #ecece7;
+  --skeleton-shine: #f6f6f2;
+
+  /* Names of the previous design for code that reads the variables directly; they follow the theme */
+  --surface: var(--bg);
+  --border: var(--line);
+  --fg-muted: var(--fg-2);
 }
 
 .dark {
-  --bg: #0c0c0c;
-  --fg: #e8e8e8;
-  --surface: #141414;
-  --surface-muted: #1a1a1a;
-  --fg-muted: #888888;
-  --fg-subtle: #555555;
-  --border: #272727;
-  --border-strong: #383838;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-fg: #ffffff;
-  --sidebar: #0f0f0f;
-  --header: #0f0f0f;
-  --risk-low: #4ade80;
-  --risk-medium: #fbbf24;
-  --risk-high: #f87171;
-  --risk-low-border: #166534;
-  --risk-medium-border: #92400e;
-  --risk-high-border: #991b1b;
-  --row-hover: #1c1c1c;
-  --skeleton: #1f1f1f;
-  --skeleton-shine: #2a2a2a;
+  --bg: #0e0e10;
+  --fg: #f2f2ee;
+  --fg-2: #a7a8ad;
+  --fg-3: #85868c;
+  --line: #26262b;
+  --rule: #f2f2ee;
+  --soft: #18181c;
+  --accent: #8f9bff;
+  --accent-soft: #1c1f44;
+  --accent-fg: #0e0e10;
+  --risk-low: #5fd19d;
+  --risk-medium: #f2ae4f;
+  --risk-high: #ff7d66;
+  --skeleton: #1c1c20;
+  --skeleton-shine: #26262b;
 }
 
 @theme {
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
   --color-bg: var(--bg);
   --color-fg: var(--fg);
-  --color-surface: var(--surface);
-  --color-surface-muted: var(--surface-muted);
-  --color-fg-muted: var(--fg-muted);
-  --color-fg-subtle: var(--fg-subtle);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-line: var(--line);
+  --color-rule: var(--rule);
+  --color-soft: var(--soft);
   --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
   --color-accent-fg: var(--accent-fg);
-  --color-sidebar: var(--sidebar);
-  --color-header: var(--header);
   --color-risk-low: var(--risk-low);
   --color-risk-medium: var(--risk-medium);
   --color-risk-high: var(--risk-high);
-  --color-risk-low-border: var(--risk-low-border);
-  --color-risk-medium-border: var(--risk-medium-border);
-  --color-risk-high-border: var(--risk-high-border);
-  --color-row-hover: var(--row-hover);
+
+  /* Names of the previous design, kept so pages not rebuilt yet take the new palette */
+  --color-surface: var(--bg);
+  --color-surface-muted: var(--soft);
+  --color-fg-muted: var(--fg-2);
+  --color-fg-subtle: var(--fg-3);
+  --color-border: var(--line);
+  --color-border-strong: var(--fg-3);
+  --color-accent-hover: var(--accent);
+  --color-sidebar: var(--bg);
+  --color-header: var(--bg);
+  --color-row-hover: var(--soft);
+  --color-risk-low-border: var(--risk-low);
+  --color-risk-medium-border: var(--risk-medium);
+  --color-risk-high-border: var(--risk-high);
+}
+
+html {
+  background-color: var(--bg);
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
   background-color: var(--bg);
   color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Placeholder blocks shown while data is on its way from SDU */
 .skeleton {
   display: block;
-  border-radius: 3px;
+  border-radius: 2px;
   background-color: var(--skeleton);
   background-image: linear-gradient(90deg, var(--skeleton) 0%, var(--skeleton-shine) 50%, var(--skeleton) 100%);
   background-size: 200% 100%;
@@ -97,14 +120,23 @@ body {
 }
 
 .fade-in {
-  animation: fade-in 0.25s ease-out;
+  animation: fade-in 0.15s ease-out;
 }
 
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(2px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The student's position slides to its place on the risk scale */
+.scale-dot {
+  animation: scale-dot 0.3s ease-out;
+}
+
+@keyframes scale-dot {
+  from { left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton, .fade-in { animation: none; }
+  .skeleton, .fade-in, .scale-dot { animation: none; }
 }

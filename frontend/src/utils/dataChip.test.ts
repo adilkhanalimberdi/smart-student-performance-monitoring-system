@@ -16,13 +16,13 @@ describe('dataChipText', () => {
   });
 
   it('says when data was updated, or that it is updating', () => {
-    expect(dataChipText(status({}))?.text).toMatch(/^SDU · updated /);
-    expect(dataChipText(status({ syncing: true }))?.text).toBe('SDU · updating…');
-    expect(dataChipText(status({ lastSuccessAt: null }))?.text).toBe('SDU · not synced yet');
+    expect(dataChipText(status({}))?.text).toMatch(/^Synced with SDU /);
+    expect(dataChipText(status({ syncing: true }))?.text).toBe('Syncing with SDU…');
+    expect(dataChipText(status({ lastSuccessAt: null }))?.text).toBe('Not synced with SDU yet');
   });
 
   it('warns when some data could not be updated', () => {
-    expect(dataChipText(status({ failedDatasets: ['grades'] }))).toMatchObject({ text: 'SDU · partly updated', needsAction: true });
+    expect(dataChipText(status({ failedDatasets: ['grades'] }))).toMatchObject({ text: 'SDU data partly updated', needsAction: true });
   });
 
   it('shows nothing before the status is known', () => {

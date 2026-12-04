@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CourseStatus, RiskDriver } from '../types';
-import { absenceLimits, absenceMargin, attentionReason, coursesNeedingAttention, mainFactorText, riskSentence } from './riskText';
+import { absenceLimits, absenceMargin, attentionReason, coursesNeedingAttention, equationParts, mainFactorText, riskSentence } from './riskText';
 
 const driver = (overrides: Partial<RiskDriver>): RiskDriver => ({
   metric: 'ABSENCE', level: 'MEDIUM', points: 30, value: 22, course: 'Physics', courseValue: 22, warn: 15, crit: 25, ...overrides,
@@ -63,5 +63,27 @@ describe('mainFactorText', () => {
 
   it('shows a dash when no part has data', () => {
     expect(mainFactorText(null)).toBe('—');
+  });
+});
+
+describe('equationParts', () => {
+  const part = (metric: RiskDriver['metric'], points: number, extra: Partial<RiskDriver> = {}): RiskDriver =>
+    ({ metric, level: 'LOW', points, value: 0, course: null, courseValue: null, warn: 0, crit: 0, ...extra });
+
+  it('shows whole points when they add up to the shown score', () => {
+    const parts = equationParts([
+      part('ABSENCE', 33.6, { course: 'Networks', courseValue: 22 }),
+      part('CURRENT_GRADE', 21.3, { course: 'Probability', courseValue: 54 }),
+      part('GPA', 7.4, { value: 3.12 }),
+    ], 62.3);
+
+    expect(parts.map(p => p.points)).toEqual(['34', '21', '7']);
+    expect(parts.map(p => p.detail)).toEqual(['Networks 22%', 'Probability 54', '3.12']);
+  });
+
+  it('shows one decimal when whole points would not add up', () => {
+    const parts = equationParts([part('ABSENCE', 10.4), part('CURRENT_GRADE', 10.4), part('GPA', 10.4)], 31.2);
+
+    expect(parts.map(p => p.points)).toEqual(['10.4', '10.4', '10.4']);
   });
 });
