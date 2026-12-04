@@ -5,7 +5,7 @@ import { Btn } from './ui';
 import { TableSkeleton } from './skeleton';
 import { cn } from '../utils/cn';
 import { fmtDateTime } from '../utils/format';
-import { datasetNames, datasetError, sduUsable } from '../utils/sdu';
+import { datasetNames, datasetError, sduUsable, needsSduSignIn } from '../utils/sdu';
 
 /** When SDU finished reading the shown data; null means nothing was synced yet. */
 export function FetchedAt({ value, pending, className }: {
@@ -15,14 +15,14 @@ export function FetchedAt({ value, pending, className }: {
 }) {
   if (pending) {
     return (
-      <span className={cn('inline-flex items-center gap-1.5 text-[11px] text-fg-subtle', className)}>
-        <RefreshCw size={11} className="animate-spin" />
+      <span className={cn('inline-flex items-center gap-1.5 text-[13px] text-fg-3', className)}>
+        <RefreshCw size={12} className="animate-spin motion-reduce:animate-none" aria-hidden />
         Updating from SDU...
       </span>
     );
   }
   return (
-    <span className={cn('text-[11px] text-fg-subtle', className)}>
+    <span className={cn('text-[13px] text-fg-3', className)}>
       {value ? `Updated from SDU ${fmtDateTime(value)}` : 'Not synced from SDU yet'}
     </span>
   );
@@ -30,17 +30,15 @@ export function FetchedAt({ value, pending, className }: {
 
 export function LoadingBox({ label = 'Loading...', headers }: { label?: string; headers?: string[] }) {
   return (
-    <div className="border border-border rounded-[3px] bg-surface">
-      <TableSkeleton label={label} headers={headers} />
-    </div>
+    <TableSkeleton label={label} headers={headers} />
   );
 }
 
 /** Shown on top of skeletons while the first sync after sign-in is running. */
 export function FirstSyncNotice() {
   return (
-    <div role="status" className="flex items-center gap-2.5 p-3 mb-5 border border-accent/30 bg-accent/5 rounded-[3px] text-xs text-fg fade-in">
-      <RefreshCw size={13} className="text-accent animate-spin shrink-0" />
+    <div role="status" className="flex items-center gap-2.5 px-4 py-3 mb-7 bg-accent-soft rounded-[4px] text-sm text-fg fade-in">
+      <RefreshCw size={14} className="text-accent animate-spin motion-reduce:animate-none shrink-0" aria-hidden />
       Loading your data from SDU. It appears here as soon as each part arrives.
     </div>
   );
@@ -49,14 +47,13 @@ export function FirstSyncNotice() {
 /** SDU did not answer for this data, and there is nothing saved to show instead. */
 export function SduUnavailable({ what, onRetry, busy }: { what: string; onRetry?: () => void; busy?: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center p-10 text-center border border-dashed border-border rounded text-fg-muted fade-in">
-      <CloudOff size={22} className="mb-3 opacity-60" />
-      <div className="font-medium mb-1 text-fg">Could not load {what} from SDU</div>
-      <div className="text-xs max-w-sm">This data could not be updated. See the sync status for the reason. Saved data is kept.</div>
+    <div className="py-8 border-b border-line fade-in">
+      <p className="m-0 flex items-center gap-2 font-medium text-fg"><CloudOff size={16} className="text-fg-3" aria-hidden />Could not load {what} from SDU</p>
+      <p className="m-0 mt-1 text-sm text-fg-2 max-w-[560px]">This data could not be updated. See the sync status in Settings for the reason. Saved data is kept.</p>
       {onRetry && (
-        <Btn variant="secondary" size="sm" onClick={onRetry} disabled={busy} className="mt-3">
-          <RefreshCw size={13} className={cn(busy && 'animate-spin')} />
-          {busy ? 'Trying...' : 'Try Again'}
+        <Btn variant="secondary" size="sm" onClick={onRetry} disabled={busy} className="mt-4">
+          <RefreshCw size={14} aria-hidden className={cn(busy && 'animate-spin motion-reduce:animate-none')} />
+          {busy ? 'Trying...' : 'Try again'}
         </Btn>
       )}
     </div>
@@ -65,11 +62,11 @@ export function SduUnavailable({ what, onRetry, busy }: { what: string; onRetry?
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="p-8 text-center text-sm text-risk-high border border-risk-high/30 rounded bg-surface">
-      <p>{message}</p>
+    <div role="alert" className="py-8 border-b border-line">
+      <p className="m-0 font-medium text-risk-high">{message}</p>
       {onRetry && (
-        <Btn variant="secondary" size="sm" onClick={onRetry} className="mt-3">
-          Try Again
+        <Btn variant="secondary" size="sm" onClick={onRetry} className="mt-4">
+          Try again
         </Btn>
       )}
     </div>
@@ -80,7 +77,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
  * Tells a student when their SDU connection needs attention and offers to reconnect.
  */
 export function SduConnectionBanner({ status }: { status: SduStatus | null | undefined }) {
-  if (!status || (sduUsable(status) && !status.expiresSoon)) {
+  if (!status || !needsSduSignIn(status)) {
     return null;
   }
 
@@ -95,9 +92,9 @@ export function SduConnectionBanner({ status }: { status: SduStatus | null | und
       : 'Your SDU access has expired. Sign in with SDU again to keep your data up to date.';
 
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 p-3 mb-5 border border-risk-high/40 bg-risk-high/5 rounded-[3px]">
-      <div className="flex items-center gap-2 text-xs text-fg">
-        <Link2Off size={14} className="text-risk-high shrink-0" />
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-7 border-l-2 border-risk-medium bg-soft rounded-r-[4px]">
+      <div className="flex items-center gap-2.5 text-sm text-fg">
+        <Link2Off size={16} className="text-risk-medium shrink-0" aria-hidden />
         {message}
       </div>
       <Btn variant="primary" size="sm" onClick={() => window.location.assign(authService.sduAuthorizeUrl())}>
@@ -108,7 +105,7 @@ export function SduConnectionBanner({ status }: { status: SduStatus | null | und
 }
 
 export function SduNotReady() {
-  return <div role="status" className="p-8 border border-border rounded text-sm text-fg-muted">Data has not been synced from SDU yet.</div>;
+  return <p role="status" className="m-0 py-8 border-b border-line text-fg-2">Data has not been synced from SDU yet.</p>;
 }
 
 export function SduSyncSummary({ status }: { status: SduStatus }) {
@@ -116,10 +113,10 @@ export function SduSyncSummary({ status }: { status: SduStatus }) {
   const failedAttempt = status.lastSyncAt && status.lastSyncStatus && status.lastSyncStatus !== 'SUCCESS'
     && (!status.lastSuccessAt || Date.parse(status.lastSyncAt) > Date.parse(status.lastSuccessAt));
   return (
-    <div role="status" className="mb-4 space-y-1 text-xs text-fg-muted">
+    <div role="status" className="mb-6 space-y-1 text-[13px] text-fg-2">
       <p>{status.syncing ? 'Syncing from SDU…' : `Last synced: ${status.lastSuccessAt ? fmtDateTime(status.lastSuccessAt) : 'Never'}`}</p>
       {failedAttempt && <p>Last attempt failed at {fmtDateTime(status.lastSyncAt)}</p>}
-      {failed.length > 0 && <ul className="p-3 border border-risk-medium/40 rounded-[3px] bg-risk-medium/5 space-y-1">
+      {failed.length > 0 && <ul className="m-0 mt-2 pl-4 py-2 border-l-2 border-risk-medium space-y-1 list-none">
         {failed.map(d => <li key={d.name}>{datasetNames[d.name]} {d.lastSuccessAt ? `shown as of ${fmtDateTime(d.lastSuccessAt)}` : 'has not synced yet'} — {datasetError(d.errorCode)}.</li>)}
       </ul>}
     </div>
@@ -133,7 +130,7 @@ export function RefreshButton({ onClick, busy, label = 'Refresh from SDU' }: {
 }) {
   return (
     <Btn variant="secondary" size="sm" onClick={onClick} disabled={busy}>
-      <RefreshCw size={13} className={cn(busy && 'animate-spin')} />
+      <RefreshCw size={14} aria-hidden className={cn(busy && 'animate-spin motion-reduce:animate-none')} />
       {busy ? 'Refreshing...' : label}
     </Btn>
   );

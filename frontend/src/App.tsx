@@ -1,27 +1,39 @@
-import { useCallback, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Role } from './types';
 import { Shell } from './components/Shell';
 import { Login } from './pages/Login';
 import { SduComplete, type SduCompleteResult } from './pages/SduComplete';
 import { NotFound } from './pages/NotFound';
-import { StudentAssistantPage } from './pages/AssistantPage';
 import { toDesignRole } from './utils';
 import { ThemeProvider, AuthProvider } from './context';
 import { useAuth } from './context/useAuth';
 import { useTheme } from './context/useTheme';
 import { AppToaster } from './components/AppToaster';
-import { StudentTranscript, StudentAlerts } from './pages/StudentPages';
-import { StudentCourses } from './pages/student/StudentCourses';
-import { StudentHome } from './pages/student/StudentHome';
-import { FollowUpsPage } from './pages/advisor/Interventions';
-import { AdvisorCoursePage, CourseDetailPage } from './pages/CoursePages';
-import { StudentSchedule } from './pages/SchedulePage';
-import { SettingsPage } from './pages/SettingsPage';
-import { AdvisorDashboard, AdvisorStudentDetail, AdvisorAlerts } from './pages/AdvisorPages';
-import { AdminOverview, UserManagement, StudentManagement, RiskSettings } from './pages/AdminPages';
-import { afterLoginPath, homePath, paths } from './routes';
+import { afterLoginPath, legacyPath, paths } from './routes';
 import { RoleGuard, type LoginState } from './components/RoleGuard';
+import { PageSkeleton } from './components/skeleton';
+import { HomeSkeleton } from './components/HomeSkeleton';
+import { PageLoadBoundary } from './components/PageLoadBoundary';
+
+// Pages load with their route (handoff §7.6): login and the frame are in the first bundle, every page is its own chunk
+const StudentHome = lazy(() => import('./pages/student/StudentHome').then(m => ({ default: m.StudentHome })));
+const StudentCourses = lazy(() => import('./pages/student/StudentCourses').then(m => ({ default: m.StudentCourses })));
+const CourseDetailPage = lazy(() => import('./pages/CoursePages').then(m => ({ default: m.CourseDetailPage })));
+const AdvisorCoursePage = lazy(() => import('./pages/CoursePages').then(m => ({ default: m.AdvisorCoursePage })));
+const StudentSchedule = lazy(() => import('./pages/SchedulePage').then(m => ({ default: m.StudentSchedule })));
+const StudentTranscript = lazy(() => import('./pages/StudentPages').then(m => ({ default: m.StudentTranscript })));
+const StudentAlerts = lazy(() => import('./pages/StudentPages').then(m => ({ default: m.StudentAlerts })));
+const StudentAssistantPage = lazy(() => import('./pages/AssistantPage').then(m => ({ default: m.StudentAssistantPage })));
+const FollowUpsPage = lazy(() => import('./pages/advisor/Interventions').then(m => ({ default: m.FollowUpsPage })));
+const AdvisorDashboard = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorDashboard })));
+const AdvisorStudentDetail = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorStudentDetail })));
+const AdvisorAlerts = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorAlerts })));
+const AdminOverview = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.AdminOverview })));
+const UserManagement = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.UserManagement })));
+const StudentManagement = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.StudentManagement })));
+const RiskSettings = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.RiskSettings })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 
 interface ThemeProps {
   dark: boolean;
@@ -38,14 +50,37 @@ function LoginRoute({ role, username, dark, onToggleDark }: ThemeProps & { role:
   return <Login dark={dark} onToggleDark={onToggleDark} initialError={state?.error ?? null} />;
 }
 
+/** The page of a role: the same URL shows each role its own page. */
+function byRole(role: Role, pages: Record<Role, React.ReactNode>) {
+  return pages[role];
+}
+
+/** Moves to `to` with the current query string. */
+function RedirectKeepingQuery({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
+/** An address from before D33, moved to where that page lives now. */
+function LegacyRedirect() {
+  const { pathname, search, state } = useLocation();
+  return <Navigate to={`${legacyPath(pathname) ?? paths.home}${search}`} replace state={state} />;
+}
+
 /** Every signed-in page, inside the app shell. */
 function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps & { role: Role | null; previousUser?: string }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   return (
     <RoleGuard role={role} previousUser={previousUser}>
       {role && (
         <Shell role={role} onLogout={() => navigate(paths.login, { replace: true })} dark={dark} onToggleDark={onToggleDark}>
-          <Outlet />
+          {/* Keyed by page, so moving to another page clears a failure */}
+          <PageLoadBoundary key={pathname}>
+            <Suspense fallback={role === 'student' && pathname === paths.home ? <HomeSkeleton /> : <PageSkeleton label="Loading page..." />}>
+              <Outlet />
+            </Suspense>
+          </PageLoadBoundary>
         </Shell>
       )}
     </RoleGuard>
@@ -66,7 +101,7 @@ function AppRoutes() {
 
   const handleSduDone = useCallback((result: SduCompleteResult) => {
     if ('role' in result) {
-      navigate(homePath(result.role), { replace: true });
+      navigate(paths.home, { replace: true });
     } else {
       navigate(paths.login, { replace: true, state: result.error ? { error: result.error } satisfies LoginState : undefined });
     }
@@ -86,32 +121,30 @@ function AppRoutes() {
       <Route path={paths.login} element={<LoginRoute role={role} username={user?.username} dark={dark} onToggleDark={toggleTheme} />} />
 
       <Route element={<SignedInLayout role={role} previousUser={lastUsername} dark={dark} onToggleDark={toggleTheme} />}>
-        <Route index element={role ? <Navigate to={homePath(role)} replace /> : null} />
+        <Route index element={role ? byRole(role, { student: <StudentHome />, advisor: <AdvisorDashboard />, admin: <AdminOverview /> }) : null} />
 
-        <Route path={paths.studentHome} element={<StudentHome />} />
-        <Route path={paths.studentCourses} element={<StudentCourses />} />
-        <Route path={`${paths.studentCourses}/:lesson`} element={<CourseDetailPage />} />
-        {/* Absence limits became part of Courses; old links still work */}
-        <Route path={paths.studentAbsenceLimits} element={<Navigate to={paths.studentCourses} replace />} />
-        <Route path={paths.studentSchedule} element={<StudentSchedule />} />
-        <Route path={paths.studentRecord} element={<StudentTranscript />} />
-        <Route path={paths.studentAssistant} element={<StudentAssistantPage />} />
+        <Route path={paths.courses} element={<StudentCourses />} />
+        <Route path={`${paths.courses}/:lesson`} element={<CourseDetailPage />} />
+        <Route path={paths.schedule} element={<StudentSchedule />} />
+        <Route path={paths.record} element={<StudentTranscript />} />
+        <Route path={paths.assistant} element={<StudentAssistantPage />} />
 
-        <Route path={paths.advisorHome} element={<AdvisorDashboard />} />
-        <Route path={paths.advisorStudents} element={<Navigate to={paths.advisorHome} replace />} />
-        <Route path={paths.advisorFollowUps} element={<FollowUpsPage />} />
-        <Route path={`${paths.advisorStudents}/:studentId/courses/:lesson`} element={<AdvisorCoursePage />} />
-        <Route path={`${paths.advisorStudents}/:studentId/:tab?`} element={<AdvisorStudentDetail />} />
+        {/* The advisor's caseload is their home; the admin manages every student here */}
+        <Route path={paths.students} element={role === 'admin' ? <StudentManagement /> : <RedirectKeepingQuery to={paths.home} />} />
+        <Route path={paths.followUps} element={<FollowUpsPage />} />
+        <Route path={`${paths.students}/:studentId/courses/:lesson`} element={<AdvisorCoursePage />} />
+        <Route path={`${paths.students}/:studentId/:tab?`} element={<AdvisorStudentDetail />} />
 
-        <Route path={paths.adminHome} element={<AdminOverview />} />
-        <Route path={paths.adminStudents} element={<StudentManagement />} />
-        <Route path={paths.adminStaff} element={<UserManagement />} />
-        <Route path={paths.adminRiskFormula} element={<RiskSettings />} />
+        <Route path={paths.staff} element={<UserManagement />} />
+        <Route path={paths.riskFormula} element={<RiskSettings />} />
 
         <Route path={paths.notifications} element={role === 'advisor' ? <AdvisorAlerts /> : <StudentAlerts />} />
         <Route path={paths.settings} element={role ? <SettingsPage role={role} /> : null} />
         <Route path="*" element={<NotFound />} />
       </Route>
+
+      {/* Paths from before D33 move with their query, so bookmarks and old links keep working; the guard runs after */}
+      {['/student/*', '/advisor/*', '/admin/*'].map(path => <Route key={path} path={path} element={<LegacyRedirect />} />)}
     </Routes>
   );
 }

@@ -271,7 +271,7 @@ function AttentionTable({ title, emptyText, query, describe, moreTo }: {
           {students.data!.content.map(student => (
             <TR key={student.id}>
               <TD>
-                <Link to={`${paths.adminStudents}?search=${encodeURIComponent(student.sduStudentId || student.fullName)}`} className="font-medium text-fg no-underline hover:underline">
+                <Link to={`${paths.students}?search=${encodeURIComponent(student.sduStudentId || student.fullName)}`} className="font-medium text-fg no-underline hover:underline">
                   {student.fullName}
                 </Link>
                 <div className="text-xs text-fg-muted">{[student.sduStudentId, student.advisorName].filter(Boolean).join(' · ') || '—'}</div>
@@ -322,14 +322,14 @@ export function AdminOverview() {
         <ErrorBox message={error} onRetry={reload} />
       ) : stats ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-border border border-border rounded-[3px] overflow-hidden mb-8 [&>*]:bg-surface">
-          <Counter label={`Connected to SDU, of ${stats.studentCount} students`} value={stats.sduConnectedCount} to={`${paths.adminStudents}?sduStatus=CONNECTED`} />
-          <Counter label="Need to reconnect SDU" value={stats.sduReconnectNeededCount} to={`${paths.adminStudents}?sduStatus=RECONNECT_REQUIRED`} tone="warn" />
+          <Counter label={`Connected to SDU, of ${stats.studentCount} students`} value={stats.sduConnectedCount} to={`${paths.students}?sduStatus=CONNECTED`} />
+          <Counter label="Need to reconnect SDU" value={stats.sduReconnectNeededCount} to={`${paths.students}?sduStatus=RECONNECT_REQUIRED`} tone="warn" />
           <Counter label="Last sync failed" value={stats.syncFailedCount} tone="bad" />
           <Counter label="SDU access ends within 7 days" value={stats.sduExpiringSoonCount} tone="warn" />
           <Counter label="High risk" value={stats.highRiskStudentsCount} tone="bad" />
           <Counter label="Medium risk" value={stats.mediumRiskStudentsCount} tone="warn" />
-          <Counter label="Students without an advisor" value={stats.unassignedStudentsCount} to={`${paths.adminStudents}?hasAdvisor=false`} tone="warn" />
-          <Counter label={`Active accounts, of ${stats.totalAccountsCount}`} value={stats.activeAccountsCount} to={paths.adminStaff} />
+          <Counter label="Students without an advisor" value={stats.unassignedStudentsCount} to={`${paths.students}?hasAdvisor=false`} tone="warn" />
+          <Counter label={`Active accounts, of ${stats.totalAccountsCount}`} value={stats.activeAccountsCount} to={paths.staff} />
         </div>
       ) : null}
 
@@ -338,14 +338,14 @@ export function AdminOverview() {
         emptyText="No student's SDU access ends in the next 7 days."
         query={{ isExpiringSoon: true, sort: 'name' }}
         describe={student => `Access ends ${fmtDateTime(student.sduExpiresAt)}; the student should sign in with SDU again`}
-        moreTo={paths.adminStudents}
+        moreTo={paths.students}
       />
       <AttentionTable
         title="Last sync failed"
         emptyText="Every student's last sync worked."
         query={{ hasFailedSync: true, sort: 'name' }}
         describe={student => `${syncFailureText(student)} · ${fmtRelative(student.lastSyncAt)}`}
-        moreTo={paths.adminStudents}
+        moreTo={paths.students}
       />
     </div>
   );
@@ -742,7 +742,7 @@ export function StudentManagement() {
         <>
         <Table headers={['Student', 'GPA', 'Risk', 'Advisor', 'Sync status', 'Last success', 'Actions']}>
           {list.map(s => (
-            <TR key={s.id} riskLevel={s.riskScore != null && (s.lastSuccessAt || Number(s.riskScore) > 0) ? toRiskLevel(s.riskLevel) : undefined} className={cn(!s.isActive && 'opacity-60')}>
+            <TR key={s.id} className={cn(!s.isActive && 'opacity-60')}>
               <TD>
                 <div className="font-medium text-fg">{s.fullName}</div>
                 <div className="text-xs text-fg-muted">{[s.sduStudentId, s.program].filter(Boolean).join(' · ') || '—'}</div>

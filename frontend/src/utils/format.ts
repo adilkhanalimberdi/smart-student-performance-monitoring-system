@@ -13,6 +13,12 @@ export function fmtNum(value: number | null | undefined, digits = 0): string {
   return Number(value).toFixed(digits);
 }
 
+/** A grade with at most one decimal and no trailing ".0": 95, 54.5. */
+export function fmtGrade(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  return String(Math.round(Number(value) * 10) / 10);
+}
+
 /** "62 / 100": risk scores are whole numbers, never "62.00". */
 export function fmtRiskScore(score: number | null | undefined): string {
   if (score === null || score === undefined) return '—';

@@ -1,33 +1,22 @@
 import { ChevronRight, Sparkles } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
-  PageHeader, RiskIndicator, Table, TR, TD, Divider, EmptyState,
-  FetchedAt, ErrorBox, Skeleton, TableSkeleton, LimitBar,
+  RiskIndicator, EmptyState, FetchedAt, ErrorBox, Skeleton, TableSkeleton, LimitTrack, TopLine, Figure, FigureRow,
+  Section,
 } from '../components';
 import type { AbsenceLimits, CourseDetail, CourseRef } from '../types';
 import { advisorService, studentService } from '../service';
 import { aiService } from '../service/aiService';
 import { toRiskLevel, useLoad, fmtNum, termLabel } from '../utils';
 import { absenceStatus, courseRiskReason } from '../utils/courses';
-import { fmtPercent } from '../utils/format';
+import { cn } from '../utils/cn';
+import { buttonClass } from '../utils/buttonClass';
+import { fmtGrade, fmtPercent } from '../utils/format';
 import { absenceMargin } from '../utils/riskText';
 import { advisorStudentUrl, courseRefFromLocation, paths } from '../routes';
 
 const SCHEDULE_HEADERS = ['Day', 'Time', 'Type', 'Room', 'Teacher'];
 const DEFAULT_WARN = 15;
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="py-4 sm:py-0 sm:px-6 first:sm:pl-0 border-b sm:border-b-0 sm:border-r last:border-0 border-border">
-      <div className="text-[11px] text-fg-muted mb-1">{label}</div>
-      {children}
-    </div>
-  );
-}
-
-function FactValue({ children, isMissing = false }: { children: React.ReactNode; isMissing?: boolean }) {
-  return <div className={isMissing ? 'text-xl font-semibold text-fg-subtle' : 'text-xl font-semibold text-fg tabular-nums'}>{children}</div>;
-}
 
 /** Whose course an advisor is looking at. */
 interface CourseOwner {
@@ -37,10 +26,10 @@ interface CourseOwner {
 
 function Breadcrumbs({ lesson, to, student }: { lesson?: string; to: string; student?: CourseOwner }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1 mb-3 text-xs text-fg-muted">
-      {student && <><Link to={student.url} className="text-accent no-underline hover:underline">{student.name}</Link><ChevronRight size={12} aria-hidden /></>}
-      <Link to={to} className="text-accent no-underline hover:underline">Courses</Link>
-      {lesson && <><ChevronRight size={12} aria-hidden /><span className="text-fg truncate" aria-current="page">{lesson}</span></>}
+    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0">
+      {student && <><Link to={student.url} className="text-fg-2 no-underline hover:text-fg hover:underline">{student.name}</Link><ChevronRight size={13} className="text-fg-3 shrink-0" aria-hidden /></>}
+      <Link to={to} className="text-fg-2 no-underline hover:text-fg hover:underline">Courses</Link>
+      {lesson && <><ChevronRight size={13} className="text-fg-3 shrink-0" aria-hidden /><span className="text-fg truncate" aria-current="page">{lesson}</span></>}
     </nav>
   );
 }
@@ -53,11 +42,11 @@ export function CourseDetailPage() {
   return (
     <CourseView
       course={courseRefFromLocation(location.pathname, location.search)}
-      coursesUrl={paths.studentCourses}
+      coursesUrl={paths.courses}
       loadCourse={studentService.getCourse}
       loadLimits={studentService.getAbsenceLimits}
-      assistantUrl={lesson => `${paths.studentAssistant}?ask=${encodeURIComponent(`What should I do in ${lesson} this term?`)}`}
-      planUrl={`${paths.studentRecord}?tab=plan`}
+      assistantUrl={lesson => `${paths.assistant}?ask=${encodeURIComponent(`What should I do in ${lesson} this term?`)}`}
+      planUrl={`${paths.record}?tab=plan`}
     />
   );
 }
@@ -102,7 +91,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
   if (!course) {
     return (
       <div>
-        <Breadcrumbs student={student} to={coursesUrl} />
+        <TopLine><Breadcrumbs student={student} to={coursesUrl} /></TopLine>
         <EmptyState title="Course not found" description="This link does not point to a course. Open one from Courses." />
       </div>
     );
@@ -111,10 +100,12 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
     return (
       <div role="status" aria-live="polite">
         <span className="sr-only">Loading course...</span>
-        <Breadcrumbs student={student} lesson={course.lesson} to={coursesUrl} />
-        <Skeleton className="h-5 w-64 mb-2" />
-        <Skeleton className="h-3 w-48 mb-6" />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
+        <TopLine><Breadcrumbs student={student} lesson={course.lesson} to={coursesUrl} /></TopLine>
+        <Skeleton className="h-10 w-80 max-w-full mb-3" />
+        <Skeleton className="h-4 w-56 mb-12" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-5 mb-14 border-t-2 border-line">
+          <Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-16" />
+        </div>
         <TableSkeleton headers={SCHEDULE_HEADERS} rows={3} />
       </div>
     );
@@ -122,7 +113,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
   if (error && !data) {
     return (
       <div>
-        <Breadcrumbs student={student} lesson={course.lesson} to={coursesUrl} />
+        <TopLine><Breadcrumbs student={student} lesson={course.lesson} to={coursesUrl} /></TopLine>
         <ErrorBox message={error} onRetry={reload} />
       </div>
     );
@@ -135,108 +126,102 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
   const code = studyPlan?.courseCode || data.schedule.find(s => s.courseCode)?.courseCode;
   const credits = [grade?.credits != null ? `${fmtNum(grade.credits)} credits` : null, grade?.ects != null ? `${fmtNum(grade.ects)} ECTS` : null]
     .filter(Boolean).join(' · ');
+  const absence = data.absencePercent != null ? Number(data.absencePercent) : null;
+  const absenceWord = absence != null ? absenceStatus(absence, warn, crit) : null;
+  const letter = grade?.letterGrade;
 
   return (
     <div className="fade-in">
-      <Breadcrumbs student={student} lesson={data.lesson} to={coursesUrl} />
-      <PageHeader
-        title={data.lesson}
-        description={[student?.name, code, termLabel(data.year, data.term), credits, studyPlan?.courseType].filter(Boolean).join(' · ')}
-        actions={<FetchedAt value={data.fetchedAt} />}
-      />
+      <TopLine status={<FetchedAt value={data.fetchedAt} className="text-[13px]" />}>
+        <Breadcrumbs student={student} lesson={data.lesson} to={coursesUrl} />
+      </TopLine>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 mb-8">
-        <Fact label="Grade">
-          {grade?.finGrade != null ? (
+      <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] text-balance">{data.lesson}</h1>
+      <p className="m-0 mt-2 text-fg-2">
+        {[student?.name, code, termLabel(data.year, data.term), credits, studyPlan?.courseType].filter(Boolean).join(' · ')}
+      </p>
+
+      <FigureRow className="mt-10">
+        <Figure
+          label={grade?.finGrade != null ? 'Final grade' : 'Current grade'}
+          value={fmtGrade(grade?.finGrade ?? grade?.grade)}
+          sub={grade?.finGrade != null
+            ? (letter ? `Final · ${letter}` : 'Final')
+            : grade?.grade != null ? 'In progress, final not issued yet' : 'No grade yet'}
+        />
+        <Figure
+          label="Absences"
+          value={absence != null ? fmtPercent(absence) : '—'}
+          sub={absence != null && absenceWord ? (
             <>
-              <FactValue>{fmtNum(grade.finGrade, 1)}</FactValue>
-              <div className="text-xs text-fg-muted">Final{grade.letterGrade ? ` · ${grade.letterGrade}` : ''}</div>
+              <LimitTrack value={absence} warn={warn} crit={crit} isValueShown={false} className="my-2" />
+              <span className={cn(absenceWord.className === 'text-fg-muted' ? 'text-fg-2' : absenceWord.className, 'font-medium')}>{absenceWord.label}</span>
+              <span> · {absenceMargin(absence, crit)}</span>
             </>
-          ) : grade?.grade != null ? (
-            <>
-              <FactValue>{fmtNum(grade.grade, 1)}</FactValue>
-              <div className="text-xs text-fg-muted">In progress, final not issued yet</div>
-            </>
-          ) : (
-            <>
-              <FactValue isMissing>—</FactValue>
-              <div className="text-xs text-fg-muted">No grade yet</div>
-            </>
-          )}
-        </Fact>
-        <Fact label="Absences">
-          {data.absencePercent != null ? (
-            <>
-              <FactValue>{fmtPercent(data.absencePercent)}</FactValue>
-              <LimitBar value={Number(data.absencePercent)} warn={warn} crit={crit} className="my-1.5 max-w-[200px]" />
-              <div className="text-xs">
-                <span className={absenceStatus(Number(data.absencePercent), warn, crit).className}>
-                  {absenceStatus(Number(data.absencePercent), warn, crit).label}
-                </span>
-                <span className="text-fg-muted"> · {absenceMargin(Number(data.absencePercent), crit)}</span>
-              </div>
-            </>
-          ) : (
-            <>
-              <FactValue isMissing>—</FactValue>
-              <div className="text-xs text-fg-muted">SDU has no absences for this course</div>
-            </>
-          )}
-        </Fact>
-        <Fact label="Course risk">
-          <div className="my-1"><RiskIndicator level={toRiskLevel(data.riskLevel)} /></div>
-          <div className="text-xs text-fg-muted">{courseRiskReason(data)}</div>
-        </Fact>
-      </div>
+          ) : 'SDU has no absences for this course'}
+        />
+        <Figure
+          label="Course risk"
+          value={<RiskIndicator level={toRiskLevel(data.riskLevel)} className="text-[28px] sm:text-[32px] gap-3" />}
+          sub={courseRiskReason(data)}
+        />
+      </FigureRow>
 
       {assistantUrl && ai.data?.isChatEnabled && (
-        <Link
-          to={assistantUrl(data.lesson)}
-          className="inline-flex items-center gap-1.5 mb-8 text-xs text-accent no-underline hover:underline"
-        >
-          <Sparkles size={13} aria-hidden /> Ask the assistant about this course
+        <Link to={assistantUrl(data.lesson)} className={cn(buttonClass('secondary'), 'mt-8')}>
+          <Sparkles size={16} aria-hidden /> Ask the assistant about this course
         </Link>
       )}
 
-      <Divider label="Timetable" />
-      {data.schedule.length === 0 ? (
-        <EmptyState title="No timetable slots" description="SDU's timetable has no lessons for this course." />
-      ) : (
-        <Table headers={SCHEDULE_HEADERS} className="mb-8">
-          {data.schedule.map((s, i) => (
-            <TR key={`${s.section}-${s.dayOfWeek}-${s.startTime}-${i}`}>
-              <TD>{s.dayOfWeek || '—'}</TD>
-              <TD mono>{s.startTime && s.endTime ? `${s.startTime}–${s.endTime}` : '—'}</TD>
-              <TD muted>{[s.lessonType, s.section].filter(Boolean).join(' · ') || '—'}</TD>
-              <TD muted>{s.isOnline ? 'Online' : [s.building, s.room].filter(Boolean).join(' ') || '—'}</TD>
-              <TD muted>{s.teacher || '—'}</TD>
-            </TR>
-          ))}
-        </Table>
-      )}
+      <Section title="Timetable">
+        {data.schedule.length === 0 ? (
+          <EmptyState title="No timetable slots" description="SDU's timetable has no lessons for this course." />
+        ) : (
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>{SCHEDULE_HEADERS.map((head, i) => <th key={head} className={cn('py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line', i >= 3 && 'hidden sm:table-cell')}>{head}</th>)}</tr>
+            </thead>
+            <tbody>
+              {data.schedule.map((slot, i) => (
+                <tr key={`${slot.section}-${slot.dayOfWeek}-${slot.startTime}-${i}`} className="border-b border-line align-top">
+                  <td className="py-3.5 pr-5 font-medium">{slot.dayOfWeek || '—'}</td>
+                  <td className="py-3.5 pr-5 font-mono text-[13px] whitespace-nowrap">{slot.startTime && slot.endTime ? `${slot.startTime}–${slot.endTime}` : '—'}</td>
+                  <td className="py-3.5 pr-5 text-fg-2">
+                    {[slot.lessonType, slot.section].filter(Boolean).join(' · ') || '—'}
+                    <span className="sm:hidden block text-[13px]">{[slot.isOnline ? 'Online' : [slot.building, slot.room].filter(Boolean).join(' '), slot.teacher].filter(Boolean).join(' · ')}</span>
+                  </td>
+                  <td className="hidden sm:table-cell py-3.5 pr-5 text-fg-2">{slot.isOnline ? 'Online' : [slot.building, slot.room].filter(Boolean).join(' ') || '—'}</td>
+                  <td className="hidden sm:table-cell py-3.5 text-fg-2">{slot.teacher || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
 
-      <Divider label="Study plan" />
-      {studyPlan ? (
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-[13px] mb-6">
-          <dt className="text-fg-muted">Semester</dt>
-          <dd className="m-0 text-fg">{studyPlan.semester ?? '—'}</dd>
-          <dt className="text-fg-muted">Type</dt>
-          <dd className="m-0 text-fg">{[studyPlan.courseType, studyPlan.electiveGroup].filter(Boolean).join(' · ') || '—'}</dd>
-          <dt className="text-fg-muted">Credits / ECTS</dt>
-          <dd className="m-0 text-fg">{fmtNum(studyPlan.credits)} / {fmtNum(studyPlan.ects)}</dd>
-          <dt className="text-fg-muted">Prerequisites</dt>
-          <dd className="m-0 text-fg">{studyPlan.requisites || 'None'}</dd>
-          <dt className="text-fg-muted">Status</dt>
-          <dd className={studyPlan.passed ? 'm-0 text-risk-low font-medium' : 'm-0 text-fg-muted'}>
-            {studyPlan.passed ? 'Passed' : studyPlan.status || 'Not passed yet'}
-          </dd>
-        </dl>
-      ) : (
-        <EmptyState title="Not in the study plan" description="SDU's curriculum has no entry matching this course." />
-      )}
-      <Link to={planUrl} className="text-xs text-accent no-underline hover:underline">
-        Open the full study plan
-      </Link>
+      <Section title="Study plan" aside={<Link to={planUrl} className="text-accent font-medium no-underline hover:underline">Full study plan →</Link>}>
+        {studyPlan ? (
+          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-8">
+            {[
+              ['Semester', studyPlan.semester ?? '—'],
+              ['Type', [studyPlan.courseType, studyPlan.electiveGroup].filter(Boolean).join(' · ') || '—'],
+              ['Credits / ECTS', `${fmtNum(studyPlan.credits)} / ${fmtNum(studyPlan.ects)}`],
+              ['Prerequisites', studyPlan.requisites || 'None'],
+            ].map(([term, detail]) => (
+              <div key={term} className="contents">
+                <dt className="py-3 border-b border-line text-fg-2">{term}</dt>
+                <dd className="m-0 py-3 border-b border-line">{detail}</dd>
+              </div>
+            ))}
+            <dt className="py-3 border-b border-line text-fg-2">Status</dt>
+            <dd className={cn('m-0 py-3 border-b border-line', studyPlan.passed ? 'text-risk-low font-medium' : 'text-fg-2')}>
+              {studyPlan.passed ? 'Passed' : studyPlan.status || 'Not passed yet'}
+            </dd>
+          </dl>
+        ) : (
+          <EmptyState title="Not in the study plan" description="SDU's curriculum has no entry matching this course." />
+        )}
+      </Section>
     </div>
   );
 }

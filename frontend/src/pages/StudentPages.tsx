@@ -3,18 +3,17 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { ChevronRight, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
-  Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, LinkRow, CellLink, Divider, EmptyState,
+  Btn, PageHeader, RiskIndicator, Tabs, Table, TR, TD, Divider, EmptyState,
   FetchedAt, LoadingBox, ErrorBox, FirstSyncNotice, SduUnavailable,
   SduConnectionBanner, SduSyncSummary, SduNotReady,
-  Skeleton, TableSkeleton, ListSkeleton, Pagination,
+  Skeleton, ListSkeleton, Pagination,
 } from '../components';
 import type {
-  Period,
-  AcademicAlert, AlertQuery, CourseRef, Page, CourseStatus, CurriculumCourse, RiskDriver, RiskPoint, SduStatus, TranscriptRecord,
+  AcademicAlert, AlertQuery, Page, CurriculumCourse, RiskDriver, RiskPoint, TranscriptRecord,
 } from '../types';
 import { alertService, studentService } from '../service';
 import {
-  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDateTime, fmtShortDate, riskLevelText, fmtPercent, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, useListParams, usePageInRange,
+  toRiskLevel, useLoad, useManualSync, useSduStatus, fmtNum, fmtDateTime, fmtShortDate, riskLevelText, sduPending, sduFailed, sduDatasetReady, sduUsable, useListParams, usePageInRange,
 } from '../utils';
 import { cn } from '../utils/cn';
 import { bySemester, creditsOf, gpaOf, planProgress } from '../utils/record';
@@ -23,7 +22,6 @@ import { useSearchParams } from 'react-router-dom';
 
 // ---- Building blocks shared with the advisor's student view ----
 
-const COURSE_HEADERS = ['Course', 'Grade', 'Letter', 'Credits', 'Absences', 'Risk'];
 
 function StatLabel({ children }: { children: string }) {
   return <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted mb-2">{children}</div>;
@@ -140,78 +138,6 @@ export function RiskTrend({ points, pending }: { points: RiskPoint[]; pending?: 
           </ResponsiveContainer>
         </div>
       )}
-    </div>
-  );
-}
-
-export function AbsenceValue({ value }: { value: number | null }) {
-  if (value === null || value === undefined) return <span className="text-fg-subtle">—</span>;
-  return <span className="font-medium text-fg tabular-nums">{fmtPercent(value)}</span>;
-}
-
-export function CurrentCourses({ courses, period, fetchedAt, sdu, onRetry, retrying, courseLink }: {
-  courses: CourseStatus[];
-  period: Period | null;
-  fetchedAt: string | null;
-  sdu?: SduStatus;
-  onRetry?: () => void;
-  retrying?: boolean;
-  /** URL of a course page; without it the rows are not links (advisors have no course pages yet). */
-  courseLink?: (ref: CourseRef) => string;
-}) {
-  return (
-    <div className="mb-6">
-      <div className="flex items-baseline justify-between mb-3">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-          This term{period ? ` · ${termLabel(period.year, period.term)}` : ''}
-        </div>
-        <FetchedAt value={fetchedAt} pending={sdu?.syncing} />
-      </div>
-      {courses.length === 0 && sduPending(sdu) ? (
-        <div className="border border-border rounded-[3px] bg-surface">
-          <TableSkeleton headers={COURSE_HEADERS} rows={5} label="Loading current courses from SDU..." />
-        </div>
-      ) : courses.length === 0 && sduFailed(sdu, 'grades', 'attendance') ? (
-        <SduUnavailable what="grades and absences" onRetry={onRetry} busy={retrying} />
-      ) : courses.length === 0 && !sduDatasetReady(sdu, 'grades', 'attendance') ? <SduNotReady /> : courses.length === 0 ? (
-        <EmptyState
-          title="No courses this term"
-          description="SDU returned no grades or absences for the current term."
-        />
-      ) : (
-        <Table headers={COURSE_HEADERS} className="fade-in">
-          {courses.map(course => {
-            const cells = (
-              <>
-                <TD mono>{fmtNum(course.grade, 1)}</TD>
-                <TD muted>{course.letterGrade || '—'}</TD>
-                <TD muted>{fmtNum(course.credits)}</TD>
-                <TD><AbsenceValue value={course.absencePercent} /></TD>
-                <TD>{course.grade == null && course.absencePercent == null ? '—' : <RiskIndicator level={toRiskLevel(course.riskLevel)} />}</TD>
-              </>
-            );
-            const level = toRiskLevel(course.riskLevel);
-            if (!courseLink) {
-              return (
-                <TR key={course.lesson} riskLevel={level}>
-                  <TD><span className="font-medium text-fg">{course.lesson}</span></TD>
-                  {cells}
-                </TR>
-              );
-            }
-            const to = courseLink({ lesson: course.lesson, year: period?.year, term: period?.term });
-            return (
-              <LinkRow key={course.lesson} to={to} riskLevel={level}>
-                <TD><CellLink to={to}>{course.lesson}</CellLink></TD>
-                {cells}
-              </LinkRow>
-            );
-          })}
-        </Table>
-      )}
-      <p className="text-[11px] text-fg-subtle mt-2">
-        Absences show the share of classes missed in each course, as reported by SDU.
-      </p>
     </div>
   );
 }

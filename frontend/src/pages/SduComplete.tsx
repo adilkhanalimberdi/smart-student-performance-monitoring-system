@@ -54,7 +54,7 @@ export function SduComplete({ dark, onToggleDark, onDone }: {
 
   return (
     <LoginLayout dark={dark} onToggleDark={onToggleDark}>
-      <div className="text-sm text-fg-muted text-center py-6">Finishing SDU sign-in...</div>
+      <div role="status" className="py-6 text-fg-2"><h2 className="m-0 font-display font-semibold text-[28px] tracking-[-0.02em] pb-3 border-b-2 border-rule text-fg">Signing in</h2><p className="m-0 mt-4">Finishing SDU sign-in...</p></div>
     </LoginLayout>
   );
 }

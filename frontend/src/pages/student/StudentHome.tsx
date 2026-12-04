@@ -1,30 +1,30 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import {
-  PageHeader, ErrorBox, FirstSyncNotice, SduConnectionBanner, SduSyncSummary, RefreshButton,
-  Skeleton, TableSkeleton, AiPrivacyNote, LimitBar,
+  ErrorBox, FirstSyncNotice, SduConnectionBanner, RefreshButton, TableSkeleton, AiPrivacyNote, LimitTrack,
+  RiskEquation, RiskScale, Figure, FigureRow, Section, SectionLink, TrendChart, TopLine, SduState, RiskIndicator,
+  SduUnavailable, SduNotReady, EmptyState, SduSyncSummary,
 } from '../../components';
 import type { CourseRef, CourseStatus, StudentDashboard, ScheduleEntry } from '../../types';
 import { studentService } from '../../service';
 import { aiService } from '../../service/aiService';
 import {
-  toRiskLevel, useLoad, useManualSync, sduPending, sduFailed, sduUsable, riskDataAsOf,
+  toRiskLevel, useLoad, useManualSync, sduPending, sduFailed, sduUsable, sduDatasetReady, riskDataAsOf, FROM_APP,
+  needsSduSignIn,
 } from '../../utils';
-import { cn } from '../../utils/cn';
-import { fmtDateTime, fmtGpa, fmtPercent, fmtRiskScore, riskLevelText } from '../../utils/format';
+import { fmtDateTime, fmtGpa, fmtGrade, fmtNum, fmtShortDate, termLabel } from '../../utils/format';
 import { absenceLimits, attentionReason, coursesNeedingAttention, riskSentence } from '../../utils/riskText';
 import { nextClass } from '../../utils/schedule';
 import { courseUrl, paths } from '../../routes';
-import { CurrentCourses, RiskDrivers, RiskTrend } from '../StudentPages';
+import { buttonClass } from '../../utils/buttonClass';
+import { HomeSkeleton } from '../../components/HomeSkeleton';
 
 // Opening Home refreshes data from SDU in the background when it is older than this
 const AUTO_SYNC_AFTER_MS = 30 * 60 * 1000;
 // While data is on its way from SDU, re-read saved data this often so it appears as soon as it lands
 const PENDING_POLL_MS = 2000;
 const IDLE_POLL_MS = 15000;
-
-const LEVEL_DOT = { low: 'bg-risk-low', medium: 'bg-risk-medium', high: 'bg-risk-high' } as const;
 
 /** Re-reads saved data (never SDU itself) on an interval while the tab is visible. */
 function usePolling(reload: () => void, intervalMs: number) {
@@ -36,28 +36,10 @@ function usePolling(reload: () => void, intervalMs: number) {
   }, [reload, intervalMs]);
 }
 
-/** "Hello, Aruzhan"; just "Home" when SDU sent no name and the account carries the student id instead. */
-function greeting(fullName: string | null | undefined): string {
-  const firstName = fullName?.trim().split(/\s+/)[0];
-  return firstName && !/\d/.test(firstName) ? `Hello, ${firstName}` : 'Home';
-}
-
-function SectionTitle({ children, action }: { children: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between mb-2.5">
-      <h2 className="m-0 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{children}</h2>
-      {action}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-[11px] text-fg-muted">{label}</dt>
-      <dd className="m-0 text-sm font-medium text-fg tabular-nums">{value}</dd>
-    </div>
-  );
+/** The first name, or null when SDU sent no name and the account carries the student id instead. */
+function firstName(fullName: string | null | undefined): string | null {
+  const first = fullName?.trim().split(/\s+/)[0];
+  return first && !/\d/.test(first) ? first : null;
 }
 
 /** Why the risk cannot be shown yet, in one sentence. */
@@ -69,168 +51,239 @@ function unknownReason(dashboard: StudentDashboard): string {
   return 'SDU has not returned grades or absences for this term yet.';
 }
 
-/** The one card on Home: the risk in words, why, the key numbers and what to do next (UX_REDESIGN §3.1). */
-function StatusBlock({ dashboard, isChatEnabled }: { dashboard: StudentDashboard; isChatEnabled: boolean }) {
+function isRiskKnown(dashboard: StudentDashboard): boolean {
+  const { student, sdu } = dashboard;
+  return student.riskScore != null && (sdu.riskUpToDate || Boolean(sdu.lastSuccessAt) || dashboard.riskHistory.length > 0);
+}
+
+/** The answer first (DESIGN_SYSTEM §1): the headline, the score as a sum, the scale. */
+function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
+  dashboard: StudentDashboard; isChatEnabled: boolean; onRefresh?: () => void; isRefreshing: boolean;
+}) {
   const { student, sdu } = dashboard;
   const level = toRiskLevel(student.riskLevel);
-  const isRiskKnown = student.riskScore != null && (sdu.riskUpToDate || Boolean(sdu.lastSuccessAt) || dashboard.riskHistory.length > 0);
   const drivers = dashboard.riskDrivers ?? [];
+  const name = firstName(student.fullName);
   // The age of the data, not of the calculation (D24)
   const dataDate = riskDataAsOf(sdu) || sdu.lastSuccessAt || student.riskComputedAt;
   const question = `Why is my risk ${level}, and what should I do this week?`;
 
+  if (!isRiskKnown(dashboard)) {
+    return (
+      <section aria-labelledby="answer">
+        <h1 id="answer" className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[900px]">
+          Not enough data from SDU yet.
+        </h1>
+        <p className="m-0 mt-3 text-[17px] text-fg-2 max-w-[640px]">{unknownReason(dashboard)}</p>
+        {onRefresh && <div className="mt-7"><RefreshButton onClick={onRefresh} busy={isRefreshing} /></div>}
+      </section>
+    );
+  }
+
+  const score = Number(student.riskScore);
   return (
-    <section aria-labelledby="status-title" className="mb-8 border border-border rounded-[4px] bg-surface p-5 sm:p-6">
-      {isRiskKnown ? (
-        <>
-          <div className="flex items-center gap-2.5 mb-1.5">
-            <span aria-hidden className={cn('w-2.5 h-2.5 rounded-full shrink-0', LEVEL_DOT[level])} />
-            <h2 id="status-title" className="m-0 text-lg font-semibold text-fg">{riskLevelText(student.riskLevel)}</h2>
-          </div>
-          <p className="m-0 text-sm text-fg leading-relaxed max-w-[640px]">{riskSentence(student.riskLevel, drivers)}</p>
-          {!sdu.riskUpToDate && dataDate && (
-            <p className="m-0 mt-1 text-xs text-fg-muted">Based on data from {fmtDateTime(dataDate)}.</p>
-          )}
-        </>
-      ) : (
-        <>
-          <h2 id="status-title" className="m-0 mb-1.5 text-lg font-semibold text-fg">Not enough data from SDU yet</h2>
-          <p className="m-0 text-sm text-fg-muted">{unknownReason(dashboard)}</p>
-        </>
-      )}
+    <section aria-labelledby="answer">
+      <h1 id="answer" className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[920px] text-balance">
+        {name ? `${name}, your` : 'Your'} risk is <span className="text-accent">{Math.round(score)}</span>.{' '}
+        {riskSentence(student.riskLevel, drivers)}
+      </h1>
+      {!sdu.riskUpToDate && dataDate && <p className="m-0 mt-3 text-sm text-fg-2">Based on data from {fmtDateTime(dataDate)}.</p>}
 
-      <dl className="grid grid-cols-3 gap-4 max-w-[420px] mt-4 mb-0">
-        <Stat label="Risk score" value={isRiskKnown ? fmtRiskScore(student.riskScore) : '—'} />
-        <Stat label="GPA" value={fmtGpa(student.cumulativeGpa)} />
-        <Stat
-          label="Credits"
-          value={student.totalCredits != null
-            ? `${student.totalCredits}${student.totalEcts != null ? ` · ${student.totalEcts} ECTS` : ''}`
-            : '—'}
-        />
-      </dl>
+      {drivers.length > 0
+        ? <RiskEquation drivers={drivers} score={score} level={level} className="mt-10" />
+        : <div className="mt-8"><RiskIndicator level={level} suffix=" risk" /></div>}
+      <RiskScale score={score} levels={dashboard.riskLevels} className="mt-8" />
 
-      <div className="flex flex-wrap items-center gap-2 mt-5">
-        {isChatEnabled && isRiskKnown && (
-          <Link
-            to={`${paths.studentAssistant}?ask=${encodeURIComponent(question)}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-accent text-accent-fg text-xs font-medium no-underline hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <Sparkles size={13} aria-hidden /> What can I do?
+      <div className="flex flex-wrap gap-2.5 mt-9">
+        {isChatEnabled && (
+          <Link to={`${paths.assistant}?ask=${encodeURIComponent(question)}`} className={buttonClass('primary')}>
+            <Sparkles size={16} aria-hidden /> What can I do this week?
           </Link>
         )}
-        <Link
-          to={paths.studentCourses}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] border border-border text-fg text-xs font-medium no-underline hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          See courses <ArrowRight size={13} aria-hidden />
-        </Link>
+        <Link to={paths.courses} className={buttonClass('secondary')}>See courses</Link>
+        {onRefresh && <RefreshButton onClick={onRefresh} busy={isRefreshing} />}
       </div>
-
-      {isRiskKnown && drivers.length > 0 && (
-        <details className="mt-5 pt-4 border-t border-border group">
-          <summary className="cursor-pointer text-xs text-accent select-none w-fit focus-visible:outline-2 focus-visible:outline-accent">
-            How is this calculated?
-          </summary>
-          <div className="mt-3">
-            <RiskDrivers drivers={drivers} isBare />
-          </div>
-        </details>
-      )}
     </section>
   );
 }
 
+/** Next class, GPA and credits between rules. */
+function KeyFigures({ dashboard, schedule }: { dashboard: StudentDashboard; schedule: ScheduleEntry[] }) {
+  const { student } = dashboard;
+  const next = nextClass(schedule);
+  const nextDetails = next ? [next.entry.courseName || next.entry.courseCode, next.entry.lessonType, next.entry.isOnline ? 'Online' : next.entry.room].filter(Boolean).join(' · ') : null;
+  return (
+    <FigureRow className="mt-14">
+      <Figure
+        label={next ? `Next class · ${next.when}` : 'Next class'}
+        value={next ? next.start : '—'}
+        sub={next ? <Link to={paths.schedule} className="text-fg-2 no-underline hover:underline">{nextDetails}</Link> : 'No more classes in the timetable this week'}
+      />
+      <Figure label="Cumulative GPA" value={fmtGpa(student.cumulativeGpa)} sub={student.cumulativeGpa != null ? 'from the transcript' : 'SDU has not sent the transcript yet'} />
+      <Figure
+        label="Credits"
+        value={student.totalCredits != null ? fmtNum(student.totalCredits) : '—'}
+        sub={student.totalEcts != null ? `${fmtNum(student.totalEcts)} ECTS` : 'from the transcript'}
+      />
+    </FigureRow>
+  );
+}
+
+const RISK_RANK = { HIGH: 2, MEDIUM: 1, LOW: 0 } as const;
+
+/** Riskiest first, then the most absences, then by name. */
+function sortForHome(courses: CourseStatus[]): CourseStatus[] {
+  return [...courses].sort((a, b) =>
+    RISK_RANK[b.riskLevel] - RISK_RANK[a.riskLevel]
+    || (b.absencePercent ?? -1) - (a.absencePercent ?? -1)
+    || a.lesson.localeCompare(b.lesson));
+}
+
+/** "54" with "in progress", "90" with "A-", or "—" with "no grade yet": half empty is normal during a term. */
+function GradeValue({ grade, letter }: { grade: number | null; letter: string | null }) {
+  const isInProgress = !letter || letter.toUpperCase() === 'IP';
+  return (
+    <span className="whitespace-nowrap">
+      <span className="font-display font-medium text-[22px] leading-none">{fmtGrade(grade)}</span>
+      <span className="ml-1.5 text-xs text-fg-3">{grade == null ? 'no grade yet' : isInProgress ? 'in progress' : letter}</span>
+    </span>
+  );
+}
+
 /**
- * Up to three courses at warning or worse, each with its limit bar; one quiet line when all is fine. Advisors pass
- * their own `courseLink`.
+ * This term's courses, riskiest first; a table on wide screens and a list on phones. Advisors pass their own `courseLink`.
+ */
+function TermCourses({ dashboard, courseLink = courseUrl, onRetry, isRetrying }: {
+  dashboard: StudentDashboard;
+  courseLink?: (ref: CourseRef) => string;
+  onRetry?: () => void;
+  isRetrying?: boolean;
+}) {
+  const { courses, currentPeriod: period, sdu } = dashboard;
+  const { warn, crit } = absenceLimits(dashboard.riskDrivers ?? []);
+  const link = (course: CourseStatus) => courseLink({ lesson: course.lesson, year: period?.year, term: period?.term });
+  const sorted = sortForHome(courses);
+  const hasNoData = (course: CourseStatus) => course.grade == null && course.absencePercent == null;
+
+  let body: ReactNode;
+  if (courses.length === 0 && sduPending(sdu)) {
+    body = <TableSkeleton headers={['Course', 'Grade', 'Absences', 'Credits', 'Course risk']} rows={5} label="Loading this term's courses from SDU..." />;
+  } else if (courses.length === 0 && sduFailed(sdu, 'grades', 'attendance')) {
+    body = <SduUnavailable what="grades and absences" onRetry={onRetry} busy={isRetrying} />;
+  } else if (courses.length === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')) {
+    body = <SduNotReady />;
+  } else if (courses.length === 0) {
+    body = <EmptyState title="No courses this term" description="SDU returned no grades or absences for the current term." />;
+  } else {
+    body = (
+      <>
+        <table className="hidden sm:table w-full border-collapse fade-in">
+          <thead>
+            <tr>
+              {['Course', 'Grade', 'Absences', 'Credits', 'Course risk'].map(head => (
+                <th key={head} className="py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line">{head}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map(course => (
+              <tr key={course.lesson} className="border-b border-line">
+                <td className="py-4 pr-5">
+                  <Link to={link(course)} state={FROM_APP} className="font-medium text-fg no-underline hover:underline">{course.lesson}</Link>
+                </td>
+                <td className="py-4 pr-5"><GradeValue grade={course.grade} letter={course.letterGrade} /></td>
+                <td className="py-4 pr-5"><LimitTrack value={course.absencePercent} warn={warn} crit={crit} /></td>
+                <td className="py-4 pr-5 tabular-nums">{fmtNum(course.credits)}</td>
+                <td className="py-4">{hasNoData(course) ? <span className="text-fg-3">—</span> : <RiskIndicator level={toRiskLevel(course.riskLevel)} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <ul className="sm:hidden m-0 p-0 list-none fade-in">
+          {sorted.map(course => (
+            <li key={course.lesson} className="border-b border-line">
+              <Link to={link(course)} state={FROM_APP} className="block py-4 no-underline text-fg">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-medium">{course.lesson}</span>
+                  {!hasNoData(course) && <RiskIndicator level={toRiskLevel(course.riskLevel)} className="text-[13px] shrink-0" />}
+                </div>
+                <div className="mt-2.5 grid grid-cols-[auto_1fr] items-center gap-x-5">
+                  <GradeValue grade={course.grade} letter={course.letterGrade} />
+                  <LimitTrack value={course.absencePercent} warn={warn} crit={crit} />
+                </div>
+                {RISK_RANK[course.riskLevel] > 0 && <div className="mt-2 text-[13px] text-fg-2">{attentionReason(course, warn, crit)}</div>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 mt-3 text-[13px] text-fg-3">
+          Absences are the share of classes missed. Thin mark: warning at {fmtNum(warn)}%. Thick mark: the limit at {fmtNum(crit)}%.
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <Section title="This term" aside={<SectionLink to={paths.courses}>All courses →</SectionLink>}>
+      {body}
+    </Section>
+  );
+}
+
+/**
+ * Up to three courses at warning or worse, each with why; one quiet line when all is fine. The advisor's student page
+ * uses it; the student's Home shows the same courses at the top of This term.
  */
 export function NeedsAttention({ dashboard, courseLink = courseUrl }: { dashboard: StudentDashboard; courseLink?: (ref: CourseRef) => string }) {
   const { warn, crit } = absenceLimits(dashboard.riskDrivers ?? []);
   const courses = coursesNeedingAttention(dashboard.courses, warn);
   if (dashboard.courses.length === 0) return null;
   const period = dashboard.currentPeriod;
-  const link = (course: CourseStatus) => courseLink({ lesson: course.lesson, year: period?.year, term: period?.term });
-
   return (
-    <section className="mb-8" aria-label="Needs attention">
-      <SectionTitle>Needs attention</SectionTitle>
+    <Section title="Needs attention">
       {courses.length === 0 ? (
-        <p className="m-0 text-sm text-fg-muted">All courses are within the limits.</p>
+        <p className="m-0 py-4 text-fg-2 border-b border-line">All courses are within the limits.</p>
       ) : (
-        <ul className="m-0 p-0 list-none flex flex-col divide-y divide-border border-y border-border">
+        <ul className="m-0 p-0 list-none">
           {courses.map(course => (
-            <li key={course.lesson}>
-              <AttentionItem to={link(course)}>
-                <span className="text-sm font-medium truncate">{course.lesson}</span>
-                <span className="text-xs text-fg-muted tabular-nums sm:order-last">{attentionReason(course, warn, crit)}</span>
-                {course.absencePercent != null && (
-                  <span className="col-span-2 sm:col-span-1 flex items-center gap-2">
-                    <LimitBar value={Number(course.absencePercent)} warn={warn} crit={crit} className="flex-1" />
-                    <span className="text-xs tabular-nums text-fg w-9 text-right">{fmtPercent(course.absencePercent)}</span>
-                  </span>
-                )}
-              </AttentionItem>
+            <li key={course.lesson} className="border-b border-line">
+              <Link
+                to={courseLink({ lesson: course.lesson, year: period?.year, term: period?.term })}
+                state={FROM_APP}
+                className="flex items-start justify-between gap-4 py-4 no-underline text-fg hover:bg-soft"
+              >
+                <span className="min-w-0">
+                  <span className="block font-medium">{course.lesson}</span>
+                  <span className="block text-sm text-fg-2">{attentionReason(course, warn, crit)}</span>
+                </span>
+                <RiskIndicator level={toRiskLevel(course.riskLevel)} className="shrink-0" />
+              </Link>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 
-const ATTENTION_ITEM = 'grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,1fr)_200px_auto] items-center gap-x-4 gap-y-1.5 py-3 px-1 no-underline text-fg';
-
-function AttentionItem({ to, children }: { to: string; children: React.ReactNode }) {
+/** The risk over time, when there are at least two points. */
+function RiskOverTime({ dashboard, className }: { dashboard: StudentDashboard; className?: string }) {
+  const points = dashboard.riskHistory;
+  if (points.length < 2) return null;
+  const first = points[0];
+  const last = points[points.length - 1];
   return (
-    <Link to={to} className={cn(ATTENTION_ITEM, 'hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')}>
-      {children}
-    </Link>
+    <Section
+      title="Risk over time"
+      className={className}
+      aside={`${Math.round(first.score)} on ${fmtShortDate(first.computedAt)} → ${Math.round(last.score)} on ${fmtShortDate(last.computedAt)}`}
+    >
+      <TrendChart points={points} levels={dashboard.riskLevels} />
+    </Section>
   );
 }
 
-function NextClassLine({ entries }: { entries: ScheduleEntry[] }) {
-  const next = nextClass(entries);
-  if (!next) return null;
-  const { entry } = next;
-  const details = [entry.courseName || entry.courseCode, entry.lessonType, entry.isOnline ? 'Online' : entry.room].filter(Boolean);
-  return (
-    <section className="mb-8" aria-label="Next class">
-      <SectionTitle action={<Link to={paths.studentSchedule} className="text-xs text-accent no-underline hover:underline">Schedule</Link>}>
-        Next class
-      </SectionTitle>
-      <p className="m-0 flex items-center gap-2 text-sm text-fg">
-        <Clock size={14} className="text-fg-muted shrink-0" aria-hidden />
-        <span className="font-medium tabular-nums">{next.when} {next.start}</span>
-        <span className="text-fg-muted">· {details.join(' · ')}</span>
-      </p>
-    </section>
-  );
-}
-
-function HomeSkeleton() {
-  return (
-    <div role="status" aria-live="polite">
-      <span className="sr-only">Loading your home page...</span>
-      <div className="mb-6"><Skeleton className="h-5 w-24 mb-2" /><Skeleton className="h-3 w-72 max-w-full" /></div>
-      <div className="mb-8 border border-border rounded-[4px] bg-surface p-5 sm:p-6">
-        <Skeleton className="h-5 w-40 mb-2" />
-        <Skeleton className="h-3.5 w-full max-w-[520px] mb-5" />
-        <div className="grid grid-cols-3 gap-4 max-w-[420px] mb-5">
-          <Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" />
-        </div>
-        <Skeleton className="h-7 w-48" />
-      </div>
-      <Skeleton className="h-2.5 w-28 mb-3" />
-      <Skeleton className="h-10 w-full mb-8" />
-      <div className="border border-border rounded-[3px] bg-surface">
-        <TableSkeleton headers={['Course', 'Grade', 'Letter', 'Credits', 'Absences', 'Risk']} rows={4} />
-      </div>
-    </div>
-  );
-}
-
-/** The student's Home (UX_REDESIGN §3.1): what the risk is and why first, then what needs attention. */
+/** The student's Home: the answer and its proof first, then this term and the trend (DESIGN_SYSTEM §1). */
 export function StudentHome() {
   const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
   const schedule = useLoad(() => studentService.getSchedule());
@@ -264,38 +317,30 @@ export function StudentHome() {
   const { student } = data;
   const status = data.sdu;
   const isBusy = manual.syncing || status.syncing;
+  const canRefresh = sduUsable(status);
+  const context = [data.currentPeriod ? termLabel(data.currentPeriod.year, data.currentPeriod.term) : null, student.program].filter(Boolean).join(' · ');
 
   return (
     <div className="fade-in">
-      <PageHeader
-        title={greeting(student.fullName)}
-        description={[student.program, student.sduStudentId].filter(Boolean).join(' · ')}
-        actions={sduUsable(status) ? (
-          <div className="flex items-center gap-3">
-            {manual.failed && !isBusy && <span className="text-[11px] text-fg-subtle">SDU did not answer, showing saved data</span>}
-            <RefreshButton onClick={manual.run} busy={isBusy} />
-          </div>
-        ) : undefined}
-      />
+      <TopLine status={needsSduSignIn(status) ? null : <SduState status={status} />}>
+        {context || 'Home'}
+        {manual.failed && !isBusy && <span className="ml-3 text-fg-3">SDU did not answer, showing saved data</span>}
+      </TopLine>
 
       <SduConnectionBanner status={status} />
-      <SduSyncSummary status={status} />
+      {/* Which data failed and why; the banner covers a needed sign-in */}
+      {!needsSduSignIn(status) && <SduSyncSummary status={status} />}
       {status.connected && !status.lastSyncAt && <FirstSyncNotice />}
 
-      <StatusBlock dashboard={data} isChatEnabled={Boolean(ai.data?.isChatEnabled)} />
-      <NeedsAttention dashboard={data} />
-      <NextClassLine entries={schedule.data?.items ?? []} />
-
-      <CurrentCourses
-        courses={data.courses}
-        period={data.currentPeriod}
-        fetchedAt={data.fetchedAt}
-        sdu={status}
-        onRetry={sduUsable(status) ? manual.run : undefined}
-        retrying={isBusy}
-        courseLink={courseUrl}
+      <RiskAnswer
+        dashboard={data}
+        isChatEnabled={Boolean(ai.data?.isChatEnabled)}
+        onRefresh={canRefresh ? manual.run : undefined}
+        isRefreshing={isBusy}
       />
-      {data.riskHistory.length >= 2 && <RiskTrend points={data.riskHistory} />}
+      <KeyFigures dashboard={data} schedule={schedule.data?.items ?? []} />
+      <TermCourses dashboard={data} onRetry={canRefresh ? manual.run : undefined} isRetrying={isBusy} />
+      <RiskOverTime dashboard={data} />
 
       {/* At the end, so the main figures do not move down when it appears */}
       <AiPrivacyNote dismissible />
