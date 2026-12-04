@@ -41,15 +41,17 @@ against `--bg`, WCAG AA (4.5:1) for all text tokens.
 | `--bg` | `#fbfbf9` | `#0e0e10` | page | |
 | `--fg` | `#0f0f10` | `#f2f2ee` | text, rules, primary button | 19 / 17 |
 | `--fg-2` | `#55565c` | `#a7a8ad` | secondary text | 7.1 / 8.1 |
-| `--fg-3` | `#6e6f75` | `#85868c` | labels, captions, axis ticks | 4.8 / 5.3 |
+| `--fg-3` | `#67686e` | `#8a8b91` | labels, captions, axis ticks | 5.4 / 5.7 |
 | `--line` | `#e3e3df` | `#26262b` | row lines, track background | |
 | `--rule` | `#0f0f10` | `#f2f2ee` | 2 px section rules | |
 | `--soft` | `#f1f1ed` | `#18181c` | hover, skeleton | |
 | `--accent` | `#2a3cf4` | `#8f9bff` | position dot, active, links | 6.6 / 7.6 |
 | `--accent-soft` | `#e8eaff` | `#1c1f44` | AI insight block (use `--fg-2` there, not `--fg-3`) | |
-| `--low` | `#157a4f` | `#5fd19d` | Low | 5.2 / 10.2 |
-| `--med` | `#a65a00` | `#f2ae4f` | Medium, warning | 5.0 / 10.1 |
+| `--low` | `#15784d` | `#5fd19d` | Low | 5.3 / 10.2 |
+| `--med` | `#9f5600` | `#f2ae4f` | Medium, warning | 5.3 / 10.1 |
 | `--high` | `#c4321c` | `#ff7d66` | High, over the limit, errors | 5.3 / 7.7 |
+
+Text colours keep at least 4.6:1 on `--bg`, `--soft` and `--accent-soft` in both themes (Lighthouse, 04.12.26).
 
 Radius: 4 px for buttons, inputs and the one filled block; 2 px for tags; round only for dots. No shadows except the focus ring.
 

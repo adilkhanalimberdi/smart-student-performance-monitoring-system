@@ -67,14 +67,25 @@ function OverviewAnswer({ stats }: { stats: AdminOverviewStats }) {
   );
 }
 
+const COUNT_LABELS = [
+  'Connected to SDU', 'Need to sign in again', 'Last sync failed', 'Access ends in 7 days',
+  'High risk', 'Medium risk', 'Without an advisor', 'Active accounts',
+];
+
+/** The same boxes as the loaded page, real labels and placeholders as tall as the text, so nothing below moves. */
 function OverviewSkeleton() {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading the overview...</span>
-      <Skeleton className="h-11 w-[560px] max-w-full mb-3" />
-      <Skeleton className="h-4 w-96 max-w-full" />
+      <div className="h-[32px] sm:h-[46px] flex items-center"><Skeleton className="h-[26px] sm:h-[38px] w-[560px] max-w-full" /></div>
+      <div className="mt-3 h-[26px] flex items-center"><Skeleton className="h-4 w-96 max-w-full" /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-t-2 border-rule mt-12">
-        {Array.from({ length: 8 }, (_, i) => <div key={i} className="py-4 border-b border-line"><Skeleton className="h-3 w-28 mb-3" /><Skeleton className="h-9 w-14" /></div>)}
+        {COUNT_LABELS.map(label => (
+          <div key={label} className="py-4 pr-4 border-b border-line">
+            <Kicker>{label}</Kicker>
+            <div className="mt-2 h-[37px] sm:h-[44px] flex items-center"><Skeleton className="h-[28px] sm:h-[34px] w-12" /></div>
+          </div>
+        ))}
       </div>
     </div>
   );
