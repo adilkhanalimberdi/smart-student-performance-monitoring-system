@@ -107,3 +107,11 @@ plan go by semester, passed plan courses folded away, and the page no longer loa
 by day with severity as shape and word; the unread count follows alerts as they are opened. Assistant and Settings use
 rules instead of boxes. The advisor's Record and Schedule tabs keep the overall GPA and the next class. Checked at 375,
 700, 1024 and 1440 in both themes on local demo data. Next: step (d), the advisor.
+
+**04.12.26: Ledger step (d), the advisor.** Students opens with "N of your M students are at high risk" and the medium and
+stale counts; level filters with counts, a ruled table from 1280 px and a two-line list below it. The student page has the
+name as the headline, the same risk equation and scale the student sees (told about them), then Needs attention and the
+trend beside the AI insight, GPA and credits, and the latest three alerts (read-only for the advisor); the other tabs keep
+risk and GPA in one line under the name. Follow-ups are dated entries with status and Resolve. recharts is removed.
+Checked at 375, 700, 1024 and 1440 in both themes with a local demo advisor and fictional students, removed afterwards.
+Next: step (e), the admin.

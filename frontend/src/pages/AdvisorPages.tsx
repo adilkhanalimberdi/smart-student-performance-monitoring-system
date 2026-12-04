@@ -1,148 +1,24 @@
 import { useEffect } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import {
-  PageHeader, RiskIndicator, Tabs, Table, TD, LinkRow, CellLink, Btn, EmptyState,
-  FetchedAt, LoadingBox, ErrorBox, SduNotReady, SduUnavailable, InsightPanel, AssistantChat,
-  SearchInput, Pagination, Select,
+  RiskIndicator, Tabs, Btn, EmptyState, FetchedAt, LoadingBox, ErrorBox, SduNotReady, SduUnavailable, InsightPanel,
+  AssistantChat, RiskEquation, RiskScale, Section, Skeleton, TopLine, EquationSkeleton,
 } from '../components';
-import type { SduConnectionStatus, SduStatus } from '../types';
+import type { SduStatus, StudentDashboard } from '../types';
 import { advisorService } from '../service';
 import { aiService } from '../service/aiService';
-import { toRiskLevel, useBack, useLoad, useListParams, usePageInRange, mainFactorText, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, datasetNames, FROM_APP } from '../utils';
-import { fmtGpa, fmtPercent, fmtRelative, fmtRiskScore } from '../utils/format';
+import { toRiskLevel, useBack, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, datasetNames, FROM_APP, riskDataAsOf } from '../utils';
+import { fmtGpa, fmtPercent, fmtRelative } from '../utils/format';
 import { absenceLimits, riskSentence } from '../utils/riskText';
 import { mergeCourses, sortCourses } from '../utils/courses';
-import { cn } from '../utils/cn';
 import { advisorCourseUrl, advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
-import { RiskDrivers, RiskTrend } from './StudentPages';
 import { AlertList, AlertInbox } from './Notifications';
 import { StudyPlan, TranscriptTable } from './student/StudentRecord';
 import { ScheduleAnswer, Timetable } from './SchedulePage';
-import { NeedsAttention } from './student/StudentHome';
+import { NeedsAttention, RiskOverTime } from './student/StudentHome';
 import { CoursesTable } from './student/StudentCourses';
 import { StudentInterventions } from './advisor/Interventions';
-
-export function SduStatusLabel({ status }: { status: SduConnectionStatus | null }) {
-  if (status === 'CONNECTED') return <span className="text-xs font-medium text-risk-low">Connected</span>;
-  if (!status) return <span className="text-xs text-fg-subtle">Never connected</span>;
-  const label = status === 'REVOKED' ? 'Disconnected' : status === 'EXPIRED' ? 'Expired' : 'Reconnect needed';
-  return <span className="text-xs font-medium text-risk-high">{label}</span>;
-}
-
-// ---- Advisor caseload (US16) ----
-const LEVELS = [['', 'All'], ['HIGH', 'High'], ['MEDIUM', 'Medium'], ['LOW', 'Low']] as const;
-const TREND: Record<string, { symbol: string; label: string; className: string }> = {
-  RISING: { symbol: '↑', label: 'Risk rising', className: 'text-risk-high' },
-  FALLING: { symbol: '↓', label: 'Risk falling', className: 'text-risk-low' },
-  FLAT: { symbol: '→', label: 'Risk unchanged', className: 'text-fg-muted' },
-};
-
-export function AdvisorDashboard() {
-  const params = useListParams();
-  const search = params.get('search');
-  const levelParam = params.get('level');
-  const level = levelParam === 'HIGH' || levelParam === 'MEDIUM' || levelParam === 'LOW' ? levelParam : '';
-  const isDataStale = params.get('isDataStale') === 'true';
-  const sort = params.get('sort') === 'name' ? 'name' : 'risk';
-  const { data, error, loading, reload } = useLoad(
-    () => advisorService.getStudents({ search: search || undefined, level: level || undefined, isDataStale: isDataStale || undefined, sort, page: params.page }),
-    [search, level, isDataStale, sort, params.page]
-  );
-  usePageInRange(data?.page, params.setPage);
-  const students = data?.content || [];
-  const isFiltering = Boolean(search || level || isDataStale);
-
-  return (
-    <div>
-      <PageHeader
-        title="My Students"
-        description={`${data?.page.totalElements ?? 0} ${data?.page.totalElements === 1 ? 'student' : 'students'}${isFiltering ? ' match' : ' assigned'} · ${sort === 'name' ? 'by name' : 'highest risk first'}`}
-      />
-
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
-        <SearchInput value={search} onChange={value => params.set('search', value || null)} placeholder="Search name or student ID..." label="Search students" />
-        <div className="flex gap-1.5" role="group" aria-label="Risk level">
-          {LEVELS.map(([value, label]) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={level === value}
-              onClick={() => params.set('level', value || null)}
-              className={cn(
-                'px-2.5 py-1 border rounded-[2px] cursor-pointer text-xs font-inherit transition-colors',
-                level === value ? 'bg-surface-muted text-fg border-border font-medium' : 'bg-transparent text-fg-muted border-border font-normal hover:text-fg'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <label className="flex items-center gap-1.5 text-xs text-fg-muted cursor-pointer">
-          <input type="checkbox" checked={isDataStale} onChange={e => params.set('isDataStale', e.target.checked ? 'true' : null)} />
-          Data may be out of date
-        </label>
-        <Select
-          value={sort}
-          onChange={v => params.set('sort', v === 'name' ? 'name' : null)}
-          options={[{ value: 'risk', label: 'Highest risk first' }, { value: 'name', label: 'By name' }]}
-          className="py-1 text-xs sm:w-44"
-        />
-      </div>
-
-      {loading && !data ? (
-        <LoadingBox label="Loading your students..." headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Follow-ups', 'Data']} />
-      ) : error ? (
-        <ErrorBox message={error} onRetry={reload} />
-      ) : students.length === 0 ? (
-        <EmptyState
-          title={isFiltering ? 'No students match' : "You don't have any assigned students"}
-          description={isFiltering ? 'Try another search or filter.' : 'An administrator assigns students to advisors.'}
-        />
-      ) : (
-        <>
-          <Table headers={['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Follow-ups', 'Data', '']}>
-            {students.map(student => {
-              const known = student.riskComputedAt != null && student.riskScore != null;
-              const trend = student.trend ? TREND[student.trend] : null;
-              return (
-                <LinkRow key={student.id} to={advisorStudentUrl(student.id)}>
-                  <TD>
-                    <CellLink to={advisorStudentUrl(student.id)}>{student.fullName}</CellLink>
-                    <div className="text-xs text-fg-muted">{[student.sduStudentId, student.program].filter(Boolean).join(' · ') || '—'}</div>
-                  </TD>
-                  <TD>
-                    {known
-                      ? <div className="flex items-center gap-2"><RiskIndicator level={toRiskLevel(student.riskLevel)} /><span className="text-xs text-fg-muted">{fmtNum(student.riskScore)}</span></div>
-                      : <span className="text-xs text-fg-subtle" title="The risk has not been calculated from SDU data yet">Not calculated</span>}
-                  </TD>
-                  <TD muted><span className="text-xs">{known ? mainFactorText(student.mainFactor) : '—'}</span></TD>
-                  <TD>{trend ? <span className={cn('text-sm', trend.className)} title={trend.label} aria-label={trend.label}>{trend.symbol}</span> : <span className="text-fg-subtle">—</span>}</TD>
-                  <TD mono>{fmtNum(student.cumulativeGpa, 2)}</TD>
-                  <TD>
-                    {student.openInterventionCount > 0
-                      ? <span className="text-xs font-medium text-risk-medium">{student.openInterventionCount} open</span>
-                      : <span className="text-fg-subtle">—</span>}
-                  </TD>
-                  <TD>
-                    <SduStatusLabel status={student.sduStatus} />
-                    <div className={cn('text-[11px]', student.isDataStale ? 'text-risk-medium' : 'text-fg-muted')}>
-                      {student.lastSuccessAt
-                        ? `${student.isDataStale ? 'May be out of date · ' : 'Updated '}${fmtDateTime(student.lastSuccessAt)}`
-                        : 'Never updated from SDU'}
-                    </div>
-                  </TD>
-                  <TD><ChevronRight size={13} className="text-fg-subtle" /></TD>
-                </LinkRow>
-              );
-            })}
-          </Table>
-          {data && <Pagination page={data.page} onPage={params.setPage} noun="students" />}
-        </>
-      )}
-    </div>
-  );
-}
 
 // ---- One student, as the advisor sees them ----
 const tabLabels: Record<AdvisorStudentTab, string> = {
@@ -244,11 +120,70 @@ export function AdvisorStudyPlan({ studentId, sdu }: { studentId: string; sdu: S
       ? <EmptyState title="No study plan" description="SDU returned no courses for the student's curriculum." />
       : <SduNotReady />;
   }
-  return <section className="mt-8"><SectionTitle>Study plan</SectionTitle>{body}</section>;
+  return <Section title="Study plan">{body}</Section>;
 }
 
-function SectionTitle({ children }: { children: string }) {
-  return <h2 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{children}</h2>;
+const RECENT_ALERTS = 3;
+
+/** The risk as the student sees it, told about them: the score as a sum and the scale (D32); never summed here (D5). */
+function AdvisorRiskAnswer({ data }: { data: StudentDashboard }) {
+  const { student, sdu } = data;
+  const drivers = data.riskDrivers ?? [];
+  const level = toRiskLevel(student.riskLevel);
+  if (student.riskScore == null || student.riskComputedAt == null) {
+    return (
+      <section aria-label="Risk">
+        <p className="m-0 font-display font-semibold text-2xl sm:text-[32px] leading-[1.15] tracking-[-0.02em]">Risk not calculated yet.</p>
+        <p className="m-0 mt-2 text-fg-2">SDU has not returned enough grades and absences for this student.</p>
+      </section>
+    );
+  }
+  const score = Number(student.riskScore);
+  const dataDate = riskDataAsOf(sdu) || sdu.lastSuccessAt || student.riskComputedAt;
+  return (
+    <section aria-label="Risk">
+      <p className="m-0 font-display font-semibold text-2xl sm:text-[32px] leading-[1.15] tracking-[-0.02em] max-w-[900px] text-balance">
+        Risk is <span className="text-accent">{Math.round(score)}</span>. {riskSentence(student.riskLevel, drivers, true)}
+      </p>
+      {!sdu.riskUpToDate && dataDate && <p className="m-0 mt-2 text-sm text-fg-2">Based on data from {fmtDateTime(dataDate)}.</p>}
+      {drivers.length > 0
+        ? <RiskEquation drivers={drivers} score={score} level={level} className="mt-9" />
+        : <div className="mt-6"><RiskIndicator level={level} suffix=" risk" /></div>}
+      <RiskScale score={score} levels={data.riskLevels} className="mt-8" />
+    </section>
+  );
+}
+
+/** GPA and credits as quiet ruled rows beside the insight. */
+function StudentFacts({ data }: { data: StudentDashboard }) {
+  const { student } = data;
+  const rows: [string, string][] = [
+    ['Cumulative GPA', fmtGpa(student.cumulativeGpa)],
+    ['Credits', student.totalCredits != null ? `${fmtNum(student.totalCredits)}${student.totalEcts != null ? ` · ${fmtNum(student.totalEcts)} ECTS` : ''}` : '—'],
+  ];
+  return (
+    <dl className="m-0 border-t-2 border-rule">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-baseline justify-between gap-4 py-3 border-b border-line">
+          <dt className="text-sm text-fg-2">{label}</dt>
+          <dd className="m-0 font-medium tabular-nums text-right">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function StudentPageSkeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading student...</span>
+      <Skeleton className="h-3 w-24 mb-10" />
+      <Skeleton className="h-11 w-80 max-w-full mb-3" />
+      <Skeleton className="h-4 w-96 max-w-full mb-12" />
+      <Skeleton className="h-8 w-full max-w-[640px] mb-8" />
+      <EquationSkeleton />
+    </div>
+  );
 }
 
 function StudentDetailBody({ studentId, tab, onTab, onBack }: {
@@ -277,72 +212,77 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
     return () => window.clearInterval(timer);
   }, [isSyncing, reloadDashboard, reloadGrades, reloadTranscript]);
 
-  if (dashboard.loading && !dashboard.data) return <LoadingBox label="Loading student..." />;
+  if (dashboard.loading && !dashboard.data) return <StudentPageSkeleton />;
   if (dashboard.error && !dashboard.data) return <ErrorBox message={dashboard.error} onRetry={dashboard.reload} />;
   if (!dashboard.data) return null;
 
   const data = dashboard.data;
   const { student, sdu } = data;
-  const level = toRiskLevel(student.riskLevel);
-  const isRiskKnown = student.riskScore != null && student.riskComputedAt != null;
   const note = freshnessNote(sdu);
   const { warn, crit } = absenceLimits(data.riskDrivers ?? []);
 
+  const identity = [student.program, student.sduStudentId, student.email].filter(Boolean);
+
   return (
     <div>
-      <PageHeader
-        title={student.fullName}
-        description={[student.program, student.sduStudentId, student.email].filter(Boolean).join(' · ')}
-        actions={
-          <div className="flex gap-2">
-            {ai.data?.isChatEnabled && tab !== 'Assistant' && (
-              <Btn variant="secondary" size="sm" onClick={() => onTab('Assistant')}>
-                <Sparkles size={13} aria-hidden /> Ask assistant
-              </Btn>
-            )}
-            <Btn variant="secondary" size="sm" onClick={onBack}>
-              <ArrowLeft size={13} /> Back
-            </Btn>
-          </div>
-        }
-      />
+      {/* The age of the data; when it may be old, the note under the name says why instead */}
+      <TopLine status={!note && sdu.lastSuccessAt ? <span title={fmtDateTime(sdu.lastSuccessAt)}>Data from SDU {fmtRelative(sdu.lastSuccessAt)}</span> : null}>
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-[13px] text-fg-2 cursor-pointer font-inherit hover:text-fg rounded-[2px]">
+          {/* Back, not "Students": a student opened from Notifications or Follow-ups goes back there */}
+          <ArrowLeft size={14} aria-hidden /> Back
+        </button>
+      </TopLine>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 -mt-2 mb-5 text-sm">
-        {isRiskKnown ? (
-          <span className="flex items-center gap-2">
-            <RiskIndicator level={level} />
-            <span className="text-fg-muted tabular-nums">{fmtRiskScore(student.riskScore)}</span>
-          </span>
-        ) : <span className="text-fg-muted">Risk not calculated yet</span>}
-        <span className="text-xs text-fg-muted">GPA {fmtGpa(student.cumulativeGpa)}</span>
-        {!note && sdu.lastSuccessAt && <span className="text-xs text-fg-muted" title={fmtDateTime(sdu.lastSuccessAt)}>Data updated {fmtRelative(sdu.lastSuccessAt)}</span>}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">{student.fullName}</h1>
+          {identity.length > 0 && (
+            <p className="m-0 mt-2.5 text-[15px] text-fg-2 break-words">
+              {identity.map((part, index) => (
+                <span key={part}>{index > 0 && ' · '}<span className={part === student.sduStudentId ? 'font-mono text-[13px]' : undefined}>{part}</span></span>
+              ))}
+            </p>
+          )}
+          {/* Overview opens with the risk itself; the other tabs keep it in sight in one line */}
+          {tab !== 'Overview' && (
+            <p className="m-0 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-2">
+              {student.riskScore != null && student.riskComputedAt != null
+                ? <span className="inline-flex items-center gap-2"><span className="font-semibold text-fg tabular-nums">Risk {Math.round(Number(student.riskScore))}</span><RiskIndicator level={toRiskLevel(student.riskLevel)} className="text-[13px]" /></span>
+                : <span>Risk not calculated yet</span>}
+              <span>GPA {fmtGpa(student.cumulativeGpa)}</span>
+            </p>
+          )}
+        </div>
+        {ai.data?.isChatEnabled && tab !== 'Assistant' && (
+          <Btn variant="secondary" onClick={() => onTab('Assistant')}>
+            <Sparkles size={16} aria-hidden /> Ask the assistant
+          </Btn>
+        )}
       </div>
 
-      {note && (
-        <div className="p-3 mb-5 border border-risk-medium/40 bg-risk-medium/5 rounded-[3px] text-xs text-fg" role="note">{note}</div>
-      )}
+      {note && <p role="note" className="m-0 mt-7 px-4 py-3 bg-soft border-l-2 border-risk-medium rounded-r-[4px] text-sm text-fg">{note}</p>}
 
-      <Tabs tabs={['Overview', 'Courses', 'Schedule', 'Record', 'Follow-ups', 'Assistant']} active={tab} onChange={onTab} />
+      <Tabs tabs={['Overview', 'Courses', 'Schedule', 'Record', 'Follow-ups', 'Assistant']} active={tab} onChange={onTab} className="mt-10" />
 
       {tab === 'Overview' && (
-        <>
-          <InsightPanel studentId={studentId} />
-          {isRiskKnown && (data.riskDrivers ?? []).length > 0 && (
-            <section className="mb-8">
-              <SectionTitle>How the risk is made</SectionTitle>
-              <p className="m-0 mb-3 text-sm text-fg">{riskSentence(student.riskLevel, data.riskDrivers ?? [])}</p>
-              <RiskDrivers drivers={data.riskDrivers ?? []} isBare />
-            </section>
-          )}
-          <NeedsAttention dashboard={data} courseLink={ref => advisorCourseUrl(studentId, ref)} />
-          {data.alerts.length > 0 && (
-            <section className="mb-8">
-              <SectionTitle>Recent alerts about this student</SectionTitle>
-              <AlertList alerts={data.alerts} />
-            </section>
-          )}
-          {data.riskHistory.length >= 2 && <RiskTrend points={data.riskHistory} />}
-        </>
+        <div className="fade-in">
+          <AdvisorRiskAnswer data={data} />
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-x-14 mt-14">
+            <div className="min-w-0">
+              <NeedsAttention dashboard={data} courseLink={ref => advisorCourseUrl(studentId, ref)} />
+              <RiskOverTime dashboard={data} />
+            </div>
+            <div className="min-w-0 flex flex-col gap-10 mt-14 xl:mt-0">
+              <InsightPanel studentId={studentId} />
+              <StudentFacts data={data} />
+              {data.alerts.length > 0 && (
+                <Section title="Recent alerts" className="mt-0" aside={data.alerts.length > RECENT_ALERTS ? `Latest ${RECENT_ALERTS} of ${data.alerts.length}` : undefined}>
+                  <AlertList alerts={data.alerts.slice(0, RECENT_ALERTS)} isReadOnly />
+                </Section>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {tab === 'Courses' && (
@@ -354,8 +294,8 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
               <div className="mb-3"><FetchedAt value={grades.data[0].fetchedAt} /></div>
               <CoursesTable rows={sortCourses(mergeCourses(grades.data[0].items, grades.data[1].items), false)} warn={warn} crit={crit} isAllTerms
                 courseLink={row => advisorCourseUrl(studentId, { lesson: row.lesson, year: row.year, term: row.term })} />
-              <p className="text-[11px] text-fg-subtle mt-3">
-                Absences: share of classes missed. A warning starts at {fmtPercent(warn)}, the limit is {fmtPercent(crit)}.
+              <p className="m-0 mt-3 text-[13px] text-fg-3">
+                Absences are the share of classes missed. Thin mark: warning at {fmtPercent(warn)}. Thick mark: the limit at {fmtPercent(crit)}.
               </p>
             </>
           )
@@ -365,13 +305,13 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
 
       {tab === 'Assistant' && <AssistantChat studentId={studentId} />}
 
-      {tab === 'Record' && (
+      {tab === 'Record' && <Section title="Transcript">{
         transcript.loading && !transcript.data ? <LoadingBox /> : transcript.error
           ? <ErrorBox message={transcript.error} onRetry={transcript.reload} />
           : !transcript.data?.items.length && !sduDatasetReady(sdu, 'transcript')
             ? sduPending(sdu) ? <LoadingBox label="Syncing transcript..." /> : sduFailed(sdu, 'transcript') ? <SduUnavailable what="transcript" /> : <SduNotReady />
-          : <TranscriptTable items={transcript.data?.items || []} isTotalShown />
-      )}
+          : <div className="mt-4"><TranscriptTable items={transcript.data?.items || []} isTotalShown /></div>
+      }</Section>}
 
       {tab === 'Record' && <AdvisorStudyPlan studentId={studentId} sdu={sdu} />}
 
@@ -385,7 +325,7 @@ export function AdvisorAlerts() {
   const navigate = useNavigate();
   return (
     <AlertInbox
-      description="Risk changes and absence limits of your students"
+      description="Risk changes and absence limits of your students. Opening an alert opens the student."
       load={advisorService.getAlerts}
       onOpenStudent={id => navigate(advisorStudentUrl(id), { state: FROM_APP })}
     />
