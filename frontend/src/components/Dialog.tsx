@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -50,7 +51,8 @@ export function Dialog({ title, description, onClose, children, isWide = false, 
     };
   }, []);
 
-  return (
+  // On the body, so an animating page (its transform) never becomes the box the fixed overlay fills
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-center p-4 overflow-y-auto bg-black/55 fade-in"
       // Only a press and release both on the dim area close it: not a drag that ends there, not its scrollbar
@@ -74,6 +76,7 @@ export function Dialog({ title, description, onClose, children, isWide = false, 
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

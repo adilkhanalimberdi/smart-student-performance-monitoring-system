@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ThemeContext, type Theme } from './ThemeContextDefinition';
 import { canAnimate } from '../utils/useCountUp';
@@ -16,6 +16,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
+  // The theme asked for last, ahead of the state while a cross-fade is still taking its snapshot
+  const targetRef = useRef(theme);
+
   useEffect(() => {
     applyTheme(theme);
     localStorage.setItem('theme', theme);
@@ -23,7 +26,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Where the browser can, the old and the new theme cross-fade; the class changes inside the snapshot, not after it
   const setTheme = (newTheme: Theme) => {
-    if (newTheme === theme) return;
+    if (newTheme === targetRef.current) return;
+    targetRef.current = newTheme;
     if (!document.startViewTransition || !canAnimate()) {
       setThemeState(newTheme);
       return;
@@ -34,7 +38,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   };
 
-  const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');
+  const toggleTheme = () => setTheme(targetRef.current === 'light' ? 'dark' : 'light');
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
