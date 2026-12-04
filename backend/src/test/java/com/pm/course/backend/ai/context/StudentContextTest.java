@@ -89,7 +89,8 @@ class StudentContextTest {
 						new BigDecimal("22.50"), RiskLevel.MEDIUM)),
 				List.of(new RiskPointResponse(Instant.parse("2026-11-01T03:00:00Z"), new BigDecimal("30"), RiskLevel.LOW),
 						new RiskPointResponse(Instant.parse("2026-11-19T03:05:00Z"), new BigDecimal("61.60"), RiskLevel.MEDIUM)),
-				List.of(), Instant.parse("2026-11-19T03:00:00Z"), drivers));
+				List.of(), Instant.parse("2026-11-19T03:00:00Z"), drivers,
+				new RiskLevelsResponse(new BigDecimal("30"), new BigDecimal("60"))));
 		when(studentDataService.getTranscript(STUDENT_ID)).thenReturn(new DatasetResponse<>(List.of(
 				new TranscriptRecordResponse(1, "MAT101", "Calculus", new BigDecimal("5"), new BigDecimal("6"), "D",
 						new BigDecimal("55"), "D", new BigDecimal("1.00"), "Satisfactory")), null));
