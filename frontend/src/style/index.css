@@ -8,8 +8,9 @@
 @import "./input.css";
 
 /*
- * Ledger design tokens (docs/plan/DESIGN_SYSTEM.md §3): ink on paper. The light theme sets graphite ink on a warm paper, the
- * dark theme light text on a deep blue night; the frame (sidebar, phone bars) is a dark panel in both. Every text colour keeps 4.6:1
+ * Ledger design tokens (docs/plan/DESIGN_SYSTEM.md §3): ink on paper. The light theme sets graphite ink on a warm paper with
+ * a steel blue frame and rules, the dark theme light text on a deep blue night; the frame (sidebar, phone bars) is a dark
+ * panel in both. Every text colour keeps 4.6:1
  * on --bg, --soft and --accent-soft, and the panel's own colours on the panel.
  */
 :root {
@@ -19,7 +20,7 @@
   --fg-2: #50525a;
   --fg-3: #62646c;
   --line: #e0ddd4;
-  --rule: #2b2d34;
+  --rule: #263848;
   --soft: #ece9e1;
   --accent: #2a3cf4;
   --accent-soft: #e6e8f8;
@@ -52,19 +53,20 @@
 }
 
 /*
- * The frame: the sidebar and the phone's bars are dark in both themes, graphite in the light one, night blue in the dark. Tailwind's colour variables are resolved at
+ * The frame: the sidebar and the phone's bars are dark in both themes, a muted steel blue in the light one (it sits well on
+ * the warm paper, where a saturated navy did not), night blue in the dark. Tailwind's colour variables are resolved at
  * the root, so the panel sets them again for everything inside it, with the raw ones the focus ring and shadows read.
  */
 .ink-panel {
-  --bg: #30333a;
-  --fg: #f2f2f0;
-  --fg-2: #c3c5cc;
-  --fg-3: #a3a6af;
-  --line: #41444c;
-  --soft: #3a3d45;
-  --accent: #9aa5ff;
+  --bg: #2f4558;
+  --fg: #f3f4f6;
+  --fg-2: #cdd3dd;
+  --fg-3: #b0b9c8;
+  --line: #3f5569;
+  --soft: #394f63;
+  --accent: #c2cbff;
   --accent-fg: #0d121c;
-  --risk-high: #ff8f7a;
+  --risk-high: #ffa08e;
   --color-bg: var(--bg);
   --color-panel: var(--bg);
   --color-fg: var(--fg);
@@ -87,6 +89,8 @@
   --fg-3: #8e97ab;
   --line: #1d2436;
   --soft: #151c2b;
+  --accent: #9aa5ff;
+  --risk-high: #ff8f7a;
 }
 
 @theme {

@@ -36,7 +36,7 @@ describe('ThemeProvider', () => {
   it('colours the phone browser bar for the chosen theme, whatever the system setting', () => {
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
-    meta.content = '#30333a';
+    meta.content = '#2f4558';
     meta.media = '(prefers-color-scheme: light)';
     document.head.appendChild(meta);
     render(<ThemeProvider><Toggle /></ThemeProvider>);

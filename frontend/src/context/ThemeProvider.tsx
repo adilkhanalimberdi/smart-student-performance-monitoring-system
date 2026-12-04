@@ -4,7 +4,7 @@ import { ThemeContext, type Theme } from './ThemeContextDefinition';
 import { canAnimate } from '../utils/useCountUp';
 
 // The app's top bar on phones (.ink-panel in style/index.css), so the browser bar around it matches
-const FRAME_COLOR: Record<Theme, string> = { light: '#30333a', dark: '#0a0e17' };
+const FRAME_COLOR: Record<Theme, string> = { light: '#2f4558', dark: '#0a0e17' };
 
 function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle('dark', theme === 'dark');
