@@ -8,6 +8,8 @@ University team project for INF451 Project Management (7 sprints, Sep–Dec 2026
 - Nursat Manarbekuly (240103200)
 - Bagdatuly Nurkanat (230103216)
 
+**Quick links:** [Project structure](#project-structure) · [Running locally](#running-locally) · [Tests](#tests)
+
 ## What it does
 
 SSPMS helps SDU students and their academic advisors notice academic trouble early.
