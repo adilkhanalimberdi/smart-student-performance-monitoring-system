@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The SPMS mark as a tile: a position (the dot) above a baseline. Graphite like the app's frame; light on dark browsers -->
+  <!-- The SPMS mark as a tile: a position (the dot) above a baseline. Graphite like the app's frame on light tab strips;
+       on dark ones a graphite tile would vanish, so the tile turns light there and the dot takes the light theme's accent -->
   <style>
     .tile { fill: #30333a; } .base { stroke: #f2f2f0; } .dot { fill: #9aa5ff; }
     @media (prefers-color-scheme: dark) { .tile { fill: #eceef3; } .base { stroke: #18191e; } .dot { fill: #2a3cf4; } }
