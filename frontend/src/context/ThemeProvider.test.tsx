@@ -33,6 +33,20 @@ describe('ThemeProvider', () => {
     expect(document.documentElement).toHaveClass('dark');
   });
 
+  it('colours the phone browser bar for the chosen theme, whatever the system setting', () => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = '#30333a';
+    meta.media = '(prefers-color-scheme: light)';
+    document.head.appendChild(meta);
+    render(<ThemeProvider><Toggle /></ThemeProvider>);
+    act(() => screen.getByRole('button').click());
+    act(() => pending.forEach(update => update()));
+
+    expect(meta.content).toBe('#0a0e17');
+    meta.remove();
+  });
+
   it('comes back to the first theme after two quick toggles', () => {
     render(<ThemeProvider><Toggle /></ThemeProvider>);
     act(() => {
