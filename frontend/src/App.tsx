@@ -10,6 +10,7 @@ import { ThemeProvider, AuthProvider } from './context';
 import { useAuth } from './context/useAuth';
 import { useTheme } from './context/useTheme';
 import { AppToaster } from './components/AppToaster';
+import { Intro } from './components/Intro';
 import { afterLoginPath, legacyPath, paths } from './routes';
 import { RoleGuard, type LoginState } from './components/RoleGuard';
 import { PageSkeleton } from './components/skeleton';
@@ -77,9 +78,12 @@ function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps &
         <Shell role={role} onLogout={() => navigate(paths.login, { replace: true })} dark={dark} onToggleDark={onToggleDark}>
           {/* Keyed by page, so moving to another page clears a failure */}
           <PageLoadBoundary key={pathname}>
+            {/* A new element for every page, so each page rises in as it opens */}
+            <div className="page-enter">
             <Suspense fallback={role === 'student' && pathname === paths.home ? <HomeSkeleton /> : <PageSkeleton label="Loading page..." />}>
               <Outlet />
             </Suspense>
+            </div>
           </PageLoadBoundary>
         </Shell>
       )}
@@ -167,6 +171,7 @@ export function App() {
     <ThemeProvider>
       <AuthProvider>
         <AppToaster />
+        <Intro />
         <BrowserRouter>
           <AppRoutes />
         </BrowserRouter>

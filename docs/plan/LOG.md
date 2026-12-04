@@ -134,3 +134,12 @@ accessibility, best practices and SEO 100 on every page after the fixes. Fixed o
 robots.txt, a level-2 heading over Record's semesters, a label for the admin tables' action column, the AI insight's footer
 contrast, slightly darker light --fg-3, --risk-low and --risk-medium (and dark --fg-3) so text keeps 4.6:1 on every
 background, and skeletons that hold the place of the admin Overview and the Settings AI note so nothing jumps (CLS 0-0.04).
+
+**05.12.26: colour, motion and the intro.** The owner asked for calm colour and smooth motion. Ledger now sets graphite ink on
+a warm paper in the light theme and light text on a night blue in the dark one; the sidebar and the phone's bars are a dark
+frame in both (graphite chosen by the owner from five light variants, the navy one did not suit the paper). Motion is short
+and one-off, transforms and opacity only: pages and their sections rise in, the risk equation and the admin counts count up,
+scales and absence tracks grow, the risk line draws itself, tabs, dialogs, the phone menu and the theme switch move softly.
+The first open of a tab plays an intro (the mark draws, the panel lifts, about 1.7 s); a reload skips it. Everything is off
+under reduced motion. Dialogs now render on the body. Lighthouse on the local production build: 100 / 100 / 100 / 100 on the
+checked student and admin pages in both themes, CLS at most 0.03.

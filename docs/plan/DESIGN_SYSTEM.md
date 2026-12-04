@@ -38,18 +38,22 @@ against `--bg`, WCAG AA (4.5:1) for all text tokens.
 
 | Token | Light | Dark | Use | Contrast L / D |
 |---|---|---|---|---|
-| `--bg` | `#fbfbf9` | `#0e0e10` | page | |
-| `--fg` | `#0f0f10` | `#f2f2ee` | text, rules, primary button | 19 / 17 |
-| `--fg-2` | `#55565c` | `#a7a8ad` | secondary text | 7.1 / 8.1 |
-| `--fg-3` | `#67686e` | `#8a8b91` | labels, captions, axis ticks | 5.4 / 5.7 |
-| `--line` | `#e3e3df` | `#26262b` | row lines, track background | |
-| `--rule` | `#0f0f10` | `#f2f2ee` | 2 px section rules | |
-| `--soft` | `#f1f1ed` | `#18181c` | hover, skeleton | |
-| `--accent` | `#2a3cf4` | `#8f9bff` | position dot, active, links | 6.6 / 7.6 |
-| `--accent-soft` | `#e8eaff` | `#1c1f44` | AI insight block (use `--fg-2` there, not `--fg-3`) | |
-| `--low` | `#15784d` | `#5fd19d` | Low | 5.3 / 10.2 |
-| `--med` | `#9f5600` | `#f2ae4f` | Medium, warning | 5.3 / 10.1 |
-| `--high` | `#c4321c` | `#ff7d66` | High, over the limit, errors | 5.3 / 7.7 |
+| `--bg` | `#f6f4ef` | `#0d121c` | page: warm paper / night blue | |
+| `--fg` | `#18191e` | `#eceef3` | text, rules, primary button | 16.0 / 16.1 |
+| `--fg-2` | `#50525a` | `#a5abba` | secondary text | 7.1 / 8.2 |
+| `--fg-3` | `#62646c` | `#8a91a3` | labels, captions, axis ticks | 5.4 / 5.9 |
+| `--line` | `#e0ddd4` | `#222a3a` | row lines, track background | |
+| `--rule` | `#2b2d34` | `#dfe3ec` | 2 px section rules, the risk line | |
+| `--soft` | `#ece9e1` | `#161d2b` | hover, notices | |
+| `--accent` | `#2a3cf4` | `#8f9bff` | position dot, active, links | 6.3 / 7.4 |
+| `--accent-soft` | `#e6e8f8` | `#1c2246` | AI insight block (use `--fg-2` there, not `--fg-3`) | |
+| `--low` | `#14744b` | `#5fd19d` | Low | 5.3 / 9.9 |
+| `--med` | `#985200` | `#f2ae4f` | Medium, warning | 5.4 / 9.8 |
+| `--high` | `#bf2f1a` | `#ff7d66` | High, over the limit, errors | 5.3 / 7.5 |
+
+**The frame.** The sidebar and the phone's top and tab bars sit on a dark panel in both themes (`.ink-panel`): graphite
+`#30333a` in the light theme, `#0a0e17` in the dark one, with their own text colours (all at least 4.97:1 on the panel). Chosen
+by the owner on 05.12.26 after five light-theme variants; the navy panel did not suit the warm paper.
 
 Text colours keep at least 4.6:1 on `--bg`, `--soft` and `--accent-soft` in both themes (Lighthouse, 04.12.26).
 
@@ -119,7 +123,17 @@ Built in `frontend/src/components/`, one file per group, each with a skeleton of
 
 ## 8. Motion
 
-Only to explain a change: the position dot moves to its place on load (300 ms, ease-out), rows fade in (150 ms). Nothing loops except the skeleton shimmer. All of it off under `prefers-reduced-motion`.
+Calm and short, to show that something arrived or changed (owner, 05.12.26). Only transforms and opacity, so nothing shifts the
+layout; nothing loops except the skeleton shimmer. All of it is off under `prefers-reduced-motion`.
+
+- **Intro:** on the first open of a tab the mark draws itself on the dark panel, the name rises, and the panel lifts away
+  (about 1.7 s). A reload (F5) skips it (`sessionStorage`); a click or any key ends it.
+- **Pages:** a new page rises 8 px into place (320 ms); its sections follow 60 ms apart, also when they arrive with their data.
+- **Figures:** the equation and the admin counts count up from 0 (700 ms, ease-out) in a box of their final width.
+- **Scales:** the risk bar and the absence tracks grow from the start, the position dot slides from 0 (700 ms); the risk line
+  draws from left to right, then its points appear.
+- **Small things:** tab underlines grow from the middle, the current page mark grows in, buttons press 1 px, dialogs and the
+  phone menu slide in, the theme switch cross-fades.
 
 ## 9. URLs (D33)
 
