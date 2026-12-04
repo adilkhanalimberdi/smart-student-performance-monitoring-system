@@ -26,7 +26,7 @@ const StudentRecord = lazy(() => import('./pages/student/StudentRecord').then(m 
 const StudentAlerts = lazy(() => import('./pages/Notifications').then(m => ({ default: m.StudentAlerts })));
 const StudentAssistantPage = lazy(() => import('./pages/AssistantPage').then(m => ({ default: m.StudentAssistantPage })));
 const FollowUpsPage = lazy(() => import('./pages/advisor/Interventions').then(m => ({ default: m.FollowUpsPage })));
-const AdvisorDashboard = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorDashboard })));
+const AdvisorDashboard = lazy(() => import('./pages/advisor/Students').then(m => ({ default: m.AdvisorDashboard })));
 const AdvisorStudentDetail = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorStudentDetail })));
 const AdvisorAlerts = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorAlerts })));
 const AdminOverview = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.AdminOverview })));

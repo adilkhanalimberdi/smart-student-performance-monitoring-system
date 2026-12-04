@@ -22,12 +22,13 @@ function Severity({ severity }: { severity: string }) {
 
 /**
  * Alerts newest first. Opening one marks it read; for an advisor it also opens the student. The inbox shows a heading per
- * day ("Today", "Yesterday", "19 Nov").
+ * day ("Today", "Yesterday", "19 Nov"). `isReadOnly`: someone else's alerts, shown but not opened (a student's, to the advisor).
  */
-export function AlertList({ alerts, onOpenStudent, isGroupedByDay = false }: {
+export function AlertList({ alerts, onOpenStudent, isGroupedByDay = false, isReadOnly = false }: {
   alerts: AcademicAlert[];
   onOpenStudent?: (id: string) => void;
   isGroupedByDay?: boolean;
+  isReadOnly?: boolean;
 }) {
   const [readNow, setReadNow] = useState<Set<string>>(() => new Set());
   if (alerts.length === 0) {
@@ -44,18 +45,19 @@ export function AlertList({ alerts, onOpenStudent, isGroupedByDay = false }: {
     <div className="border-t border-line fade-in">
       {alerts.map((alert, index) => {
         const toStudent = onOpenStudent && alert.relatedStudentId;
-        const isUnread = !alert.isRead && !readNow.has(alert.id);
+        const isUnread = !isReadOnly && !alert.isRead && !readNow.has(alert.id);
+        const rowClass = 'grid grid-cols-[52px_1fr_auto] sm:grid-cols-[72px_1fr_auto] gap-3 py-4 border-b border-line';
         const day = dayHeading(alert.createdAt);
         const isNewDay = isGroupedByDay && (index === 0 || dayHeading(alerts[index - 1].createdAt) !== day);
         return (
           <Fragment key={alert.id}>
             {isNewDay && <h2 className="m-0 mt-8 first:mt-5 pb-2 border-b-2 border-rule font-display font-semibold text-lg">{day}</h2>}
             <div
-              role="button"
-              tabIndex={0}
-              onClick={() => open(alert)}
-              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(alert); } }}
-              className="grid grid-cols-[52px_1fr_auto] sm:grid-cols-[72px_1fr_auto] gap-3 py-4 border-b border-line cursor-pointer hover:bg-soft"
+              role={isReadOnly ? undefined : 'button'}
+              tabIndex={isReadOnly ? undefined : 0}
+              onClick={isReadOnly ? undefined : () => open(alert)}
+              onKeyDown={isReadOnly ? undefined : e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(alert); } }}
+              className={cn(rowClass, !isReadOnly && 'cursor-pointer hover:bg-soft')}
             >
               <span className="font-mono text-xs text-fg-3 pt-[3px]" title={fmtDateTime(alert.createdAt)}>
                 {isGroupedByDay ? fmtTime(alert.createdAt) : fmtRelative(alert.createdAt)}

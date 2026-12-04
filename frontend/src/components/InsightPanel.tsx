@@ -23,7 +23,7 @@ function requestError(err: unknown): string {
 }
 
 /**
- * The advisor's AI insight about one student (US18), styled as a system log entry. Hidden when insights are off; a
+ * The advisor's AI insight about one student (US18), the one filled block of the page. Hidden when insights are off; a
  * failure only shows a line here and never affects the rest of the page.
  */
 export function InsightPanel({ studentId }: { studentId: string }) {
@@ -45,18 +45,19 @@ export function InsightPanel({ studentId }: { studentId: string }) {
 
   if (loading && !data) {
     return (
-      <section className="mb-6 border border-border rounded-[3px] bg-surface px-4 py-3" aria-busy="true" aria-label="Loading the AI insight">
-        <Skeleton className="h-2.5 w-56 mb-3" />
-        <Skeleton className="h-3 w-full mb-2" />
-        <Skeleton className="h-3 w-4/5" />
+      <section className="bg-accent-soft rounded-[4px] px-6 py-5" aria-busy="true" aria-label="Loading the AI insight">
+        <Skeleton className="h-3 w-40 mb-4" />
+        <Skeleton className="h-3.5 w-full mb-2.5" />
+        <Skeleton className="h-3.5 w-full mb-2.5" />
+        <Skeleton className="h-3.5 w-3/5" />
       </section>
     );
   }
   if (error && !data) {
     return (
-      <p className="mb-6 text-xs text-fg-muted">
+      <p className="m-0 text-sm text-fg-2">
         Could not load the AI insight.{' '}
-        <button type="button" onClick={reload} className="bg-transparent border-0 p-0 text-accent cursor-pointer font-inherit hover:underline">
+        <button type="button" onClick={reload} className="bg-transparent border-0 p-0 text-accent font-medium cursor-pointer font-inherit hover:underline rounded-[2px]">
           Try again
         </button>
       </p>
@@ -86,44 +87,39 @@ export function InsightPanel({ studentId }: { studentId: string }) {
   );
 
   return (
-    <section className="mb-6 border border-border border-l-[3px] border-l-accent rounded-[3px] bg-surface px-4 py-3" aria-label="AI insight">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-          <Sparkles size={12} aria-hidden className="text-accent" />
-          AI insight
-          {insight && (
-            <span className="normal-case tracking-normal font-normal flex items-center gap-1.5">
-              · generated {fmtDateTime(insight.generatedAt)} from score {fmtNum(insight.sourceRiskScore)}
-              {insight.sourceRiskLevel && <RiskIndicator level={toRiskLevel(insight.sourceRiskLevel)} />}
-            </span>
-          )}
-          {insight && data.isStale && (
-            <span className="normal-case tracking-normal font-medium text-risk-medium">· Outdated, the score has changed since</span>
-          )}
-        </div>
+    <section className="bg-accent-soft rounded-[4px] px-6 py-5" aria-label="AI insight">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 className="m-0 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.08em] text-fg-2">
+          <Sparkles size={14} aria-hidden className="text-accent" /> AI insight
+        </h2>
         {action}
       </div>
 
       {insight ? (
         <>
-          <p className="m-0 text-[13px] text-fg leading-relaxed">{insight.summary}</p>
-          <p className="mt-2 mb-0 text-[13px] text-fg leading-relaxed">
-            <span className="font-medium">Next step: </span>{insight.nextStep}
+          <p className="m-0 text-[15px] text-fg leading-relaxed">{insight.summary}</p>
+          <p className="mt-3 mb-0 text-[15px] text-fg leading-relaxed">
+            <span className="font-semibold">Next step: </span>{insight.nextStep}
+          </p>
+          <p className="mt-3 mb-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-fg-2">
+            Written {fmtDateTime(insight.generatedAt)} from score {fmtNum(insight.sourceRiskScore)}
+            {insight.sourceRiskLevel && <RiskIndicator level={toRiskLevel(insight.sourceRiskLevel)} className="text-[13px]" />}
+            {data.isStale && <span className="font-medium text-risk-medium">· Outdated, the score has changed since</span>}
           </p>
         </>
       ) : (
-        <p className="m-0 text-[13px] text-fg-muted">
+        <p className="m-0 text-[15px] text-fg-2">
           {generating ? 'Writing an explanation of this risk score. This can take a minute.' : 'No insight yet.'}
         </p>
       )}
 
       {data.hasFailed && !generating && !startError && (
-        <p className="mt-2 mb-0 text-xs text-risk-medium" role="status">
+        <p className="mt-3 mb-0 text-sm text-risk-medium" role="status">
           The last attempt did not produce an insight. You can try again.
         </p>
       )}
-      {startError && <p className="mt-2 mb-0 text-xs text-risk-high" role="alert">{startError}</p>}
-      <p className="mt-2 mb-0 text-[11px] text-fg-subtle">
+      {startError && <p className="mt-3 mb-0 text-sm text-risk-high" role="alert">{startError}</p>}
+      <p className="mt-3 mb-0 text-[13px] text-fg-3">
         Generated by AI from the computed indicators. It does not change the risk score.
       </p>
     </section>

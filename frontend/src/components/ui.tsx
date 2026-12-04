@@ -88,8 +88,9 @@ export function Input({ label, value, onChange, type = 'text', placeholder, requ
   );
 }
 
-export function Select({ label, value, onChange, options, required, className }: {
-  label?: string; value?: string; onChange?: (v: string) => void;
+/** `ariaLabel` names a select that has no visible label. */
+export function Select({ label, ariaLabel, value, onChange, options, required, className }: {
+  label?: string; ariaLabel?: string; value?: string; onChange?: (v: string) => void;
   options: { value: string; label: string }[]; required?: boolean; className?: string;
 }) {
   const id = React.useId();
@@ -102,6 +103,7 @@ export function Select({ label, value, onChange, options, required, className }:
       )}
       <select
         id={id}
+        aria-label={label ? undefined : ariaLabel}
         value={value}
         onChange={e => onChange?.(e.target.value)}
         required={required}
