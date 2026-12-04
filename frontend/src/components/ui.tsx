@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { RiskLevel } from '../types';
 import { cn } from '../utils/cn';
 import { buttonClass, type ButtonVariant } from '../utils/buttonClass';
@@ -35,11 +35,6 @@ export function RiskIndicator({ level, label, suffix = '', className }: { level:
       {LEVEL_TEXT[level]}{suffix}
     </span>
   );
-}
-
-/** Only the shape, for tight cells; the level is still named for screen readers and on hover. */
-export function RiskDot({ level }: { level: RiskLevel }) {
-  return <RiskIndicator level={level} label={false} />;
 }
 
 export function Btn({ children, onClick, variant = 'primary', size = 'md', disabled, type = 'button', className, title }: {
@@ -115,22 +110,6 @@ export function Select({ label, ariaLabel, value, onChange, options, required, c
   );
 }
 
-/** The title of a page: a kicker, the title in display type, and actions on the right. */
-export function PageHeader({ title, description, actions, kicker, className }: {
-  title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; kicker?: React.ReactNode; className?: string;
-}) {
-  return (
-    <div className={cn('flex flex-wrap items-end justify-between gap-4 mb-8', className)}>
-      <div className="min-w-0">
-        {kicker && <div className="text-xs font-medium uppercase tracking-[0.08em] text-fg-3 mb-2">{kicker}</div>}
-        <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[40px] leading-[1.05] tracking-[-0.03em] text-fg">{title}</h1>
-        {description && <p className="m-0 mt-2 text-fg-2 text-[15px]">{description}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
-  );
-}
-
 /** A labelled divider inside forms and settings. */
 export function Divider({ label, className }: { label?: string; className?: string }) {
   if (label) {
@@ -141,14 +120,6 @@ export function Divider({ label, className }: { label?: string; className?: stri
     );
   }
   return <div className={cn('h-px bg-line my-5', className)} />;
-}
-
-export function Badge({ label, className }: { label: string; className?: string }) {
-  return (
-    <span className={cn('inline-block text-[11px] font-semibold uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[2px] border border-line text-fg-2', className)}>
-      {label}
-    </span>
-  );
 }
 
 /** Nothing to show: why, and what happens next. */
@@ -190,41 +161,9 @@ export function Tabs({ tabs, active, onChange, counts, className }: {
   );
 }
 
-/** A ruled table; wide ones scroll inside themselves, never the page. */
-export function Table({ headers, children, className }: { headers: (string | React.ReactNode)[]; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn('overflow-x-auto', className)}>
-      <table className="w-full border-collapse">
-        <thead>
-          <tr>
-            {headers.map((h, i) => (
-              <th key={i} className="py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line whitespace-nowrap">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
-export function TR({ children, onClick, className }: {
-  children: React.ReactNode;
-  onClick?: (event: React.MouseEvent<HTMLTableRowElement>) => void;
-  className?: string;
-}) {
-  return (
-    <tr onClick={onClick} className={cn('border-b border-line transition-colors hover:bg-soft', onClick && 'cursor-pointer', className)}>
-      {children}
-    </tr>
-  );
-}
-
 /**
  * A table row that opens a page. The whole row is clickable with the mouse; keyboard and screen reader users get
- * the real link that the row must put in its first cell with {@link CellLink}.
+ * the real link that the row must put in its first cell.
  */
 export function LinkRow({ to, children, className }: {
   to: string; children: React.ReactNode; className?: string;
@@ -236,23 +175,6 @@ export function LinkRow({ to, children, className }: {
     if (event.metaKey || event.ctrlKey || event.shiftKey || window.getSelection()?.toString()) return;
     navigate(to, { state: FROM_APP });
   };
-  return <TR onClick={open} className={className}>{children}</TR>;
+  return <tr onClick={open} className={cn('border-b border-line cursor-pointer hover:bg-soft', className)}>{children}</tr>;
 }
 
-export function CellLink({ to, children }: { to: string; children: React.ReactNode }) {
-  return (
-    <Link to={to} state={FROM_APP} className="font-medium text-fg no-underline hover:underline rounded-[2px]">
-      {children}
-    </Link>
-  );
-}
-
-export function TD({ children, muted, right, mono, className }: {
-  children: React.ReactNode; muted?: boolean; right?: boolean; mono?: boolean; className?: string;
-}) {
-  return (
-    <td className={cn('py-3.5 pr-5 last:pr-0 align-middle', muted && 'text-fg-2', right && 'text-right', mono && 'font-mono text-xs', className)}>
-      {children}
-    </td>
-  );
-}
