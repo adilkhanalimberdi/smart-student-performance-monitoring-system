@@ -10,6 +10,7 @@ import { ThemeProvider, AuthProvider } from './context';
 import { useAuth } from './context/useAuth';
 import { useTheme } from './context/useTheme';
 import { AppToaster } from './components/AppToaster';
+import { Intro } from './components/Intro';
 import { afterLoginPath, legacyPath, paths } from './routes';
 import { RoleGuard, type LoginState } from './components/RoleGuard';
 import { PageSkeleton } from './components/skeleton';
@@ -170,6 +171,7 @@ export function App() {
     <ThemeProvider>
       <AuthProvider>
         <AppToaster />
+        <Intro />
         <BrowserRouter>
           <AppRoutes />
         </BrowserRouter>

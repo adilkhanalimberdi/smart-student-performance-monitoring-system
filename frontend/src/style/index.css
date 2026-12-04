@@ -8,18 +8,18 @@
 @import "./input.css";
 
 /*
- * Ledger design tokens (docs/plan/DESIGN_SYSTEM.md §3): ink on paper. Text is a deep blue ink instead of black and the page
- * a warm paper instead of grey-white; the frame (sidebar, phone bars) is a deep ink panel. Every text colour keeps 4.6:1
+ * Ledger design tokens (docs/plan/DESIGN_SYSTEM.md §3): ink on paper. The light theme sets graphite ink on a warm paper, the
+ * dark theme light text on a deep blue night; the frame (sidebar, phone bars) is a dark panel in both. Every text colour keeps 4.6:1
  * on --bg, --soft and --accent-soft, and the panel's own colours on the panel.
  */
 :root {
   --bg: #f6f4ef;
   --panel: #eeebe3;
-  --fg: #131a30;
-  --fg-2: #4a5164;
-  --fg-3: #5c6375;
+  --fg: #18191e;
+  --fg-2: #50525a;
+  --fg-3: #62646c;
   --line: #e0ddd4;
-  --rule: #24315c;
+  --rule: #2b2d34;
   --soft: #ece9e1;
   --accent: #2a3cf4;
   --accent-soft: #e6e8f8;
@@ -52,16 +52,16 @@
 }
 
 /*
- * The ink frame: the sidebar and the phone's bars are dark in both themes. Tailwind's colour variables are resolved at
+ * The frame: the sidebar and the phone's bars are dark in both themes, graphite in the light one, night blue in the dark. Tailwind's colour variables are resolved at
  * the root, so the panel sets them again for everything inside it, with the raw ones the focus ring and shadows read.
  */
 .ink-panel {
-  --bg: #18213a;
-  --fg: #eef0f6;
-  --fg-2: #b4bbcc;
-  --fg-3: #8e97ab;
-  --line: #2b3553;
-  --soft: #222c47;
+  --bg: #30333a;
+  --fg: #f2f2f0;
+  --fg-2: #c3c5cc;
+  --fg-3: #a3a6af;
+  --line: #41444c;
+  --soft: #3a3d45;
   --accent: #9aa5ff;
   --accent-fg: #0d121c;
   --risk-high: #ff8f7a;
@@ -82,6 +82,9 @@
 
 .dark .ink-panel {
   --bg: #0a0e17;
+  --fg: #eef0f6;
+  --fg-2: #b4bbcc;
+  --fg-3: #8e97ab;
   --line: #1d2436;
   --soft: #151c2b;
 }
@@ -239,7 +242,41 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton, .fade-in, .page-enter, .page-enter section, .grow-x, .slide-in, .draw-line, .fade-in-late, .dialog-enter,
-  .menu-enter, .nav-link::before, .nav-link::after, ::view-transition-old(root), ::view-transition-new(root) {
+  .menu-enter, .nav-link::before, .nav-link::after, .intro, .intro-draw, .intro-dot, .intro-word,
+  ::view-transition-old(root), ::view-transition-new(root) {
     animation: none;
   }
+}
+
+/*
+ * The intro (components/Intro.tsx), about 1.7 s: the mark's square and baseline draw, the dot slides into place, the name
+ * rises, then the whole panel lifts away. Reduced motion never shows it.
+ */
+.intro {
+  animation: intro-lift 0.6s cubic-bezier(0.7, 0, 0.25, 1) 1.15s forwards;
+}
+
+@keyframes intro-lift {
+  to { transform: translateY(-100%); }
+}
+
+.intro-draw {
+  stroke-dasharray: 1;
+  animation: draw-line 0.6s var(--ease-out) 0.1s backwards;
+}
+
+.intro-draw-late {
+  animation-delay: 0.4s;
+}
+
+.intro-dot {
+  animation: intro-dot 0.5s var(--ease-out) 0.6s backwards;
+}
+
+@keyframes intro-dot {
+  from { opacity: 0; transform: translateX(-9px); }
+}
+
+.intro-word {
+  animation: rise 0.5s var(--ease-out) 0.55s backwards;
 }
