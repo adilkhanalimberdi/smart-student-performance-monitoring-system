@@ -358,6 +358,6 @@ function Conversations({ studentId, initialQuestion, serviceName }: AssistantCha
   );
 }
 
-export function AssistantUnavailable() {
+function AssistantUnavailable() {
   return <EmptyState title="The assistant is not available right now" description="AI features are switched off on this server." />;
 }

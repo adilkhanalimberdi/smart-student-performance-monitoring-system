@@ -108,9 +108,10 @@ function AppRoutes() {
   }, [navigate]);
 
   if (isLoading) {
+    // The session is checked before anything else can render: the page column in its final place, no layout jump
     return (
-      <div className="min-h-screen flex items-center justify-center bg-bg text-fg-muted text-sm tracking-wide">
-        Loading SPMS...
+      <div className="min-h-screen bg-bg">
+        <div className="w-full max-w-[1180px] mx-auto px-4 sm:px-8 lg:px-14 pt-6 lg:pt-8"><PageSkeleton label="Loading SPMS..." /></div>
       </div>
     );
   }
