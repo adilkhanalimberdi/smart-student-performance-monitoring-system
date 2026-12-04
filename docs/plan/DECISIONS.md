@@ -372,3 +372,17 @@ The prompts now say what SSPMS is, who is asking, what the assistant may and may
 treat other roles, other students, graded work, off-topic questions and distress, and to answer in the language of the last message. The context
 gained the whole transcript with GPA per semester, the courses left in the plan, the cutoffs of the formula and the weekday. The notice of
 the AI services already lists transcript and study plan, so it is not asked again. Text from SDU and from people goes in on one line and without `<` `>`.
+
+## D32. The frontend is redesigned as "Ledger". Accepted (owner, 04.12.26)
+
+Three directions were rendered on the same two screens (Student Home, the advisor's student page) in both themes: A Instrument
+(dense tool), B Calm (airy, serif, cards), C Ledger (rules instead of cards, the score as the sum of its parts). The owner asked for
+"premium and airy" plus "a precise tool", and chose C. The system is [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md); the project skill
+`.claude/skills/spms-ui/SKILL.md` is its short form (no scripts, no hooks). Fonts are self-hosted from `@fontsource` (Bricolage Grotesque,
+IBM Plex Sans, IBM Plex Mono; OFL), so Google Fonts leaves the CSP. The look of `.agents/DESIGN.md` is superseded.
+
+## D33. URLs without the role. Accepted (owner, 04.12.26), refines D11
+
+The role comes from the token, so it is not repeated in the path: `/`, `/courses`, `/students/:id`, `/follow-ups`, `/staff`, ...
+(table in DESIGN_SYSTEM.md §9). Every old path redirects to the new one with its query, so bookmarks and links in alerts keep working.
+`/students` shows the advisor's caseload to an advisor and the management list to an admin.
