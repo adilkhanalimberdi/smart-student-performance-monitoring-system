@@ -10,8 +10,8 @@
 /*
  * Ledger design tokens (docs/plan/DESIGN_SYSTEM.md §3): ink on paper. The light theme sets graphite ink on a warm paper with
  * a steel blue frame and rules, the dark theme light text on a deep blue night; the frame (sidebar, phone bars) is a dark
- * panel in both. Every text colour keeps 4.6:1
- * on --bg, --soft and --accent-soft, and the panel's own colours on the panel.
+ * panel in both. Every text colour keeps 4.6:1 on --bg, --soft and --accent-soft, and the panel's own colours keep it on the
+ * panel and its hover colour.
  */
 :root {
   --bg: #f6f4ef;
@@ -61,12 +61,12 @@
   --bg: #2f4558;
   --fg: #f3f4f6;
   --fg-2: #cdd3dd;
-  --fg-3: #b0b9c8;
+  --fg-3: #bcc5d2;
   --line: #3f5569;
   --soft: #394f63;
   --accent: #c2cbff;
   --accent-fg: #0d121c;
-  --risk-high: #ffa08e;
+  --risk-high: #ffb2a3;
   --color-bg: var(--bg);
   --color-panel: var(--bg);
   --color-fg: var(--fg);
