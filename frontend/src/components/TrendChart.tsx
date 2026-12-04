@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { RiskLevels, RiskPoint } from '../types';
 import { fmtDateTime, fmtShortDate } from '../utils/format';
 
@@ -37,6 +37,7 @@ function tickIndexes(points: RiskPoint[]): number[] {
  */
 export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: RiskLevels | null }) {
   const [ref, width] = useWidth<HTMLDivElement>();
+  const fillId = useId();
   const { medium, high } = levels ?? DEFAULT_LEVELS;
   const first = points[0];
   const last = points.at(-1);
@@ -51,11 +52,25 @@ export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: R
     <div ref={ref} className="w-full mt-5">
       {width > 0 && (
         <svg width={width} height={HEIGHT} role="img" aria-label={summary} className="block overflow-visible">
+          <defs>
+            <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="var(--rule)" stopOpacity={0.16} />
+              <stop offset="1" stopColor="var(--rule)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          {/* A soft wash under the line, so the shape of the trend reads at a glance */}
+          <polygon
+            className="fade-in-late"
+            points={`${x(0)},${y(0)} ${points.map((point, i) => `${x(i)},${y(point.score)}`).join(' ')} ${x(points.length - 1)},${y(0)}`}
+            fill={`url(#${fillId})`}
+          />
           {[medium, high].map((level, i) => <line key={i === 0 ? 'medium' : 'high'} x1={0} x2={width} y1={y(level)} y2={y(level)} stroke="var(--line)" />)}
           <polyline
+            className="draw-line"
+            pathLength={1}
             points={points.map((point, i) => `${x(i)},${y(point.score)}`).join(' ')}
             fill="none"
-            stroke="var(--fg)"
+            stroke="var(--rule)"
             strokeWidth={2}
             strokeLinejoin="round"
           />
@@ -64,12 +79,13 @@ export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: R
             return (
               <rect
                 key={`${point.computedAt}-${i}`}
+                className="fade-in-late"
                 x={x(i) - 3}
                 y={y(point.score) - 3}
                 width={6}
                 height={6}
                 fill={isLast ? 'var(--accent)' : 'var(--bg)'}
-                stroke={isLast ? 'var(--accent)' : 'var(--fg)'}
+                stroke={isLast ? 'var(--accent)' : 'var(--rule)'}
                 strokeWidth={1.5}
               >
                 <title>{`${Math.round(point.score)} · ${fmtDateTime(point.computedAt)}`}</title>

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -50,7 +51,8 @@ export function Dialog({ title, description, onClose, children, isWide = false, 
     };
   }, []);
 
-  return (
+  // On the body, so an animating page (its transform) never becomes the box the fixed overlay fills
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-center p-4 overflow-y-auto bg-black/55 fade-in"
       // Only a press and release both on the dim area close it: not a drag that ends there, not its scrollbar
@@ -62,7 +64,7 @@ export function Dialog({ title, description, onClose, children, isWide = false, 
         isBackdropPressRef.current = false;
       }}
     >
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={cn('w-full my-auto', isWide ? 'max-w-3xl' : 'max-w-lg', 'bg-bg border border-line border-t-2 border-t-rule rounded-[4px] px-6 pt-5 pb-6')}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={cn('w-full my-auto', isWide ? 'max-w-3xl' : 'max-w-lg', 'dialog-enter bg-bg border border-line border-t-2 border-t-rule rounded-[4px] px-6 pt-5 pb-6')}>
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <h2 id={titleId} className="m-0 font-display font-semibold text-2xl tracking-[-0.02em] text-fg">{title}</h2>
@@ -74,6 +76,7 @@ export function Dialog({ title, description, onClose, children, isWide = false, 
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

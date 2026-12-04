@@ -4,6 +4,7 @@ import type { RiskDriver, RiskLevel, RiskLevels } from '../types';
 import { cn } from '../utils/cn';
 import { fmtPercent } from '../utils/format';
 import { equationParts } from '../utils/riskText';
+import { useCountUp } from '../utils/useCountUp';
 import { RiskIndicator } from './ui';
 import { Skeleton } from './skeleton';
 
@@ -13,6 +14,24 @@ const DEFAULT_LEVELS: RiskLevels = { medium: 30, high: 60 };
 /** Small caps label over a figure or a column. */
 export function Kicker({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn('text-xs font-medium uppercase tracking-[0.08em] text-fg-3', className)}>{children}</div>;
+}
+
+/**
+ * A figure written as text ("62", "3.5") that counts up to its value when it appears. While it counts, the final value
+ * holds the box (hidden), the counting digits are drawn over it and screen readers get only the final value, so nothing
+ * beside it moves and nobody hears a passing number. Text that is not a number is shown as it is.
+ */
+export function CountUp({ text }: { text: string }) {
+  const digits = text.split('.')[1]?.length ?? 0;
+  const shown = useCountUp(Number(text), digits);
+  if (!Number.isFinite(Number(text)) || shown === text) return <>{text}</>;
+  return (
+    <span className="relative inline-block">
+      <span className="invisible">{text}</span>
+      <span aria-hidden className="absolute left-0 top-0">{shown}</span>
+      <span className="sr-only">{text}</span>
+    </span>
+  );
 }
 
 /** A section: heading above a 2 px rule, an optional link or note on the right. */
@@ -75,7 +94,7 @@ export function RiskEquation({ drivers, score, level, className }: {
         <React.Fragment key={part.metric}>
           {index > 0 && <span className="order-2 sm:order-none font-display text-[32px] sm:text-[44px] leading-none text-fg-3 pb-[46px]">+</span>}
           <div className="order-2 sm:order-none min-w-0">
-            <div className="font-display font-medium text-[44px] sm:text-[64px] leading-[0.9] tracking-[-0.04em] text-fg">{part.points}</div>
+            <div className="font-display font-medium text-[44px] sm:text-[64px] leading-[0.9] tracking-[-0.04em] text-fg"><CountUp text={part.points} /></div>
             <div className="mt-2.5 text-[13px] text-fg-2 leading-snug max-w-[180px]">
               {part.label}<br /><span className="text-fg-3">{part.detail}</span>
             </div>
@@ -85,7 +104,7 @@ export function RiskEquation({ drivers, score, level, className }: {
       {parts.length > 0 && <span className="hidden sm:block font-display text-[44px] leading-none text-fg-3 pb-[46px]">=</span>}
       <div className="order-1 sm:order-none basis-full sm:basis-auto">
         <div className="font-display font-medium text-[80px] sm:text-[120px] leading-[0.85] tracking-[-0.04em] text-fg">
-          {total}<span className="sr-only"> out of 100</span>
+          <CountUp text={String(total)} /><span className="sr-only"> out of 100</span>
         </div>
         <div className="mt-2.5 flex items-center gap-2 text-[13px] text-fg-2">
           <RiskIndicator level={level} suffix=" risk" className="text-[13px]" /> <span aria-hidden>· of 100</span>
@@ -111,7 +130,7 @@ export function RiskScale({ score, levels, className }: { score: number; levels?
       className={cn('relative h-12', className)}
     >
       <div className="absolute inset-x-0 top-[18px] h-0.5 bg-line" />
-      <div className="absolute left-0 top-[17px] h-1 bg-fg" style={{ width: `${position}%` }} />
+      <div className="grow-x absolute left-0 top-[17px] h-1 bg-fg" style={{ width: `${position}%` }} />
       {([['medium', medium], ['high', high]] as const).map(([name, mark]) => <span key={name} className="absolute top-2.5 w-px h-[18px] bg-fg-3" style={{ left: `${mark}%` }} />)}
       {zones.map(zone => (
         <span
@@ -122,7 +141,10 @@ export function RiskScale({ score, levels, className }: { score: number; levels?
           {zone.label}
         </span>
       ))}
-      <span className="scale-dot absolute top-[9px] -ml-2.5 w-5 h-5 rounded-full bg-accent shadow-[0_0_0_5px_var(--bg)]" style={{ left: `${position}%` }} />
+      {/* The dot's layer spans the whole line, so moving the layer by minus the position starts the dot at 0 */}
+      <div className="slide-in absolute inset-x-0 top-[9px] h-5" style={{ '--slide-from': `-${position}%` } as React.CSSProperties}>
+        <span className="absolute top-0 -ml-2.5 w-5 h-5 rounded-full bg-accent shadow-[0_0_0_5px_var(--bg)]" style={{ left: `${position}%` }} />
+      </div>
     </div>
   );
 }
@@ -149,7 +171,7 @@ export function LimitTrack({ value, warn, crit, isValueShown = true, className }
         aria-label={`${fmtPercent(percent)} of classes missed; warning at ${fmtPercent(warn)}, the limit is ${fmtPercent(crit)}`}
         className="relative flex-1 min-w-[80px] max-w-[180px] h-1 bg-line"
       >
-        <div className={cn('absolute inset-y-0 left-0', color)} style={{ width: `${(Math.min(percent, max) / max) * 100}%` }} />
+        <div className={cn('grow-x absolute inset-y-0 left-0', color)} style={{ width: `${(Math.min(percent, max) / max) * 100}%` }} />
         <span className="absolute -top-[5px] w-px h-3.5 bg-fg-3" style={{ left: `${(warn / max) * 100}%` }} />
         <span className="absolute -top-[5px] w-0.5 h-3.5 bg-fg" style={{ left: `${(crit / max) * 100}%` }} />
       </div>

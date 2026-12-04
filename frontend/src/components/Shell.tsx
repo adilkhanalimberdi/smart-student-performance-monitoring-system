@@ -152,7 +152,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
       </a>
 
       {/* Desktop: the text sidebar */}
-      <aside className="hidden lg:flex flex-col gap-7 sticky top-0 h-screen px-6 py-7 border-r border-line">
+      <aside className="hidden lg:flex flex-col gap-7 sticky top-0 h-screen px-6 py-7 ink-panel border-r border-line">
         <Wordmark />
         <nav aria-label="Main" className="flex flex-col">
           {items.map(item => {
@@ -163,7 +163,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
                 to={item.to}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'relative flex items-center justify-between py-[7px] no-underline text-[15px] rounded-[2px]',
+                  'nav-link relative flex items-center justify-between py-[7px] no-underline text-[15px] rounded-[2px] transition-colors',
                   isActive ? 'text-fg font-semibold before:absolute before:-left-3.5 before:top-1/2 before:-mt-[3px] before:w-1.5 before:h-1.5 before:rounded-[1px] before:bg-accent' : 'text-fg-2 hover:text-fg'
                 )}
               >
@@ -183,7 +183,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
       </aside>
 
       {/* Phone and tablet: top bar */}
-      <header className="lg:hidden sticky top-0 z-40 flex items-center justify-between h-14 px-4 bg-bg border-b border-line">
+      <header className="lg:hidden sticky top-0 z-40 flex items-center justify-between h-14 px-4 ink-panel border-b border-line">
         <Wordmark />
         <div className="flex items-center gap-1">
           {role !== 'admin' && (
@@ -206,8 +206,8 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
         </div>
         {isMenuOpen && (
           <>
-            <div className="fixed inset-0 top-14 bg-bg/60 z-30" onClick={() => setIsMenuOpen(false)} aria-hidden />
-            <div id="account-menu" className="absolute left-0 right-0 top-14 z-40 px-5 py-5 bg-bg border-b-2 border-rule fade-in">
+            <div className="fixed inset-0 top-14 bg-black/40 z-30 fade-in" onClick={() => setIsMenuOpen(false)} aria-hidden />
+            <div id="account-menu" className="absolute left-0 right-0 top-14 z-40 px-5 py-5 bg-panel border-b-2 border-rule menu-enter">
               <div className="mb-4">
                 <div className="text-[15px] font-medium text-fg">{userName}</div>
                 <div className="text-[13px] text-fg-2">{roleLabels[role]}</div>
@@ -230,7 +230,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
       </main>
 
       {/* Phone and tablet: the role's main pages as tabs */}
-      <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 z-40 flex bg-bg border-t border-line pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 z-40 flex ink-panel border-t border-line pb-[env(safe-area-inset-bottom)]">
         {items.filter(item => item.isPhoneTab).map(item => {
           const Icon = item.icon;
           const isActive = isNavItemActive(item, pathname);
@@ -240,7 +240,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
               to={item.to}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'relative flex-1 flex flex-col items-center gap-1 pt-2 pb-2 text-[11px] no-underline',
+                'nav-link relative flex-1 flex flex-col items-center gap-1 pt-2 pb-2 text-[11px] no-underline transition-colors',
                 isActive ? 'text-fg font-semibold after:absolute after:top-0 after:inset-x-4 after:h-0.5 after:bg-accent' : 'text-fg-3'
               )}
             >

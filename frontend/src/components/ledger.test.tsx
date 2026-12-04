@@ -1,10 +1,19 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { RiskDriver } from '../types';
-import { LimitTrack, RiskEquation, RiskScale } from './ledger';
+import { CountUp, LimitTrack, RiskEquation, RiskScale } from './ledger';
 
 const driver = (overrides: Partial<RiskDriver>): RiskDriver => ({
   metric: 'ABSENCE', level: 'LOW', points: 0, value: 0, course: null, courseValue: null, warn: 15, crit: 25, ...overrides,
+});
+
+describe('CountUp', () => {
+  it('shows the final value as plain text when motion is off, and text that is not a number as it is', () => {
+    const { container, rerender } = render(<CountUp text="3.5" />);
+    expect(container).toHaveTextContent(/^3\.5$/);
+    rerender(<CountUp text="—" />);
+    expect(container).toHaveTextContent(/^—$/);
+  });
 });
 
 describe('RiskEquation', () => {

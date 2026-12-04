@@ -9,7 +9,7 @@ export const AppToaster: React.FC = () => {
       toastOptions={{
         duration: 4000,
         className:
-          '!text-xs !font-medium !rounded-lg !border !border-zinc-200/90 dark:!border-zinc-800/90 !bg-white dark:!bg-zinc-900 !text-zinc-900 dark:!text-zinc-100 !shadow-sm !py-2.5 !px-3.5',
+          '!text-[13px] !font-medium !rounded-[4px] !border !border-line !border-t-2 !border-t-rule !bg-panel !text-fg !shadow-none !py-2.5 !px-3.5',
       }}
     >
       {(notification) => (
@@ -22,7 +22,7 @@ export const AppToaster: React.FC = () => {
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={() => toast.dismiss(notification.id)}
-                className="ml-2 shrink-0 rounded p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="ml-2 shrink-0 rounded p-1 text-fg-2 hover:text-fg hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <X size={14} aria-hidden="true" />
               </button>

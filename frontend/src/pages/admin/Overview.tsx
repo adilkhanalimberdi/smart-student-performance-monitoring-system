@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { RefreshCw } from 'lucide-react';
-import { Btn, ErrorBox, Kicker, Section, Skeleton, TableSkeleton, TopLine } from '../../components';
+import { Btn, CountUp, ErrorBox, Kicker, Section, Skeleton, TableSkeleton, TopLine } from '../../components';
 import type { AdminOverviewStats, AdminStudent, AdminStudentQuery } from '../../types';
 import { adminService } from '../../service';
 import { useLoad, fmtDateTime, syncFailureText } from '../../utils';
@@ -18,7 +18,7 @@ function Count({ label, value, of, to }: { label: string; value: number; of?: nu
     <>
       <Kicker>{label}</Kicker>
       <div className="mt-2 font-display font-medium text-[34px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] tabular-nums text-fg">
-        {value}{of != null && <span className="ml-1.5 text-lg font-normal tracking-normal text-fg-2">of {of}</span>}
+        <CountUp text={String(value)} />{of != null && <span className="ml-1.5 text-lg font-normal tracking-normal text-fg-2">of {of}</span>}
       </div>
     </>
   );
