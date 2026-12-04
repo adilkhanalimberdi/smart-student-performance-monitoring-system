@@ -45,6 +45,16 @@ describe('AiPrivacyNote', () => {
     expect(screen.queryByText('AI and your data')).not.toBeInTheDocument();
   });
 
+  it('keeps its heading in place in Settings while the status loads, and nothing on the dashboard', () => {
+    getStatus.mockReturnValue(new Promise(() => {}));
+    const { unmount } = render(<AiPrivacyNote heading="AI and your data" />);
+    expect(screen.getByRole('heading', { name: 'AI and your data' })).toBeInTheDocument();
+    unmount();
+
+    const { container } = render(<AiPrivacyNote dismissible />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('offers a retry in Settings when the status cannot be loaded', async () => {
     getStatus.mockRejectedValue(new Error('Network down'));
     render(<AiPrivacyNote heading="AI and your data" />);
