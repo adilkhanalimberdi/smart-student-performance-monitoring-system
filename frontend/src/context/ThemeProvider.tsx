@@ -3,8 +3,13 @@ import { flushSync } from 'react-dom';
 import { ThemeContext, type Theme } from './ThemeContextDefinition';
 import { canAnimate } from '../utils/useCountUp';
 
+// The app's top bar on phones (.ink-panel in style/index.css), so the browser bar around it matches
+const FRAME_COLOR: Record<Theme, string> = { light: '#2f4558', dark: '#0a0e17' };
+
 function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle('dark', theme === 'dark');
+  // Both tags follow the chosen theme: the system's light or dark setting must not pick the bar colour
+  document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute('content', FRAME_COLOR[theme]));
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
