@@ -19,11 +19,14 @@ const DEFAULT_ABSENCE_CRIT = 25;
  * The sentence under the level in the student's status block, from the part that adds most to the score:
  * "Mainly because of absences in Physics: 22% of classes missed, the limit is 25%." The overall level can be
  * medium while every part is below its own warning, so the sentence follows the overall level, not the part's.
+ * `isAboutStudent`: told to an advisor about the student instead of to the student.
  */
-export function riskSentence(level: string | null, drivers: RiskDriver[]): string {
+export function riskSentence(level: string | null, drivers: RiskDriver[], isAboutStudent = false): string {
   const top = drivers[0];
   const isOverallLow = !level || level.toUpperCase() === 'LOW';
-  if (!top || (isOverallLow && top.level === 'LOW')) return 'Your grades and absences are within the limits.';
+  if (!top || (isOverallLow && top.level === 'LOW')) {
+    return isAboutStudent ? 'Grades and absences are within the limits.' : 'Your grades and absences are within the limits.';
+  }
   if (top.level === 'LOW') {
     return `No single part is past its warning, but together they raise the score; the largest is ${partName(top)}.`;
   }

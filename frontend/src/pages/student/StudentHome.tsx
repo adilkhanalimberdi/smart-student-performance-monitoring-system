@@ -266,8 +266,8 @@ export function NeedsAttention({ dashboard, courseLink = courseUrl }: { dashboar
   );
 }
 
-/** The risk over time, when there are at least two points. */
-function RiskOverTime({ dashboard, className }: { dashboard: StudentDashboard; className?: string }) {
+/** The risk over time, when there are at least two points; shared with the advisor's student page. */
+export function RiskOverTime({ dashboard, className }: { dashboard: StudentDashboard; className?: string }) {
   const points = dashboard.riskHistory;
   if (points.length < 2) return null;
   const first = points[0];
