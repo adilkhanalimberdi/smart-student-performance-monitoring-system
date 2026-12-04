@@ -89,3 +89,11 @@ Gemma cut out. An unknown API address now answers 404 instead of 500. Not verifi
 
 **04.12.26: hand-off.** The owner tried the assistant on production and is satisfied (three answers in the log, 5-7 s, prompt cache read, no
 errors). Next is a complete frontend redesign in a new session: HANDOFF_FRONTEND.md. No design skill is installed until the direction is chosen.
+
+**04.12.26: Ledger, steps (a)+(b) (PR #57).** The owner chose direction C · Ledger (D32) and URLs without the role (D33);
+the system is in DESIGN_SYSTEM.md. Merged and deployed: Ledger tokens and fonts, the new frame (sidebar, top line,
+phone tab bar), role-free URLs with redirects from the old ones, the new student Home (score as a sum, scale with the
+formula's thresholds, this term, trend), Courses, the course page and sign-in; each page is its own chunk (first bundle
+443 → 231 kB). The dashboard now sends `riskLevels`. Checked on production: sign-in page in both themes, old and new
+addresses open. Not checked in a browser: the advisor screens in the new frame (rebuilt in step (d)). Next: step (c),
+Schedule, Record, Notifications, Assistant, Settings.
