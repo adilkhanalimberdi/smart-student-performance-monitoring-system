@@ -37,7 +37,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 4.1 | Assistant backend | `feat/assistant` | Done | #44 |
 | 4.2 | Assistant UI | `feat/assistant` | Done | #44 |
 | 4.3 | Claude through the official SDK, Gemini fallback (owner, 03.12.26) | `feat/claude-gateway` | Done; live answers and the model comparison 04.12.26 (D31) | #52, #55 |
-| 4.4 | Complete frontend redesign with the owner ([HANDOFF_FRONTEND.md](HANDOFF_FRONTEND.md)) | one per step | Done (Ledger; colour, motion, intro and favicon 05.12.26) | #57, #59-#62, #64, #65, this PR |
+| 4.4 | Complete frontend redesign with the owner ([HANDOFF_FRONTEND.md](HANDOFF_FRONTEND.md)) | one per step | Done (Ledger; colour, motion, intro and favicon 05.12.26) | #57, #59-#62, #64, #65, #66 |
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
