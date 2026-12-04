@@ -32,14 +32,14 @@ export function SearchInput({ value, onChange, placeholder, label, className }: 
   return (
     <div className={cn('relative w-full sm:w-64', className)}>
       <label htmlFor={id} className="sr-only">{label}</label>
-      <Search size={14} aria-hidden className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />
+      <Search size={16} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
       <input
         id={id}
         type="search"
         value={text}
         onChange={e => setText(e.target.value)}
         placeholder={placeholder}
-        className="w-full pl-8 pr-3 py-1.5 text-xs border border-border rounded-[3px] bg-surface text-fg font-inherit outline-none focus:border-accent"
+        className="w-full h-10 pl-9 pr-3 text-sm border-[1.5px] border-line rounded-[4px] bg-bg text-fg font-inherit outline-none focus:border-fg"
       />
     </div>
   );
@@ -55,17 +55,17 @@ export function Pagination({ page, onPage, noun = 'rows' }: {
   if (page.totalPages <= 1 || page.number >= page.totalPages) return null;
   const first = page.number * page.size + 1;
   const last = Math.min(page.totalElements, first + page.size - 1);
-  const button = 'inline-flex items-center gap-1 px-2.5 py-1 border border-border rounded-[3px] bg-surface text-xs text-fg cursor-pointer font-inherit hover:bg-surface-muted disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-accent';
+  const button = 'inline-flex items-center gap-1 h-8 px-3 border-[1.5px] border-fg rounded-[4px] bg-transparent text-[13px] font-medium text-fg cursor-pointer font-inherit hover:bg-soft disabled:opacity-35 disabled:cursor-not-allowed';
 
   return (
-    <nav className="flex items-center justify-between gap-3 mt-3 text-xs text-fg-muted" aria-label="Pages">
+    <nav className="flex items-center justify-between gap-3 mt-5 text-[13px] text-fg-2 tabular-nums" aria-label="Pages">
       <span>{first}-{last} of {page.totalElements} {noun}</span>
       <div className="flex gap-1.5">
         <button type="button" className={button} onClick={() => onPage(page.number - 1)} disabled={page.number === 0}>
-          <ChevronLeft size={13} aria-hidden /> Previous
+          <ChevronLeft size={14} aria-hidden /> Previous
         </button>
         <button type="button" className={button} onClick={() => onPage(page.number + 1)} disabled={page.number >= page.totalPages - 1}>
-          Next <ChevronRight size={13} aria-hidden />
+          Next <ChevronRight size={14} aria-hidden />
         </button>
       </div>
     </nav>

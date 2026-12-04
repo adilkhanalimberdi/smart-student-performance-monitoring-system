@@ -117,7 +117,7 @@ function KeyFigures({ dashboard, schedule }: { dashboard: StudentDashboard; sche
       <Figure
         label={next ? `Next class · ${next.when}` : 'Next class'}
         value={next ? next.start : '—'}
-        sub={next ? <Link to={paths.schedule} className="text-fg-2 no-underline hover:underline">{nextDetails}</Link> : 'No more classes in the timetable this week'}
+        sub={next ? <Link to={paths.schedule} className="text-fg-2 no-underline hover:underline">{nextDetails}</Link> : 'No classes in the timetable'}
       />
       <Figure label="Cumulative GPA" value={fmtGpa(student.cumulativeGpa)} sub={student.cumulativeGpa != null ? 'from the transcript' : 'SDU has not sent the transcript yet'} />
       <Figure

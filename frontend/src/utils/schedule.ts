@@ -57,3 +57,65 @@ export function nextClass(entries: ScheduleEntry[], now: Date = new Date()): Nex
   const when = best.daysAhead === 0 ? 'Today' : best.daysAhead === 1 ? 'Tomorrow' : DAYS[dayNumber(best.entry.dayOfWeek) - 1];
   return { entry: best.entry, when, start: best.start };
 }
+
+/** Where a class happens: "Online", "F-204, Main" or "—". */
+export function placeOf(entry: ScheduleEntry): string {
+  if (entry.isOnline) return 'Online';
+  return [entry.room, entry.building].filter(Boolean).join(', ') || '—';
+}
+
+/** The page's answer: "Next: Physics, today at 14:00 in F-204." */
+export function nextClassSentence(next: NextClass): string {
+  const name = next.entry.courseName || next.entry.courseCode || 'a class';
+  const when = next.when === 'Today' || next.when === 'Tomorrow' ? next.when.toLowerCase() : `on ${next.when}`;
+  const place = placeOf(next.entry);
+  const where = place === 'Online' ? ', online' : place === '—' ? '' : ` in ${place}`;
+  return `Next: ${name}, ${when} at ${next.start}${where}.`;
+}
+
+export interface ScheduleDay {
+  day: number;
+  entries: ScheduleEntry[];
+}
+
+/** Classes by weekday, Monday first and each day by start time; classes without a day or time are left out. */
+export function byDay(entries: ScheduleEntry[]): ScheduleDay[] {
+  const days = new Map<number, ScheduleEntry[]>();
+  for (const entry of entries) {
+    const day = dayNumber(entry.dayOfWeek);
+    if (!day || !normalizeTime(entry.startTime)) continue;
+    days.set(day, [...(days.get(day) ?? []), entry]);
+  }
+  return [...days.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([day, list]) => ({ day, entries: list.sort((a, b) => normalizeTime(a.startTime).localeCompare(normalizeTime(b.startTime))) }));
+}
+
+/** "1 class", "3 classes". */
+export function countOf(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export interface ScheduleCourse { code: string; name: string | null; types: string[]; teachers: string[]; weekly: number }
+
+/** The courses behind the timetable, by code: class types, classes a week and teachers. */
+export function coursesOf(entries: ScheduleEntry[]): ScheduleCourse[] {
+  const byCourse = new Map<string, { code: string; name: string | null; types: Set<string>; teachers: Set<string>; weekly: number }>();
+  entries.forEach(e => {
+    const code = e.courseCode || e.courseName || '—';
+    const course = byCourse.get(code) || { code, name: e.courseName, types: new Set<string>(), teachers: new Set<string>(), weekly: 0 };
+    if (e.lessonType) course.types.add(e.lessonType);
+    if (e.teacher) course.teachers.add(e.teacher);
+    course.weekly += 1;
+    byCourse.set(code, course);
+  });
+  return [...byCourse.values()]
+    .map(c => ({ ...c, types: [...c.types], teachers: [...c.teachers] }))
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** "5 classes a week across 3 courses, 1 online." */
+export function weekSummary(entries: ScheduleEntry[]): string {
+  const online = entries.filter(e => e.isOnline).length;
+  return `${countOf(entries.length, 'class', 'classes')} a week across ${countOf(coursesOf(entries).length, 'course')}${online > 0 ? `, ${online} online` : ''}.`;
+}
