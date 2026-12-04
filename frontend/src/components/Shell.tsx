@@ -224,7 +224,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
       </header>
 
       <main id="main" tabIndex={-1} className="min-w-0 outline-none">
-        <div className="w-full max-w-[1180px] px-4 sm:px-8 lg:px-14 pt-6 lg:pt-8 pb-28 lg:pb-24">
+        <div className="w-full max-w-[1180px] mx-auto px-4 sm:px-8 lg:px-14 pt-6 lg:pt-8 pb-28 lg:pb-24">
           {children}
         </div>
       </main>

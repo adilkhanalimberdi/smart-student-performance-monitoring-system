@@ -97,3 +97,6 @@ formula's thresholds, this term, trend), Courses, the course page and sign-in; e
 443 → 231 kB). The dashboard now sends `riskLevels`. Checked on production: sign-in page in both themes, old and new
 addresses open. Not checked in a browser: the advisor screens in the new frame (rebuilt in step (d)). Next: step (c),
 Schedule, Record, Notifications, Assistant, Settings.
+
+**04.12.26: content centered.** At the owner's request the page column is centered in the space right of the sidebar
+(it was pinned to the left, most visible in Settings); Settings and Risk formula keep their narrow column, now centered.

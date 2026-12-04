@@ -934,7 +934,7 @@ export function RiskSettings() {
   };
 
   return (
-    <div>
+    <div className="max-w-[720px] mx-auto">
       <PageHeader
         title="Risk Formula Settings"
         description="How SDU grades, absences and GPA turn into a student's risk level."
@@ -962,7 +962,7 @@ export function RiskSettings() {
       {loading ? (
         <LoadingBox label="Loading risk configuration..." />
       ) : (
-        <div className="max-w-[640px]">
+        <div>
           <div className="border border-border rounded-[3px] bg-surface p-5 mb-5 shadow-sm">
             <Divider label="Component Weights" />
             <div className="flex items-center gap-2 mb-3.5">
