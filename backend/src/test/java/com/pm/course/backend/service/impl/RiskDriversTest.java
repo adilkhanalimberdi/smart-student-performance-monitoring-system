@@ -1,6 +1,7 @@
 package com.pm.course.backend.service.impl;
 
 import com.pm.course.backend.dto.response.RiskDriverResponse;
+import com.pm.course.backend.dto.response.RiskLevelsResponse;
 import com.pm.course.backend.model.entity.StudentAttendance;
 import com.pm.course.backend.model.entity.StudentGrade;
 import com.pm.course.backend.model.enums.RiskLevel;
@@ -34,6 +35,17 @@ class RiskDriversTest {
 		assertThat(grade.course()).isEqualTo("CSS 216");
 		assertThat(grade.value()).isEqualByComparingTo("71.50");
 		assertThat(drivers.stream().filter(d -> d.metric().equals(RiskEvaluator.GPA)).findFirst().orElseThrow().course()).isNull();
+	}
+
+	@Test
+	void riskLevelsCarryTheFormulasMediumAndHighThresholds() {
+		RiskEvaluator.Config config = RiskEvaluator.Config.defaults();
+
+		RiskLevelsResponse levels = StudentDataServiceImpl.riskLevels(config);
+
+		assertThat(levels.medium()).isEqualByComparingTo(config.mediumThreshold());
+		assertThat(levels.high()).isEqualByComparingTo(config.highThreshold());
+		assertThat(levels.medium()).isLessThan(levels.high());
 	}
 
 	private static StudentAttendance absence(int year, int term, String lesson, String percent) {
