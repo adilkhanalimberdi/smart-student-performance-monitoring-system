@@ -125,3 +125,12 @@ that says at once why it cannot save; a failed load shows an error instead of de
 inside, returns focus and leaves a one-time password open on Escape. AdminPages.tsx is split into pages/admin/. Checked at
 375, 700, 1024 and 1440 in both themes with a local demo advisor and fictional students, removed afterwards. Next: step
 (f), polish and Lighthouse.
+
+**04.12.26: Ledger step (f), polish and Lighthouse.** NotFound and the first load use the Ledger page shape (a skeleton in
+the final column, no "Loading" text). The old design's unused parts are gone: Table, TR, TD, CellLink, RiskDot, Badge,
+PageHeader, StatsSkeleton and the legacy colour aliases. Lighthouse 13.7 ran on a local production build (gzip, cache
+headers, same-origin /api) as student, advisor and admin, mobile and desktop, both themes: performance 98-100,
+accessibility, best practices and SEO 100 on every page after the fixes. Fixed on the way: a meta description and
+robots.txt, a level-2 heading over Record's semesters, a label for the admin tables' action column, the AI insight's footer
+contrast, slightly darker light --fg-3, --risk-low and --risk-medium (and dark --fg-3) so text keeps 4.6:1 on every
+background, and skeletons that hold the place of the admin Overview and the Settings AI note so nothing jumps (CLS 0-0.04).

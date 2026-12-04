@@ -48,7 +48,7 @@ export function sortCourses(rows: CourseRow[], isCurrentTerm: boolean, riskByCou
 export function absenceStatus(percent: number, warn: number, crit: number): { label: string; className: string } {
   if (percent >= crit) return { label: 'Limit reached', className: 'text-risk-high' };
   if (percent >= warn) return { label: 'Close to the limit', className: 'text-risk-medium' };
-  return { label: 'Within the limit', className: 'text-fg-muted' };
+  return { label: 'Within the limit', className: 'text-fg-2' };
 }
 
 /** Which of the two parts makes the course risky, in words. */

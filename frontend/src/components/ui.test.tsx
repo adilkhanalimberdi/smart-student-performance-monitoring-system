@@ -1,20 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { CellLink, LinkRow, RiskDot, RiskIndicator, TD } from './ui';
+import { FROM_APP } from '../utils/useBack';
+import { LinkRow, RiskIndicator } from './ui';
 
 describe('RiskIndicator', () => {
   it('names the level in words, not only by color', () => {
     render(<RiskIndicator level="high" />);
 
     expect(screen.getByText('High')).toBeInTheDocument();
-  });
-
-  it('shows only the colored dot in table cells', () => {
-    const { container } = render(<RiskDot level="medium" />);
-
-    expect(screen.queryByText('Medium')).not.toBeInTheDocument();
-    expect(container.querySelector('.bg-risk-medium')).toBeInTheDocument();
   });
 });
 
@@ -25,7 +19,7 @@ describe('LinkRow', () => {
         <Routes>
           <Route path="/list" element={
             <table><tbody>
-              <LinkRow to="/detail"><TD><CellLink to="/detail">Algebra</CellLink></TD><TD>92</TD></LinkRow>
+              <LinkRow to="/detail"><td><Link to="/detail" state={FROM_APP}>Algebra</Link></td><td>92</td></LinkRow>
             </tbody></table>
           } />
           <Route path="/detail" element={<Opened />} />

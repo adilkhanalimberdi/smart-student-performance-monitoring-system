@@ -13,11 +13,13 @@ import { paths } from '../../routes';
 const ATTENTION_ROWS = 10;
 
 /** A count with what it counts; opens the Students list filtered to it when there is one. */
-function Count({ label, value, to }: { label: string; value: number; to?: string }) {
+function Count({ label, value, of, to }: { label: string; value: number; of?: number; to?: string }) {
   const body = (
     <>
       <Kicker>{label}</Kicker>
-      <div className="mt-2 font-display font-medium text-[34px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] tabular-nums text-fg">{value}</div>
+      <div className="mt-2 font-display font-medium text-[34px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] tabular-nums text-fg">
+        {value}{of != null && <span className="ml-1.5 text-lg font-normal tracking-normal text-fg-2">of {of}</span>}
+      </div>
     </>
   );
   return (
@@ -27,18 +29,23 @@ function Count({ label, value, to }: { label: string; value: number; to?: string
   );
 }
 
+/** The eight counts in order; the skeleton draws the same labels, so nothing changes size when the numbers arrive. */
+const COUNTS: { label: string; valueOf: (stats: AdminOverviewStats) => number; ofTotal?: (stats: AdminOverviewStats) => number; to?: string }[] = [
+  { label: 'Connected to SDU', valueOf: stats => stats.sduConnectedCount, to: `${paths.students}?sduStatus=CONNECTED` },
+  // No link: the count holds two SDU states and the Students filter takes one
+  { label: 'Need to sign in again', valueOf: stats => stats.sduReconnectNeededCount },
+  { label: 'Last sync failed', valueOf: stats => stats.syncFailedCount },
+  { label: 'Access ends in 7 days', valueOf: stats => stats.sduExpiringSoonCount },
+  { label: 'High risk', valueOf: stats => stats.highRiskStudentsCount },
+  { label: 'Medium risk', valueOf: stats => stats.mediumRiskStudentsCount },
+  { label: 'Without an advisor', valueOf: stats => stats.unassignedStudentsCount, to: `${paths.students}?hasAdvisor=false` },
+  { label: 'Active accounts', valueOf: stats => stats.activeAccountsCount, ofTotal: stats => stats.totalAccountsCount, to: paths.staff },
+];
+
 function CountGrid({ stats }: { stats: AdminOverviewStats }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-t-2 border-rule mt-12">
-      <Count label="Connected to SDU" value={stats.sduConnectedCount} to={`${paths.students}?sduStatus=CONNECTED`} />
-      {/* No link: the count holds two SDU states and the Students filter takes one */}
-      <Count label="Need to sign in again" value={stats.sduReconnectNeededCount} />
-      <Count label="Last sync failed" value={stats.syncFailedCount} />
-      <Count label="Access ends in 7 days" value={stats.sduExpiringSoonCount} />
-      <Count label="High risk" value={stats.highRiskStudentsCount} />
-      <Count label="Medium risk" value={stats.mediumRiskStudentsCount} />
-      <Count label="Without an advisor" value={stats.unassignedStudentsCount} to={`${paths.students}?hasAdvisor=false`} />
-      <Count label={`Active of ${stats.totalAccountsCount} accounts`} value={stats.activeAccountsCount} to={paths.staff} />
+      {COUNTS.map(count => <Count key={count.label} label={count.label} value={count.valueOf(stats)} of={count.ofTotal?.(stats)} to={count.to} />)}
     </div>
   );
 }
@@ -67,14 +74,20 @@ function OverviewAnswer({ stats }: { stats: AdminOverviewStats }) {
   );
 }
 
+/** The same boxes as the loaded page, real labels and placeholders as tall as the text, so nothing below moves. */
 function OverviewSkeleton() {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading the overview...</span>
-      <Skeleton className="h-11 w-[560px] max-w-full mb-3" />
-      <Skeleton className="h-4 w-96 max-w-full" />
+      <div className="h-[32px] sm:h-[46px] flex items-center"><Skeleton className="h-[26px] sm:h-[38px] w-[560px] max-w-full" /></div>
+      <div className="mt-3 h-[26px] flex items-center"><Skeleton className="h-4 w-96 max-w-full" /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-t-2 border-rule mt-12">
-        {Array.from({ length: 8 }, (_, i) => <div key={i} className="py-4 border-b border-line"><Skeleton className="h-3 w-28 mb-3" /><Skeleton className="h-9 w-14" /></div>)}
+        {COUNTS.map(({ label }) => (
+          <div key={label} className="py-4 pr-4 border-b border-line">
+            <Kicker>{label}</Kicker>
+            <div className="mt-2 h-[37px] sm:h-[44px] flex items-center"><Skeleton className="h-[28px] sm:h-[34px] w-12" /></div>
+          </div>
+        ))}
       </div>
     </div>
   );

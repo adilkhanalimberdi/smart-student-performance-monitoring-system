@@ -1,0 +1,3 @@
+# Every page past the sign-in needs an account; the sign-in page itself may be indexed
+User-agent: *
+Allow: /

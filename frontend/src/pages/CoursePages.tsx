@@ -155,7 +155,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
           sub={absence != null && absenceWord ? (
             <>
               <LimitTrack value={absence} warn={warn} crit={crit} isValueShown={false} className="my-2" />
-              <span className={cn(absenceWord.className === 'text-fg-muted' ? 'text-fg-2' : absenceWord.className, 'font-medium')}>{absenceWord.label}</span>
+              <span className={cn(absenceWord.className, 'font-medium')}>{absenceWord.label}</span>
               <span> · {absenceMargin(absence, crit)}</span>
             </>
           ) : 'SDU has no absences for this course'}
