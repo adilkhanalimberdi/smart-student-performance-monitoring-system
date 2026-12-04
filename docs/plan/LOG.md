@@ -115,3 +115,13 @@ trend beside the AI insight, GPA and credits, and the latest three alerts (read-
 risk and GPA in one line under the name. Follow-ups are dated entries with status and Resolve. recharts is removed.
 Checked at 375, 700, 1024 and 1440 in both themes with a local demo advisor and fictional students, removed afterwards.
 Next: step (e), the admin.
+
+**04.12.26: Ledger step (e), the admin.** Overview opens with "N of M students are connected to SDU" and names only what
+needs the admin (sign in again, not connected, no advisor), then eight counts on rules and the two attention lists with
+Sync now. Students has the risk as number, word and shape, the SDU state as a word, a table from 1280 px and a list below
+it; sync details open in a dialog. Staff counts by the chosen role ("3 advisors."), role filters are underline tabs. Risk
+formula states when a student is at high risk, groups weights, levels and cutoffs in ruled rows and keeps Save in a bar
+that says at once why it cannot save; a failed load shows an error instead of default numbers. A shared Dialog keeps Tab
+inside, returns focus and leaves a one-time password open on Escape. AdminPages.tsx is split into pages/admin/. Checked at
+375, 700, 1024 and 1440 in both themes with a local demo advisor and fictional students, removed afterwards. Next: step
+(f), polish and Lighthouse.

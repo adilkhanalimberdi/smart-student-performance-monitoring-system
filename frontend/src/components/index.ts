@@ -12,3 +12,4 @@ export * from './SafeText';
 export * from './header';
 export * from './ledger';
 export * from './TrendChart';
+export * from './Dialog';
