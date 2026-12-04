@@ -45,21 +45,6 @@ export function TableSkeleton({ headers, columns, rows = 5, label = 'Loading...'
   );
 }
 
-/** Placeholder for the three-column stat strip (risk, GPA, credits). */
-export function StatsSkeleton({ labels }: { labels: string[] }) {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 border-t-2 border-rule mb-8" aria-hidden>
-      {labels.map((label, i) => (
-        <div key={`${label}-${i}`} className={cn('py-4 sm:pr-6 border-b sm:border-b-0 border-line', i > 0 && 'sm:pl-6 sm:border-l')}>
-          <div className="text-xs font-medium uppercase tracking-[0.08em] text-fg-3 mb-3">{label}</div>
-          <Skeleton className="h-7 w-20 mb-2.5" />
-          <Skeleton className="h-2.5 w-36 max-w-full" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Placeholder list of cards, e.g. alerts. */
 export function ListSkeleton({ rows = 3 }: { rows?: number }) {
   return (
@@ -74,17 +59,16 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-/** Placeholder for a whole page: header, stat strip and a table. */
-export function PageSkeleton({ label = 'Loading...', stats = true }: { label?: string; stats?: boolean }) {
+/** Placeholder for a whole page while its code loads. */
+export function PageSkeleton({ label = 'Loading...' }: { label?: string }) {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">{label}</span>
-      <div className="mb-8">
-        <Skeleton className="h-3 w-40 mb-3" />
-        <Skeleton className="h-9 w-72 max-w-full" />
-      </div>
-      {stats && <StatsSkeleton labels={[' ', ' ', ' ']} />}
-      <TableSkeleton columns={5} rows={6} label={label} />
+      {/* The shape every Ledger page opens with: the top line, the answer, the line under it, then rows */}
+      <div className="pb-3.5 mb-7 border-b-2 border-rule"><Skeleton className="h-3 w-24" /></div>
+      <Skeleton className="h-11 w-[520px] max-w-full mb-3" />
+      <Skeleton className="h-4 w-[380px] max-w-full mb-12" />
+      <TableSkeleton columns={4} rows={6} label={label} />
     </div>
   );
 }

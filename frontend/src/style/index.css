@@ -12,30 +12,25 @@
   --bg: #fbfbf9;
   --fg: #0f0f10;
   --fg-2: #55565c;
-  --fg-3: #6e6f75;
+  --fg-3: #67686e;
   --line: #e3e3df;
   --rule: #0f0f10;
   --soft: #f1f1ed;
   --accent: #2a3cf4;
   --accent-soft: #e8eaff;
   --accent-fg: #ffffff;
-  --risk-low: #157a4f;
-  --risk-medium: #a65a00;
+  --risk-low: #15784d;
+  --risk-medium: #9f5600;
   --risk-high: #c4321c;
   --skeleton: #ecece7;
   --skeleton-shine: #f6f6f2;
-
-  /* Names of the previous design for code that reads the variables directly; they follow the theme */
-  --surface: var(--bg);
-  --border: var(--line);
-  --fg-muted: var(--fg-2);
 }
 
 .dark {
   --bg: #0e0e10;
   --fg: #f2f2ee;
   --fg-2: #a7a8ad;
-  --fg-3: #85868c;
+  --fg-3: #8a8b91;
   --line: #26262b;
   --rule: #f2f2ee;
   --soft: #18181c;
@@ -67,21 +62,6 @@
   --color-risk-low: var(--risk-low);
   --color-risk-medium: var(--risk-medium);
   --color-risk-high: var(--risk-high);
-
-  /* Names of the previous design, kept so pages not rebuilt yet take the new palette */
-  --color-surface: var(--bg);
-  --color-surface-muted: var(--soft);
-  --color-fg-muted: var(--fg-2);
-  --color-fg-subtle: var(--fg-3);
-  --color-border: var(--line);
-  --color-border-strong: var(--fg-3);
-  --color-accent-hover: var(--accent);
-  --color-sidebar: var(--bg);
-  --color-header: var(--bg);
-  --color-row-hover: var(--soft);
-  --color-risk-low-border: var(--risk-low);
-  --color-risk-medium-border: var(--risk-medium);
-  --color-risk-high-border: var(--risk-high);
 }
 
 html {

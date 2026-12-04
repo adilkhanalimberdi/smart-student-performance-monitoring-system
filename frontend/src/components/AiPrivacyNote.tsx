@@ -5,6 +5,7 @@ import { useAuth } from '../context/useAuth';
 import { aiPrivacySeenKey, aiPrivacyText } from '../utils/aiPrivacy';
 import { useLoad } from '../utils/useLoad';
 import { Divider } from './ui';
+import { Skeleton } from './skeleton';
 import { ErrorBox } from './sdu';
 import { cn } from '../utils/cn';
 
@@ -27,11 +28,28 @@ export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: 
   const [isDismissed, setIsDismissed] = useState(false);
 
   if (isDismissed) return null;
+  // In Settings the section holds its place while loading, so the sections under it do not jump when it arrives
+  if (heading && status.loading && !status.data) {
+    return (
+      <>
+        <Divider label={heading} />
+        <div className="mt-4 pl-[27px]" aria-hidden><Skeleton className="h-3.5 w-full mb-2.5" /><Skeleton className="h-3.5 w-3/4" /></div>
+      </>
+    );
+  }
   if (status.error && !dismissible) {
     return (
       <>
         {heading && <Divider label={heading} />}
         <ErrorBox message="Could not check which AI service SSPMS uses." onRetry={status.reload} />
+      </>
+    );
+  }
+  if (heading && status.data && !status.data.isEnabled) {
+    return (
+      <>
+        <Divider label={heading} />
+        <p className="m-0 mt-4 text-[15px] text-fg-2">AI features are switched off on this server, so no data goes to an AI service.</p>
       </>
     );
   }
