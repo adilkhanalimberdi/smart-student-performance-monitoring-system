@@ -77,9 +77,12 @@ function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps &
         <Shell role={role} onLogout={() => navigate(paths.login, { replace: true })} dark={dark} onToggleDark={onToggleDark}>
           {/* Keyed by page, so moving to another page clears a failure */}
           <PageLoadBoundary key={pathname}>
+            {/* A new element for every page, so each page rises in as it opens */}
+            <div className="page-enter">
             <Suspense fallback={role === 'student' && pathname === paths.home ? <HomeSkeleton /> : <PageSkeleton label="Loading page..." />}>
               <Outlet />
             </Suspense>
+            </div>
           </PageLoadBoundary>
         </Shell>
       )}

@@ -1,6 +1,6 @@
 import { cn } from './cn';
 
-const BUTTON_BASE = 'inline-flex items-center justify-center gap-2 rounded-[4px] font-medium leading-none whitespace-nowrap border-[1.5px] cursor-pointer font-inherit no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON_BASE = 'inline-flex items-center justify-center gap-2 rounded-[4px] font-medium leading-none whitespace-nowrap border-[1.5px] cursor-pointer font-inherit no-underline transition-[color,background-color,border-color,opacity,transform] duration-150 active:translate-y-px motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50';
 const BUTTON_SIZE = { sm: 'h-8 px-3 text-[13px]', md: 'h-10 px-4 text-sm' } as const;
 const BUTTON_VARIANT = {
   primary: 'bg-fg text-bg border-fg hover:opacity-85',

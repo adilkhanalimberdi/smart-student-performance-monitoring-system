@@ -62,7 +62,7 @@ export function Dialog({ title, description, onClose, children, isWide = false, 
         isBackdropPressRef.current = false;
       }}
     >
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={cn('w-full my-auto', isWide ? 'max-w-3xl' : 'max-w-lg', 'bg-bg border border-line border-t-2 border-t-rule rounded-[4px] px-6 pt-5 pb-6')}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={cn('w-full my-auto', isWide ? 'max-w-3xl' : 'max-w-lg', 'dialog-enter bg-bg border border-line border-t-2 border-t-rule rounded-[4px] px-6 pt-5 pb-6')}>
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <h2 id={titleId} className="m-0 font-display font-semibold text-2xl tracking-[-0.02em] text-fg">{title}</h2>

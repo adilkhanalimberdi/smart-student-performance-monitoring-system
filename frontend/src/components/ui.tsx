@@ -149,8 +149,10 @@ export function Tabs({ tabs, active, onChange, counts, className }: {
           aria-selected={active === tab}
           onClick={() => onChange(tab)}
           className={cn(
-            'pb-2.5 -mb-[2px] border-0 border-b-2 bg-transparent text-[15px] cursor-pointer font-inherit whitespace-nowrap transition-colors',
-            active === tab ? 'border-accent text-fg font-semibold' : 'border-transparent text-fg-2 hover:text-fg'
+            // The underline grows from the middle of the tab that becomes active
+            'relative pb-2.5 -mb-[2px] border-0 bg-transparent text-[15px] cursor-pointer font-inherit whitespace-nowrap transition-colors',
+            'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent after:transition-transform after:duration-300 after:ease-[var(--ease-out)] motion-reduce:after:transition-none',
+            active === tab ? 'text-fg font-semibold after:scale-x-100' : 'text-fg-2 hover:text-fg after:scale-x-0'
           )}
         >
           {tab}
