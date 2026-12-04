@@ -116,6 +116,13 @@ export interface StudentDashboard {
   alerts: AcademicAlert[];
   fetchedAt: string | null;
   riskDrivers: RiskDriver[];
+  /** Scores where the overall level becomes medium and high under the current formula; missing from older servers. */
+  riskLevels?: RiskLevels | null;
+}
+
+export interface RiskLevels {
+  medium: number;
+  high: number;
 }
 
 export interface Grade {

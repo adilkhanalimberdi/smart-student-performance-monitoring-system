@@ -72,3 +72,34 @@ export function coursesNeedingAttention(courses: CourseStatus[], warn: number, l
     .sort((a, b) => rank(b) - rank(a) || (b.absencePercent ?? 0) - (a.absencePercent ?? 0))
     .slice(0, limit);
 }
+
+export interface EquationPart {
+  metric: RiskDriver['metric'];
+  /** The points as shown: whole numbers, or one decimal when whole numbers would not add up to the shown score. */
+  points: string;
+  label: string;
+  detail: string;
+}
+
+const PART_LABELS: Record<RiskDriver['metric'], string> = { ABSENCE: 'absences', CURRENT_GRADE: 'current grades', GPA: 'GPA' };
+
+/**
+ * The parts of the score as the equation shows them. The score and the parts both come from the server (D5); this only
+ * picks how many decimals keep the written sum honest after rounding.
+ */
+export function equationParts(drivers: RiskDriver[], score: number): EquationPart[] {
+  const roundedSum = drivers.reduce((sum, driver) => sum + Math.round(Number(driver.points)), 0);
+  const digits = roundedSum === Math.round(Number(score)) ? 0 : 1;
+  return drivers.map(driver => ({
+    metric: driver.metric,
+    points: fmtNum(driver.points, digits),
+    label: PART_LABELS[driver.metric],
+    detail: partDetail(driver),
+  }));
+}
+
+function partDetail(driver: RiskDriver): string {
+  if (driver.metric === 'ABSENCE') return driver.course ? `${driver.course} ${fmtPercent(driver.courseValue)}` : fmtPercent(driver.value);
+  if (driver.metric === 'CURRENT_GRADE') return driver.course ? `${driver.course} ${fmtNum(driver.courseValue)}` : `average ${fmtNum(driver.value)}`;
+  return fmtGpa(driver.value);
+}

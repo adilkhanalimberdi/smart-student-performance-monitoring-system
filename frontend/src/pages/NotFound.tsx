@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { EmptyState, PageHeader } from '../components';
+import { EmptyState, PageHeader } from '../components/ui';
 
 export function NotFound() {
   return (

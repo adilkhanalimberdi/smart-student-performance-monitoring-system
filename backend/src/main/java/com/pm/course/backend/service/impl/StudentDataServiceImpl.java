@@ -76,8 +76,14 @@ public class StudentDataServiceImpl implements StudentDataService {
 				fetchedAt,
 				profile.getCurrentRiskScore() != null
 						? riskDrivers(RiskServiceImpl.basis(grades, absences, profile.getCumulativeGpa()), config)
-						: List.of()
+						: List.of(),
+				riskLevels(config)
 		);
+	}
+
+	/** Scores where the overall level becomes medium and high under the current formula, for the risk scale. */
+	static RiskLevelsResponse riskLevels(RiskEvaluator.Config config) {
+		return new RiskLevelsResponse(config.mediumThreshold(), config.highThreshold());
 	}
 
 	/**

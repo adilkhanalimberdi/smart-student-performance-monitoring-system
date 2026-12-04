@@ -51,15 +51,15 @@ export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: 
   return (
     <>
       {heading && <Divider label={heading} />}
-      <div className="flex items-start gap-2.5 mb-5 px-3.5 py-3 border border-border border-l-[3px] border-l-accent rounded-[3px] bg-surface text-xs text-fg-muted">
-        <Info size={14} className="shrink-0 mt-px text-accent" aria-hidden />
-        <p className="m-0 flex-1 leading-relaxed">{aiPrivacyText(status.data)}</p>
+      <div className="flex items-start gap-3 mt-14 mb-2 pt-4 border-t border-line text-[13px] text-fg-2">
+        <Info size={15} className="shrink-0 mt-0.5 text-accent" aria-hidden />
+        <p className="m-0 flex-1 leading-relaxed max-w-[760px]">{aiPrivacyText(status.data)}</p>
         {dismissible && (
           <button
             type="button"
             onClick={dismiss}
             aria-label="Dismiss the AI privacy note"
-            className="shrink-0 bg-transparent border-0 p-0.5 text-fg-subtle cursor-pointer rounded-[2px] hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+            className="shrink-0 bg-transparent border-0 p-0.5 text-fg-3 cursor-pointer rounded-[2px] hover:text-fg"
           >
             <X size={14} />
           </button>

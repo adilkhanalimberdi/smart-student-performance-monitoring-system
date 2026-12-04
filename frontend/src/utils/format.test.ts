@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayHeading, fmtTime, fmtDate, fmtDateTime, fmtGpa, fmtNum, fmtPercent, fmtRelative, fmtRiskScore, riskLevelText, termLabel } from './format';
+import { dayHeading, fmtTime, fmtDate, fmtDateTime, fmtGpa, fmtNum, fmtPercent, fmtRelative, fmtRiskScore, riskLevelText, termLabel, fmtGrade } from './format';
 
 describe('fmtNum', () => {
   it('shows a dash for a missing value, never zero', () => {
@@ -89,5 +89,14 @@ describe('day headings', () => {
     expect(dayHeading('2026-11-19T23:50:00', now)).toBe('Yesterday');
     expect(dayHeading('2026-11-12T10:00:00', now)).toBe('12 Nov');
     expect(fmtTime('2026-11-12T08:05:00')).toBe('08:05');
+  });
+});
+
+describe('fmtGrade', () => {
+  it('keeps one decimal only when there is one', () => {
+    expect(fmtGrade(95)).toBe('95');
+    expect(fmtGrade(54.5)).toBe('54.5');
+    expect(fmtGrade(71.26)).toBe('71.3');
+    expect(fmtGrade(null)).toBe('—');
   });
 });
