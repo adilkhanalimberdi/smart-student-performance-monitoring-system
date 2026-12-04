@@ -87,6 +87,25 @@ function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps &
   );
 }
 
+/**
+ * While the session is checked: the signed-in frame (sidebar, phone bar, page column) with a page skeleton, so nothing
+ * moves when the Shell takes over; the sign-in pages get only their background, as they share none of that frame.
+ */
+export function FirstLoad() {
+  const { pathname } = useLocation();
+  const status = <span className="sr-only">Loading SPMS...</span>;
+  if (pathname === paths.login || pathname === paths.sduComplete) {
+    return <div role="status" className="min-h-screen bg-bg">{status}</div>;
+  }
+  return (
+    <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
+      <div aria-hidden className="hidden lg:block h-screen border-r border-line" />
+      <div aria-hidden className="lg:hidden h-14 border-b border-line" />
+      <div className="w-full max-w-[1180px] mx-auto px-4 sm:px-8 lg:px-14 pt-6 lg:pt-8"><PageSkeleton label="Loading SPMS..." /></div>
+    </div>
+  );
+}
+
 function AppRoutes() {
   const { user, isLoading } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -107,14 +126,7 @@ function AppRoutes() {
     }
   }, [navigate]);
 
-  if (isLoading) {
-    // The session is checked before anything else can render: the page column in its final place, no layout jump
-    return (
-      <div className="min-h-screen bg-bg">
-        <div className="w-full max-w-[1180px] mx-auto px-4 sm:px-8 lg:px-14 pt-6 lg:pt-8"><PageSkeleton label="Loading SPMS..." /></div>
-      </div>
-    );
-  }
+  if (isLoading) return <FirstLoad />;
 
   return (
     <Routes>
