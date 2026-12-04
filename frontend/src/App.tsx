@@ -22,8 +22,8 @@ const StudentCourses = lazy(() => import('./pages/student/StudentCourses').then(
 const CourseDetailPage = lazy(() => import('./pages/CoursePages').then(m => ({ default: m.CourseDetailPage })));
 const AdvisorCoursePage = lazy(() => import('./pages/CoursePages').then(m => ({ default: m.AdvisorCoursePage })));
 const StudentSchedule = lazy(() => import('./pages/SchedulePage').then(m => ({ default: m.StudentSchedule })));
-const StudentTranscript = lazy(() => import('./pages/StudentPages').then(m => ({ default: m.StudentTranscript })));
-const StudentAlerts = lazy(() => import('./pages/StudentPages').then(m => ({ default: m.StudentAlerts })));
+const StudentRecord = lazy(() => import('./pages/student/StudentRecord').then(m => ({ default: m.StudentRecord })));
+const StudentAlerts = lazy(() => import('./pages/Notifications').then(m => ({ default: m.StudentAlerts })));
 const StudentAssistantPage = lazy(() => import('./pages/AssistantPage').then(m => ({ default: m.StudentAssistantPage })));
 const FollowUpsPage = lazy(() => import('./pages/advisor/Interventions').then(m => ({ default: m.FollowUpsPage })));
 const AdvisorDashboard = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorDashboard })));
@@ -126,7 +126,7 @@ function AppRoutes() {
         <Route path={paths.courses} element={<StudentCourses />} />
         <Route path={`${paths.courses}/:lesson`} element={<CourseDetailPage />} />
         <Route path={paths.schedule} element={<StudentSchedule />} />
-        <Route path={paths.record} element={<StudentTranscript />} />
+        <Route path={paths.record} element={<StudentRecord />} />
         <Route path={paths.assistant} element={<StudentAssistantPage />} />
 
         {/* The advisor's caseload is their home; the admin manages every student here */}

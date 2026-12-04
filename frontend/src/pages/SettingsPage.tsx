@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Sun, Moon, Unplug, KeyRound, Trash2 } from 'lucide-react';
-import { PageHeader, Divider, Btn, Input, LoadingBox, ErrorBox, RefreshButton, SduConnectionBanner, SduSyncSummary, AiPrivacyNote } from '../components';
+import { Divider, Btn, Input, ErrorBox, RefreshButton, SduConnectionBanner, SduSyncSummary, AiPrivacyNote, Skeleton, TopLine } from '../components';
 import type { Role } from '../types';
 import { studentService, userService } from '../service';
 import { assistantService } from '../service/assistantService';
 import { TokenRepository } from '../repository';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
-import { useLoad, fmtDate, fmtDateTime, sduUsable } from '../utils';
+import { useLoad, fmtDate, fmtDateTime, sduUsable, needsSduSignIn } from '../utils';
 import { cn } from '../utils/cn';
 
 const roleLabels: Record<Role, string> = {
@@ -32,17 +32,27 @@ const syncLabels: Record<string, string> = {
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-4 py-2 border-b border-border last:border-b-0">
-      <span className="sm:w-44 shrink-0 text-xs text-fg-muted">{label}</span>
-      <span className="text-[13px] text-fg break-words">{value || '—'}</span>
+    <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-6 py-3 border-b border-line">
+      <dt className="sm:w-48 shrink-0 text-sm text-fg-2">{label}</dt>
+      <dd className="m-0 text-fg break-words">{value || '—'}</dd>
     </div>
   );
 }
 
-function Card({ children, className }: { children: React.ReactNode; className?: string }) {
+function Fields({ children }: { children: React.ReactNode }) {
+  return <dl className="m-0">{children}</dl>;
+}
+
+function Note({ children }: { children: React.ReactNode }) {
+  return <p className="m-0 mt-3 text-[13px] text-fg-3 leading-relaxed">{children}</p>;
+}
+
+function FieldsSkeleton({ rows }: { rows: number }) {
   return (
-    <div className={cn('border border-border rounded-[3px] bg-surface px-4 py-2', className)}>
-      {children}
+    <div aria-hidden>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex gap-6 py-3.5 border-b border-line"><Skeleton className="h-4 w-32" /><Skeleton className="h-4 w-48" /></div>
+      ))}
     </div>
   );
 }
@@ -50,23 +60,25 @@ function Card({ children, className }: { children: React.ReactNode; className?: 
 function Appearance() {
   const { theme, setTheme } = useTheme();
   const options = [
-    { value: 'light' as const, label: 'Light', icon: <Sun size={14} /> },
-    { value: 'dark' as const, label: 'Dark', icon: <Moon size={14} /> },
+    { value: 'light' as const, label: 'Light', icon: <Sun size={16} aria-hidden /> },
+    { value: 'dark' as const, label: 'Dark', icon: <Moon size={16} aria-hidden /> },
   ];
 
   return (
     <>
       <Divider label="Appearance" />
-      <div className="flex gap-2">
+      <div className="flex gap-2.5 mt-4" role="group" aria-label="Theme">
         {options.map(o => (
           <button
             key={o.value}
+            type="button"
+            aria-pressed={theme === o.value}
             onClick={() => setTheme(o.value)}
             className={cn(
-              'flex items-center gap-2 px-4 py-2 border rounded-[3px] text-[13px] cursor-pointer font-inherit transition-colors',
+              'flex items-center gap-2 h-10 px-4 border-[1.5px] rounded-[4px] text-sm cursor-pointer font-inherit transition-colors',
               theme === o.value
-                ? 'border-accent text-accent bg-accent/5 font-medium'
-                : 'border-border text-fg-muted bg-transparent hover:text-fg hover:bg-surface-muted'
+                ? 'border-fg text-fg bg-soft font-semibold'
+                : 'border-line text-fg-2 bg-transparent hover:text-fg hover:border-fg'
             )}
           >
             {o.icon} {o.label}
@@ -110,7 +122,17 @@ function StudentSettings() {
     }
   }
 
-  if (loading && !data) return <LoadingBox label="Loading your settings..." />;
+  if (loading && !data) {
+    return (
+      <div role="status" aria-live="polite">
+        <span className="sr-only">Loading your settings...</span>
+        <Divider label="Profile" />
+        <FieldsSkeleton rows={5} />
+        <Divider label="SDU connection" />
+        <FieldsSkeleton rows={3} />
+      </div>
+    );
+  }
   if (error && !data) return <ErrorBox message={error} onRetry={reload} />;
   if (!data) return null;
 
@@ -119,40 +141,40 @@ function StudentSettings() {
   return (
     <>
       <Divider label="Profile" />
-      <Card>
+      <Fields>
         <Field label="Full name" value={student.fullName} />
         <Field label="Student ID" value={student.sduStudentId} />
         <Field label="Email" value={student.email} />
         <Field label="Program" value={student.program} />
         <Field label="Advisor" value={student.advisorName || student.sduAdvisorName} />
-      </Card>
-      <p className="mt-2 text-[11px] text-fg-subtle">Your profile comes from the SDU portal and is updated with every sync.</p>
+      </Fields>
+      <Note>Your profile comes from the SDU portal and is updated with every sync.</Note>
 
-      <Divider label="SDU Connection" />
-      <SduConnectionBanner status={sdu} />
-      <SduSyncSummary status={sdu} />
-      <Card>
+      <Divider label="SDU connection" />
+      <div className="mt-4"><SduConnectionBanner status={sdu} /></div>
+      {!needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
+      <Fields>
         <Field label="Status" value={sdu.status ? statusLabels[sdu.status] : 'Not connected'} />
         <Field label="Access valid until" value={sdu.connected ? fmtDate(sdu.expiresAt) : null} />
         <Field label="Last synced" value={sdu.lastSuccessAt ? fmtDateTime(sdu.lastSuccessAt) : null} />
         <Field label="Last attempt finished" value={sdu.lastSyncAt ? fmtDateTime(sdu.lastSyncAt) : null} />
         <Field label="Last sync result" value={sdu.lastSyncStatus ? syncLabels[sdu.lastSyncStatus] : null} />
-      </Card>
-      <div className="flex flex-wrap gap-2 mt-3">
+      </Fields>
+      <div className="flex flex-wrap gap-2.5 mt-5">
         {sduUsable(sdu) ? (
           <>
             <RefreshButton onClick={handleSync} busy={syncing || sdu.syncing} />
             <Btn variant="danger" size="sm" onClick={handleDisconnect} disabled={disconnecting}>
-              <Unplug size={13} />
+              <Unplug size={14} aria-hidden />
               {disconnecting ? 'Disconnecting...' : 'Disconnect SDU'}
             </Btn>
           </>
         ) : null}
       </div>
-      <p className="mt-2 text-[11px] text-fg-subtle">
+      <Note>
         SSPMS only reads your data and never sees your SDU password. SDU access lasts 30 days; after that,
         sign in with SDU again. Disconnecting stops updates and keeps the data already saved.
-      </p>
+      </Note>
     </>
   );
 }
@@ -189,18 +211,18 @@ function ChangePassword() {
   return (
     <>
       <Divider label="Password" />
-      <form onSubmit={handleSubmit} className="max-w-sm flex flex-col gap-3">
+      <form onSubmit={handleSubmit} className="max-w-sm flex flex-col gap-4 mt-5">
         <Input label="Current password" type="password" value={current} onChange={setCurrent} required />
         <Input label="New password" type="password" value={next} onChange={setNext} required />
         <Input label="Repeat new password" type="password" value={confirm} onChange={setConfirm} required />
-        <p className="text-[11px] text-fg-subtle">
+        <p className="m-0 text-[13px] text-fg-3">
           At least 10 characters with letters and digits, not containing your username.
           Other devices are signed out after the change.
         </p>
-        {error && <p className="text-xs text-risk-high">{error}</p>}
+        {error && <p role="alert" className="m-0 text-sm text-risk-high">{error}</p>}
         <div>
           <Btn type="submit" disabled={saving || !current || !next || !confirm}>
-            <KeyRound size={13} />
+            <KeyRound size={15} aria-hidden />
             {saving ? 'Saving...' : 'Change password'}
           </Btn>
         </div>
@@ -229,12 +251,12 @@ function AssistantData() {
   return (
     <>
       <Divider label="AI assistant" />
-      <p className="m-0 mb-3 text-[13px] text-fg-muted max-w-[560px]">
+      <p className="m-0 mt-4 mb-4 text-fg-2">
         Your conversations with the assistant are kept so you can come back to them. You can delete them all here;
         today's question limit stays as it is.
       </p>
       <Btn variant="danger" size="sm" onClick={clear} disabled={isClearing}>
-        <Trash2 size={13} aria-hidden /> {isClearing ? 'Deleting...' : 'Clear my conversations'}
+        <Trash2 size={14} aria-hidden /> {isClearing ? 'Deleting...' : 'Clear my conversations'}
       </Btn>
     </>
   );
@@ -247,13 +269,13 @@ function StaffProfile({ role }: { role: Role }) {
   return (
     <>
       <Divider label="Profile" />
-      <Card>
+      <Fields>
         <Field label="Full name" value={data?.fullName ?? user?.fullName} />
         <Field label="Username" value={data?.username ?? user?.username} />
         <Field label="Email" value={data?.email} />
         <Field label="Role" value={roleLabels[role]} />
-      </Card>
-      <p className="mt-2 text-[11px] text-fg-subtle">Name and email are managed by an administrator in Staff.</p>
+      </Fields>
+      <Note>Name and email are managed by an administrator in Staff.</Note>
     </>
   );
 }
@@ -261,7 +283,9 @@ function StaffProfile({ role }: { role: Role }) {
 export function SettingsPage({ role }: { role: Role }) {
   return (
     <div className="max-w-[720px] mx-auto">
-      <PageHeader title="Settings" description="Your account and preferences" />
+      <TopLine>Settings</TopLine>
+      <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Settings</h1>
+      <p className="m-0 mt-3 mb-4 text-[17px] text-fg-2">Your account and preferences.</p>
 
       {role === 'student' ? (
         <>
