@@ -29,10 +29,10 @@ const FollowUpsPage = lazy(() => import('./pages/advisor/Interventions').then(m 
 const AdvisorDashboard = lazy(() => import('./pages/advisor/Students').then(m => ({ default: m.AdvisorDashboard })));
 const AdvisorStudentDetail = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorStudentDetail })));
 const AdvisorAlerts = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorAlerts })));
-const AdminOverview = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.AdminOverview })));
-const UserManagement = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.UserManagement })));
-const StudentManagement = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.StudentManagement })));
-const RiskSettings = lazy(() => import('./pages/AdminPages').then(m => ({ default: m.RiskSettings })));
+const AdminOverview = lazy(() => import('./pages/admin/Overview').then(m => ({ default: m.AdminOverview })));
+const UserManagement = lazy(() => import('./pages/admin/Staff').then(m => ({ default: m.UserManagement })));
+const StudentManagement = lazy(() => import('./pages/admin/Students').then(m => ({ default: m.StudentManagement })));
+const RiskSettings = lazy(() => import('./pages/admin/RiskFormula').then(m => ({ default: m.RiskSettings })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 
 interface ThemeProps {
