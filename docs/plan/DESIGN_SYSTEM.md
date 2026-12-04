@@ -52,7 +52,7 @@ against `--bg`, WCAG AA (4.5:1) for all text tokens.
 | `--high` | `#bf2f1a` | `#ff7d66` | High, over the limit, errors | 5.3 / 7.5 |
 
 **The frame.** The sidebar and the phone's top and tab bars sit on a dark panel in both themes (`.ink-panel`): steel blue
-`#2f4558` in the light theme, `#0a0e17` in the dark one, with their own text colours (all at least 4.9:1 on the panel). The
+`#2f4558` in the light theme, `#0a0e17` in the dark one, with their own text colours (all at least 4.6:1 on the panel and its hover colour). The
 owner chose it on 05.12.26: first graphite from five variants, then a muted blue from four, because a saturated navy did not
 suit the warm paper. The favicon and the phone browser bar (`theme-color`) use the same colour.
 

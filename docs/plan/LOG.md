@@ -145,7 +145,7 @@ under reduced motion. Dialogs now render on the body. Lighthouse on the local pr
 checked student and admin pages in both themes, CLS at most 0.03.
 
 **05.12.26: favicon and a steel blue frame.** The old indigo graduation-cap favicon is replaced by the SPMS mark on a tile
-(SVG with a light variant for dark tab strips, a 32 px PNG, favicon.ico and a 180 px iPhone icon); icon links carry `?v=`
+(SVG with a light variant for dark tab strips, a 32 px favicon.ico and a 180 px iPhone icon); icon links carry `?v=`
 because nginx and Cloudflare cache icons for 6 months. The owner then asked for a blue in the light theme that suits the warm
 paper and picked steel blue `#2f4558` from four muted blues; the section rules follow it, and the favicon and the phone
 browser bar (`theme-color`, set from the chosen app theme) use it too. The dark theme is unchanged.
