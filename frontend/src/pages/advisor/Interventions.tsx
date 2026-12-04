@@ -68,7 +68,7 @@ function InterventionItem({ intervention, showStudent, onChanged }: { interventi
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="text-xs text-fg-muted">
           {showStudent && intervention.studentName && (
-            <><CellLink to={advisorStudentUrl(intervention.studentId, 'interventions')}>{intervention.studentName}</CellLink>{' · '}</>
+            <><CellLink to={advisorStudentUrl(intervention.studentId, 'follow-ups')}>{intervention.studentName}</CellLink>{' · '}</>
           )}
           <span title={fmtDateTime(intervention.createdAt)}>{fmtRelative(intervention.createdAt)}</span>
           {intervention.advisorName && ` · ${intervention.advisorName}`}

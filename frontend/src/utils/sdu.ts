@@ -77,3 +77,8 @@ export function riskDataAsOf(status: SduStatus | null | undefined): string | nul
 export function sduUsable(status: SduStatus | null | undefined): boolean {
   return Boolean(status?.connected && status.status === 'CONNECTED');
 }
+
+/** Whether the student must sign in with SDU again (or for the first time), now or soon. */
+export function needsSduSignIn(status: SduStatus | null | undefined): boolean {
+  return Boolean(status) && !(sduUsable(status) && !status?.expiresSoon);
+}

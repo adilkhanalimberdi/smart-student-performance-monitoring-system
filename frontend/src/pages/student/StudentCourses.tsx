@@ -1,52 +1,46 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  PageHeader, RiskIndicator, Table, TR, TD, CellLink, EmptyState, Select, FetchedAt, ErrorBox, FirstSyncNotice,
-  SduUnavailable, SduConnectionBanner, SduSyncSummary, SduNotReady, Skeleton, TableSkeleton, LimitBar,
+  RiskIndicator, EmptyState, Select, FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner,
+  SduSyncSummary, SduNotReady, Skeleton, TableSkeleton, LimitTrack, TopLine, SduState,
 } from '../../components';
 import type { ApiRiskLevel, Grade, Period } from '../../types';
 import { studentService } from '../../service';
 import {
-  useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable,
+  useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, FROM_APP,
+  needsSduSignIn,
 } from '../../utils';
-import { cn } from '../../utils/cn';
-import { fmtPercent, riskLevelText } from '../../utils/format';
+import { fmtGrade, fmtPercent } from '../../utils/format';
 import { courseUrl } from '../../routes';
-import { absenceStatus, courseRiskKey, mergeCourses, sortCourses, type CourseRow } from '../../utils/courses';
+import { courseRiskKey, mergeCourses, sortCourses, type CourseRow } from '../../utils/courses';
 import { toRiskLevel } from '../../utils/role';
 
-const HEADERS = ['Course', 'Grade', 'Absences', 'Credits', 'Risk'];
+const HEADERS = ['Course', 'Grade', 'Absences', 'Credits', 'Course risk'];
 const DEFAULT_WARN = 15;
 const DEFAULT_CRIT = 25;
-
-function RiskDot({ level }: { level: ApiRiskLevel | undefined }) {
-  const color = level === 'HIGH' ? 'bg-risk-high' : level === 'MEDIUM' ? 'bg-risk-medium' : 'bg-risk-low';
-  return <span role="img" aria-label={riskLevelText(level)} className={cn('w-2 h-2 rounded-full shrink-0', color)} />;
-}
+const HEAD_CLASS = 'py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line';
 
 /** Current grade, or the final one once SDU issued it, with the letter. */
 function gradeText(grade: Grade | undefined): { main: string; note?: string } {
-  if (!grade) return { main: '—' };
+  if (!grade) return { main: '—', note: 'no grade yet' };
   const letter = grade.letterGrade || grade.pfGrade;
-  if (grade.finGrade != null) return { main: fmtNum(grade.finGrade, 1), note: letter ? `final · ${letter}` : 'final' };
-  if (grade.grade != null) return { main: fmtNum(grade.grade, 1), note: letter || 'in progress' };
-  return { main: '—', note: letter || undefined };
+  const isInProgress = !letter || letter.toUpperCase() === 'IP';
+  if (grade.finGrade != null) return { main: fmtGrade(grade.finGrade), note: letter ? `final · ${letter}` : 'final' };
+  if (grade.grade != null) return { main: fmtGrade(grade.grade), note: isInProgress ? 'in progress' : letter };
+  return { main: '—', note: isInProgress ? 'no grade yet' : letter };
 }
 
-function AbsenceCell({ row, warn, crit }: { row: CourseRow; warn: number; crit: number }) {
-  const percent = row.absence?.absencePercent;
-  if (percent == null) return <span className="text-fg-subtle">—</span>;
-  const status = absenceStatus(Number(percent), warn, crit);
+function GradeCell({ grade }: { grade: Grade | undefined }) {
+  const text = gradeText(grade);
   return (
-    <div className="flex items-center gap-2.5 min-w-[180px]">
-      <span className="w-9 text-right text-sm tabular-nums text-fg">{fmtPercent(percent)}</span>
-      <LimitBar value={Number(percent)} warn={warn} crit={crit} className="w-20 shrink-0" />
-      <span className={cn('text-xs whitespace-nowrap', status.className)}>{status.label}</span>
-    </div>
+    <span className="whitespace-nowrap">
+      <span className="font-display font-medium text-[22px] leading-none">{text.main}</span>
+      {text.note && <span className="ml-1.5 text-xs text-fg-3">{text.note}</span>}
+    </span>
   );
 }
 
-/** The courses table, for the student and for their advisor. */
+/** The courses table, for the student and for their advisor: a table on wide screens, a list on phones. */
 export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByCourse }: {
   rows: CourseRow[]; warn: number; crit: number; isAllTerms: boolean; courseLink: (row: CourseRow) => string;
   /** This term's course risk; rows of other terms show a dash. */
@@ -55,33 +49,26 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
   if (rows.length === 0) {
     return <EmptyState title="No courses for this term" description="SDU has not returned any grades or absences for this term." />;
   }
-  const itemClass = 'block py-3 px-1 no-underline text-fg hover:bg-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent';
+  const riskOf = (row: CourseRow) => riskByCourse?.get(courseRiskKey(row.lesson));
   return (
     <>
-      {/* Phones: one two-line item per course */}
-      <ul className="md:hidden m-0 p-0 list-none divide-y divide-border border-y border-border fade-in">
+      {/* Phones: one item per course */}
+      <ul className="md:hidden m-0 p-0 list-none fade-in">
         {rows.map(row => {
-          const grade = gradeText(row.grade);
-          const percent = row.absence?.absencePercent;
+          const risk = riskOf(row);
           return (
-            <li key={`${row.year}-${row.term}-${row.lesson}`}>
-              <Link to={courseLink(row)} className={itemClass}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm font-medium flex items-center gap-2">
-                    {riskByCourse?.has(courseRiskKey(row.lesson)) && <RiskDot level={riskByCourse.get(courseRiskKey(row.lesson))} />}
-                    {row.lesson}
+            <li key={`${row.year}-${row.term}-${row.lesson}`} className="border-b border-line">
+              <Link to={courseLink(row)} state={FROM_APP} className="block py-4 no-underline text-fg">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-medium">{row.lesson}</span>
+                    {isAllTerms && <span className="block text-[13px] text-fg-2">{termLabel(row.year, row.term)}</span>}
                   </span>
-                  <span className="text-sm tabular-nums">{grade.main}</span>
+                  {risk && <RiskIndicator level={toRiskLevel(risk)} className="text-[13px] shrink-0" />}
                 </div>
-                <div className="flex items-center gap-2 mt-1.5 text-xs text-fg-muted">
-                  {isAllTerms && <span>{termLabel(row.year, row.term)} ·</span>}
-                  {percent != null ? (
-                    <>
-                      <span className="tabular-nums">{fmtPercent(percent)} missed</span>
-                      <LimitBar value={Number(percent)} warn={warn} crit={crit} className="w-16" />
-                      <span className={absenceStatus(Number(percent), warn, crit).className}>{absenceStatus(Number(percent), warn, crit).label}</span>
-                    </>
-                  ) : <span>No absence data</span>}
+                <div className="mt-2.5 grid grid-cols-[auto_1fr] items-center gap-x-5">
+                  <GradeCell grade={row.grade} />
+                  <LimitTrack value={row.absence?.absencePercent} warn={warn} crit={crit} />
                 </div>
               </Link>
             </li>
@@ -89,32 +76,28 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
         })}
       </ul>
 
-      <div className="hidden md:block">
-        <Table headers={HEADERS} className="fade-in">
+      <table className="hidden md:table w-full border-collapse fade-in">
+        <thead>
+          <tr>{HEADERS.map(head => <th key={head} className={HEAD_CLASS}>{head}</th>)}</tr>
+        </thead>
+        <tbody>
           {rows.map(row => {
-            const grade = gradeText(row.grade);
+            const risk = riskOf(row);
             return (
-              <TR key={`${row.year}-${row.term}-${row.lesson}`}>
-                <TD>
-                  <CellLink to={courseLink(row)}>{row.lesson}</CellLink>
-                  {isAllTerms && <div className="text-xs text-fg-muted">{termLabel(row.year, row.term)}</div>}
-                </TD>
-                <TD>
-                  <span className="text-sm tabular-nums text-fg">{grade.main}</span>
-                  {grade.note && <span className="ml-1.5 text-xs text-fg-muted">{grade.note}</span>}
-                </TD>
-                <TD><AbsenceCell row={row} warn={warn} crit={crit} /></TD>
-                <TD muted>{fmtNum(row.grade?.credits)}</TD>
-                <TD>
-                  {riskByCourse?.has(courseRiskKey(row.lesson))
-                    ? <RiskIndicator level={toRiskLevel(riskByCourse.get(courseRiskKey(row.lesson)))} />
-                    : <span className="text-fg-subtle">—</span>}
-                </TD>
-              </TR>
+              <tr key={`${row.year}-${row.term}-${row.lesson}`} className="border-b border-line">
+                <td className="py-4 pr-5">
+                  <Link to={courseLink(row)} state={FROM_APP} className="font-medium text-fg no-underline hover:underline">{row.lesson}</Link>
+                  {isAllTerms && <div className="text-[13px] text-fg-2">{termLabel(row.year, row.term)}</div>}
+                </td>
+                <td className="py-4 pr-5"><GradeCell grade={row.grade} /></td>
+                <td className="py-4 pr-5"><LimitTrack value={row.absence?.absencePercent} warn={warn} crit={crit} /></td>
+                <td className="py-4 pr-5 tabular-nums">{fmtNum(row.grade?.credits)}</td>
+                <td className="py-4">{risk ? <RiskIndicator level={toRiskLevel(risk)} /> : <span className="text-fg-3">—</span>}</td>
+              </tr>
             );
           })}
-        </Table>
-      </div>
+        </tbody>
+      </table>
     </>
   );
 }
@@ -165,11 +148,11 @@ export function StudentCourses() {
 
   let body;
   if ((data.loading && !data.data) || (periods.loading && !periods.data)) {
-    body = <div className="border border-border rounded-[3px] bg-surface"><TableSkeleton headers={HEADERS} rows={6} label="Loading courses..." /></div>;
+    body = <TableSkeleton headers={HEADERS} rows={6} label="Loading courses..." />;
   } else if (data.error || periods.error) {
     body = <ErrorBox message={data.error || periods.error || 'Could not load terms'} onRetry={reloadAll} />;
   } else if (rows.length === 0 && isPending) {
-    body = <div className="border border-border rounded-[3px] bg-surface"><TableSkeleton headers={HEADERS} rows={6} label="Loading courses from SDU..." /></div>;
+    body = <TableSkeleton headers={HEADERS} rows={6} label="Loading courses from SDU..." />;
   } else if (rows.length === 0 && sduFailed(sdu, 'grades', 'attendance')) {
     body = <SduUnavailable what="grades and absences" onRetry={sduUsable(sdu) ? manual.run : undefined} busy={manual.syncing} />;
   } else if (rows.length === 0 && !sduDatasetReady(sdu, 'grades', 'attendance')) {
@@ -187,32 +170,47 @@ export function StudentCourses() {
     );
   }
 
+  const atRisk = isCurrentTerm ? rows.filter(row => {
+    const level = riskByCourse.get(courseRiskKey(row.lesson));
+    return level === 'HIGH' || level === 'MEDIUM';
+  }).length : 0;
+  const headline = !data.data || rows.length === 0
+    ? 'Courses'
+    : isCurrentTerm
+      ? atRisk === 0 ? `${rows.length} courses this term, none at risk.` : `${rows.length} courses this term, ${atRisk} need attention.`
+      : isAllTerms ? `${rows.length} courses over all terms.` : `${rows.length} courses that term.`;
+
   return (
     <div>
-      <PageHeader
-        title="Courses"
-        description="Grades and absences from SDU, with how close each course is to the absence limit"
-        actions={<FetchedAt value={data.data?.[0].fetchedAt} pending={sdu?.syncing || manual.syncing} />}
-      />
+      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>
+        Courses · <FetchedAt value={data.data?.[0].fetchedAt} pending={sdu?.syncing || manual.syncing} className="text-[13px]" />
+      </TopLine>
 
       <SduConnectionBanner status={sdu} />
-      {sdu && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
 
-      <div className="max-w-[240px] mb-4">
-        {hasNoTerms && (isPending || (periods.loading && !periods.data)) ? (
-          <div aria-hidden>
-            <div className="text-xs font-medium text-fg-muted mb-1">Term</div>
-            <Skeleton className="h-[30px] w-full" />
-          </div>
-        ) : (
-          <Select label="Term" value={value || options[0]?.value} onChange={setSelected} options={options} />
-        )}
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 mb-8">
+        <div className="min-w-0">
+          <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[40px] leading-[1.08] tracking-[-0.03em] text-balance">{headline}</h1>
+          <p className="m-0 mt-2 text-fg-2 max-w-[640px]">Grades and absences from SDU, with how close each course is to the absence limit.</p>
+        </div>
+        <div className="w-full sm:w-[240px]">
+          {hasNoTerms && (isPending || (periods.loading && !periods.data)) ? (
+            <div aria-hidden>
+              <div className="text-[13px] font-medium text-fg-2 mb-1.5">Term</div>
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <Select label="Term" value={value || options[0]?.value} onChange={setSelected} options={options} />
+          )}
+        </div>
       </div>
 
+      {/* The banner above already says what to do when SDU needs a sign-in */}
+      {sdu && !needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
       {body}
-      <p className="text-[11px] text-fg-subtle mt-3">
-        Absences: share of classes missed. A warning starts at {fmtPercent(warn)}, the limit is {fmtPercent(crit)}.
+      <p className="m-0 mt-3 text-[13px] text-fg-3">
+        Absences are the share of classes missed. Thin mark: warning at {fmtPercent(warn)}. Thick mark: the limit at {fmtPercent(crit)}.
       </p>
     </div>
   );
