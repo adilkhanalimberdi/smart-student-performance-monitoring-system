@@ -43,7 +43,7 @@ against `--bg`, WCAG AA (4.5:1) for all text tokens.
 | `--fg-2` | `#50525a` | `#a5abba` | secondary text | 7.1 / 8.2 |
 | `--fg-3` | `#62646c` | `#8a91a3` | labels, captions, axis ticks | 5.4 / 5.9 |
 | `--line` | `#e0ddd4` | `#222a3a` | row lines, track background | |
-| `--rule` | `#2b2d34` | `#dfe3ec` | 2 px section rules, the risk line | |
+| `--rule` | `#263848` | `#dfe3ec` | 2 px section rules, the risk line (steel blue in light) | |
 | `--soft` | `#ece9e1` | `#161d2b` | hover, notices | |
 | `--accent` | `#2a3cf4` | `#8f9bff` | position dot, active, links | 6.3 / 7.4 |
 | `--accent-soft` | `#e6e8f8` | `#1c2246` | AI insight block (use `--fg-2` there, not `--fg-3`) | |
@@ -51,9 +51,10 @@ against `--bg`, WCAG AA (4.5:1) for all text tokens.
 | `--med` | `#985200` | `#f2ae4f` | Medium, warning | 5.4 / 9.8 |
 | `--high` | `#bf2f1a` | `#ff7d66` | High, over the limit, errors | 5.3 / 7.5 |
 
-**The frame.** The sidebar and the phone's top and tab bars sit on a dark panel in both themes (`.ink-panel`): graphite
-`#30333a` in the light theme, `#0a0e17` in the dark one, with their own text colours (all at least 4.97:1 on the panel). Chosen
-by the owner on 05.12.26 after five light-theme variants; the navy panel did not suit the warm paper.
+**The frame.** The sidebar and the phone's top and tab bars sit on a dark panel in both themes (`.ink-panel`): steel blue
+`#2f4558` in the light theme, `#0a0e17` in the dark one, with their own text colours (all at least 4.9:1 on the panel). The
+owner chose it on 05.12.26: first graphite from five variants, then a muted blue from four, because a saturated navy did not
+suit the warm paper. The favicon and the phone browser bar (`theme-color`) use the same colour.
 
 Text colours keep at least 4.6:1 on `--bg`, `--soft` and `--accent-soft` in both themes (Lighthouse, 04.12.26).
 
