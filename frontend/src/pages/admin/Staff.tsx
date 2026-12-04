@@ -133,7 +133,7 @@ function PasswordResetDialog({ result, onClose }: { result: AdminPasswordReset; 
   }
 
   return (
-    <Dialog title="New password" description="Shown only now. Give it to the account owner; the old password no longer works." onClose={onClose}>
+    <Dialog title="New password" description="Shown only now. Give it to the account owner; the old password no longer works." onClose={onClose} isDismissible={false}>
       <dl className="m-0">
         <div className="flex items-baseline justify-between gap-4 py-3 border-y border-line">
           <dt className="text-sm text-fg-2">Username</dt>
@@ -259,8 +259,8 @@ export function UserManagement() {
       <TopLine>Staff</TopLine>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
-          {loading && !data
-            ? <Skeleton className="h-11 w-72 max-w-full" />
+          {!data
+            ? (loading ? <Skeleton className="h-11 w-72 max-w-full" /> : <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Staff</h1>)
             : (
               <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">
                 {staffHeadline(total, roleFilter, Boolean(search))}
