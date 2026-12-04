@@ -11,6 +11,7 @@ const service = vi.hoisted(() => ({
   getOverviewStats: vi.fn<() => Promise<AdminOverviewStats>>(),
   getStudents: vi.fn<() => Promise<Page<AdminStudent>>>(),
   getUsers: vi.fn<() => Promise<Page<AdminUser>>>(),
+  resetPassword: vi.fn(),
   getRiskConfig: vi.fn<() => Promise<AdminRiskConfig>>(),
   updateRiskConfig: vi.fn(),
 }));
@@ -44,16 +45,47 @@ describe('AdminOverview', () => {
 });
 
 describe('UserManagement', () => {
-  beforeEach(() => service.getUsers.mockResolvedValue(emptyPage()));
+  // A body in braces: a function returned from beforeEach runs as its cleanup, and the mock is one
+  beforeEach(() => {
+    service.getUsers.mockResolvedValue(emptyPage());
+  });
 
   it('opens the new account dialog with focus in it and closes it with Escape', async () => {
     render(<MemoryRouter><UserManagement /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /New staff account/ }));
+    const opener = await screen.findByRole('button', { name: /New staff account/ });
+    // A real click focuses the button before the dialog opens; fireEvent does not
+    opener.focus();
+    fireEvent.click(opener);
 
     expect(screen.getByRole('dialog', { name: 'New staff account' })).toBeInTheDocument();
     expect(screen.getByLabelText(/Full name/)).toHaveFocus();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it('keeps a new password open on Escape; only Done closes it', async () => {
+    const advisor: AdminUser = { id: 'a1', username: 'demo.advisor', email: null, fullName: 'Demo Advisor', role: 'ADVISOR', isActive: true, createdAt: '2026-12-01T10:00:00Z' };
+    service.getUsers.mockResolvedValue(emptyPage([advisor]));
+    service.resetPassword.mockResolvedValue({ username: 'demo.advisor', password: 'generated-once' });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<MemoryRouter><UserManagement /></MemoryRouter>);
+    fireEvent.click((await screen.findAllByRole('button', { name: /Reset password/ }))[0]);
+
+    expect(await screen.findByRole('dialog', { name: 'New password' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'New password' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows no count over the error when the list cannot load', async () => {
+    service.getUsers.mockRejectedValue(new Error('Accounts are unavailable'));
+    render(<MemoryRouter><UserManagement /></MemoryRouter>);
+
+    expect(await screen.findByText('Accounts are unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Staff' })).toBeInTheDocument();
+    expect(screen.queryByText(/accounts\./)).not.toBeInTheDocument();
   });
 });
 

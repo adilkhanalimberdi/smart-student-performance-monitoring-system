@@ -31,7 +31,8 @@ function CountGrid({ stats }: { stats: AdminOverviewStats }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 border-t-2 border-rule mt-12">
       <Count label="Connected to SDU" value={stats.sduConnectedCount} to={`${paths.students}?sduStatus=CONNECTED`} />
-      <Count label="Need to sign in again" value={stats.sduReconnectNeededCount} to={`${paths.students}?sduStatus=RECONNECT_REQUIRED`} />
+      {/* No link: the count holds two SDU states and the Students filter takes one */}
+      <Count label="Need to sign in again" value={stats.sduReconnectNeededCount} />
       <Count label="Last sync failed" value={stats.syncFailedCount} />
       <Count label="Access ends in 7 days" value={stats.sduExpiringSoonCount} />
       <Count label="High risk" value={stats.highRiskStudentsCount} />

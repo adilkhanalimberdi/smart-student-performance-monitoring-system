@@ -24,8 +24,9 @@ export function riskFormOf(config: AdminRiskConfig): UpdateRiskConfigPayload {
   };
 }
 
+/** The sum of the weights, rounded so decimals like 0.1 + 64.1 + 35.8 make exactly 100 as on the server. */
 export function totalWeightOf(form: UpdateRiskConfigPayload): number {
-  return form.absenceWeight + form.gradeWeight + form.gpaWeight;
+  return Math.round((form.absenceWeight + form.gradeWeight + form.gpaWeight) * 1e6) / 1e6;
 }
 
 /** The first rule a risk formula breaks, in words for the admin; null when it can be saved. */

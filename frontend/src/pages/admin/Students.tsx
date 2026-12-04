@@ -273,8 +273,8 @@ export function StudentManagement() {
   return (
     <div>
       <TopLine>Students</TopLine>
-      {students.loading && !students.data
-        ? <Skeleton className="h-11 w-96 max-w-full" />
+      {!students.data
+        ? (students.loading ? <Skeleton className="h-11 w-96 max-w-full" /> : <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Students</h1>)
         : (
           <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">
             {isFiltering ? `${total} ${total === 1 ? 'student matches' : 'students match'}.` : `${total} ${total === 1 ? 'student has' : 'students have'} signed in with SDU.`}

@@ -23,6 +23,12 @@ describe('riskFormProblem', () => {
     expect(riskFormProblem(VALID)).toBeNull();
   });
 
+  it('accepts decimal weights that add up to 100', () => {
+    const decimals = { ...VALID, absenceWeight: 0.1, gradeWeight: 64.1, gpaWeight: 35.8 };
+    expect(totalWeightOf(decimals)).toBe(100);
+    expect(riskFormProblem(decimals)).toBeNull();
+  });
+
   it('names the first broken rule', () => {
     expect(riskFormProblem({ ...VALID, gpaWeight: 30 })).toBe('The weights must add up to 100%; now they add up to 110%');
     expect(riskFormProblem({ ...VALID, mediumThreshold: 60 })).toBe('Medium risk must start below high risk');
