@@ -422,3 +422,13 @@ for Telegram and rolled-back alerts are never sent. /stop, blocking the bot (`my
 sending removes the link; Disconnect in Settings too. The backend registers the webhook and reads the bot's username on
 every start. It is off unless `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_URL` are set, and the
 Settings section is hidden then. Messages carry course names and figures, which the section says before connecting.
+
+## D36. The landing lives under the sign-in form. Accepted (owner, 05.12.26)
+
+Instead of a separate landing page, `/login` keeps the form on its first screen and continues below it: how it works in
+three steps, who it is for, how data is handled, FAQ and a closing call back to sign in. A "Scroll to see how it works"
+hint ends the first screen; a floating "Back to sign in" appears once the form is out of sight, scrolls up and focuses the
+SDU button. The demos are the app's own components (equation, risk scale, absence tracks) with a made-up student labelled
+as an example, so they follow the theme and never show anyone's data. The landing is a lazy chunk, so the form does not
+wait for it on a slow connection; sections rise in once as they scroll into view, and not at all under reduced motion.
+The three-step strip on the first screen was removed, since the landing now says it in full.
