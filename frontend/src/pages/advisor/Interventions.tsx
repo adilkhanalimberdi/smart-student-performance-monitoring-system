@@ -185,7 +185,7 @@ export function FollowUpsPage() {
       {list.loading && !list.data
         ? <Skeleton className="h-11 w-80 max-w-full mb-3" />
         : (
-          <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">
+          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">
             {list.error ? 'Follow-ups' : total === 0 ? 'Nothing open.' : <><span className="text-accent">{total}</span> {total === 1 ? 'follow-up is' : 'follow-ups are'} open.</>}
           </h1>
         )}

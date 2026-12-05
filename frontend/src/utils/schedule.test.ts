@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleEntry } from '../types';
-import { byDay, coursesOf, dayNumber, nextClass, nextClassSentence, placeOf, weekSummary } from './schedule';
+import { byDay, courseTitle, coursesOf, dayNumber, lessonLabel, nextClass, nextClassSentence, placeOf, weekSummary } from './schedule';
 
 const entry = (dayOfWeek: string, startTime: string, courseName: string): ScheduleEntry => ({
   courseCode: null, courseName, section: null, lessonType: 'Lecture', dayOfWeek, startTime, endTime: null,
@@ -44,6 +44,8 @@ describe('nextClassSentence', () => {
     expect(nextClassSentence(nextClass(week, new Date('2026-11-19T18:00:00'))!)).toBe('Next: Calculus, tomorrow at 09:00 in F-204.');
     const online = { ...entry('Monday', '9:00', 'Physics'), isOnline: true };
     expect(nextClassSentence(nextClass([online], now)!)).toBe('Next: Physics, on Monday at 09:00, online.');
+    const law = entry('Thursday', '14:00', 'Law (2+1+0) [3cr / 5ECTS]');
+    expect(nextClassSentence(nextClass([law], now)!)).toBe('Next: Law, today at 14:00 in F-204.');
   });
 });
 
@@ -52,6 +54,24 @@ describe('byDay', () => {
     const days = byDay([entry('Friday', '9:00', 'A'), entry('Monday', '14:00', 'B'), entry('Monday', '9:30', 'C'), entry('Tuesday', '', 'D')]);
     expect(days.map(d => d.day)).toEqual([1, 5]);
     expect(days[0].entries.map(e => e.courseName)).toEqual(['C', 'B']);
+  });
+});
+
+describe('courseTitle', () => {
+  it('keeps the name and its own brackets but not the hours and credits', () => {
+    expect(courseTitle('Law (2+1+0) [3cr / 5ECTS]')).toBe('Law');
+    expect(courseTitle('Elective (Psychology) (1+0+0) [1cr / 2ECTS]')).toBe('Elective (Psychology)');
+    expect(courseTitle('Databases')).toBe('Databases');
+    expect(courseTitle(null)).toBeNull();
+  });
+});
+
+describe('lessonLabel', () => {
+  it("spells out SDU's class types and adds the section", () => {
+    expect(lessonLabel({ lessonType: 'N', section: '01' })).toBe('Lecture 01');
+    expect(lessonLabel({ lessonType: 'p', section: '06' })).toBe('Practice 06');
+    expect(lessonLabel({ lessonType: 'Seminar', section: null })).toBe('Seminar');
+    expect(lessonLabel({ lessonType: null, section: null })).toBe('');
   });
 });
 
@@ -64,13 +84,24 @@ describe('placeOf', () => {
 });
 
 describe('coursesOf', () => {
-  it('groups classes by course with their types, teachers and count', () => {
-    const lab = { ...entry('Tuesday', '11:00', 'Physics'), lessonType: 'Lab', teacher: 'Dr. Lee' };
+  it('groups classes by course with their types and sections, teachers and count', () => {
+    const lab = { ...entry('Tuesday', '11:00', 'Physics'), lessonType: 'Lab', section: '04', teacher: 'Dr. Lee' };
     const courses = coursesOf([entry('Monday', '9:00', 'Physics'), lab, entry('Monday', '10:00', 'Calculus')]);
     expect(courses).toEqual([
-      { code: 'Calculus', name: 'Calculus', types: ['Lecture'], teachers: [], weekly: 1 },
-      { code: 'Physics', name: 'Physics', types: ['Lecture', 'Lab'], teachers: ['Dr. Lee'], weekly: 2 },
+      { code: 'Calculus', name: 'Calculus', groups: ['Lecture'], teachers: [], weekly: 1 },
+      { code: 'Physics', name: 'Physics', groups: ['Lecture', 'Lab 04'], teachers: ['Dr. Lee'], weekly: 2 },
     ]);
+  });
+
+  it('drops the hours and credits SDU adds to a course name', () => {
+    const law = { ...entry('Monday', '8:30', 'Law (2+1+0) [3cr / 5ECTS]'), courseCode: 'MDE 162' };
+    expect(coursesOf([law])[0]).toMatchObject({ code: 'MDE 162', name: 'Law' });
+  });
+
+  it('lists lectures before practices and labs', () => {
+    const practice = { ...entry('Monday', '9:00', 'Law'), lessonType: 'P', section: '05' };
+    const lecture = { ...entry('Friday', '9:00', 'Law'), lessonType: 'N', section: '01' };
+    expect(coursesOf([practice, lecture])[0].groups).toEqual(['Lecture 01', 'Practice 05']);
   });
 });
 

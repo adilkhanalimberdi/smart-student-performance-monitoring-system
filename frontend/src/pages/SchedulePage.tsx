@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
-  EmptyState, FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, SduNotReady, SduConnectionBanner, SduSyncSummary,
+  EmptyState, ErrorBox, FirstSyncNotice, SduUnavailable, SduNotReady, SduConnectionBanner, SduSyncSummary,
   TableSkeleton, Skeleton, Section, TopLine, SduState,
 } from '../components';
 import type { ScheduleEntry } from '../types';
 import { studentService } from '../service';
 import { useLoad, useSduStatus, sduPending, sduFailed, sduDatasetReady, sduUsable, needsSduSignIn } from '../utils';
-import { DAYS, byDay, countOf, coursesOf, dayNumber, nextClass, nextClassSentence, normalizeTime, placeOf, weekSummary } from '../utils/schedule';
+import {
+  DAYS, byDay, countOf, courseKey, coursesOf, dayNumber, lessonLabel, nextClass, nextClassSentence, normalizeTime, placeOf, weekSummary,
+} from '../utils/schedule';
 import { cn } from '../utils/cn';
 
 interface Slot {
@@ -57,15 +59,25 @@ function todayNumber(): number {
 
 const HEAD = 'py-3 pr-4 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line';
 
-function lessonLine(entry: ScheduleEntry): string {
-  return [entry.lessonType, entry.section].filter(Boolean).join(' · ');
+// A course under the pointer glows in the accent everywhere it appears: its classes in the grid and its row in the list
+const LIT = 'bg-accent-soft shadow-[0_0_0_1px_var(--accent),0_0_14px_-4px_var(--accent)]';
+
+/** Which course is under the pointer, shared by the grid and the course list. */
+interface Highlight {
+  course: string | null;
+  onHover: (course: string | null) => void;
 }
 
-function ClassCell({ entry }: { entry: ScheduleEntry }) {
+function ClassCell({ entry, highlight }: { entry: ScheduleEntry; highlight: Highlight }) {
+  const course = courseKey(entry);
   return (
-    <div className="py-1">
+    <div
+      onMouseEnter={() => highlight.onHover(course)}
+      onMouseLeave={() => highlight.onHover(null)}
+      className={cn('-mx-1.5 px-1.5 py-1 rounded-[4px] transition-[background-color,box-shadow] duration-150', highlight.course === course && LIT)}
+    >
       <div className="text-[13px] font-semibold text-fg leading-snug">{entry.courseCode || entry.courseName || '—'}</div>
-      {lessonLine(entry) && <div className="text-xs text-fg-2">{lessonLine(entry)}</div>}
+      {lessonLabel(entry) && <div className="text-xs text-fg-2">{lessonLabel(entry)}</div>}
       <div className="text-xs text-fg-3">{placeOf(entry)}</div>
     </div>
   );
@@ -78,7 +90,7 @@ export function ScheduleAnswer({ entries, isHeading = false }: { entries: Schedu
   return (
     <>
       {isHeading
-        ? <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[900px] text-balance">{sentence}</h1>
+        ? <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[900px] text-balance">{sentence}</h1>
         : <p className="m-0 font-display font-semibold text-2xl tracking-[-0.02em] text-balance">{sentence}</p>}
       <p className="m-0 mt-3 text-[17px] text-fg-2">{weekSummary(entries)}</p>
     </>
@@ -90,6 +102,8 @@ export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
   const timetable = useMemo(() => buildTimetable(entries), [entries]);
   const days = useMemo(() => byDay(entries), [entries]);
   const courses = useMemo(() => coursesOf(entries), [entries]);
+  const [litCourse, setLitCourse] = useState<string | null>(null);
+  const highlight: Highlight = { course: litCourse, onHover: setLitCourse };
   const today = todayNumber();
 
   return (
@@ -119,7 +133,7 @@ export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
                   </td>
                   {timetable.days.map(day => (
                     <td key={day} className={cn('py-2 pl-3 pr-2 align-top border-l border-line', day === today && 'bg-soft')}>
-                      {(timetable.cells.get(`${day}|${slotKey}`) || []).map((entry, i) => <ClassCell key={i} entry={entry} />)}
+                      {(timetable.cells.get(`${day}|${slotKey}`) || []).map((entry, i) => <ClassCell key={i} entry={entry} highlight={highlight} />)}
                     </td>
                   ))}
                 </tr>
@@ -141,7 +155,7 @@ export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
                     <span className="font-mono text-xs text-fg-2 pt-0.5">{normalizeTime(entry.startTime)}</span>
                     <span className="min-w-0">
                       <span className="block font-medium">{entry.courseCode || entry.courseName || '—'}</span>
-                      <span className="block text-[13px] text-fg-2">{[lessonLine(entry), placeOf(entry)].filter(Boolean).join(' · ')}</span>
+                      <span className="block text-[13px] text-fg-2">{[lessonLabel(entry), placeOf(entry)].filter(Boolean).join(' · ')}</span>
                     </span>
                   </li>
                 ))}
@@ -160,22 +174,41 @@ export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
       <Section title="Courses" aside={`${countOf(courses.length, 'course')} this term`}>
         <ul className="m-0 p-0 list-none">
           {courses.map(course => (
-            <li key={course.code} className="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_90px_minmax(0,2fr)] gap-x-5 gap-y-0.5 py-3.5 border-b border-line">
+            <li
+              key={course.code}
+              onMouseEnter={() => setLitCourse(course.code)}
+              onMouseLeave={() => setLitCourse(null)}
+              className={cn(
+                'grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_90px_minmax(0,2fr)] gap-x-5 gap-y-0.5 -mx-2 px-2 py-3.5 border-b border-line',
+                'transition-[background-color,box-shadow] duration-150',
+                litCourse === course.code ? LIT : 'hover:bg-soft'
+              )}
+            >
               <span className="min-w-0">
                 <span className="block font-medium">{course.code}</span>
                 {course.name && course.name !== course.code && <span className="block text-[13px] text-fg-2">{course.name}</span>}
               </span>
-              <span className="hidden sm:block text-fg-2">{course.types.join(', ') || '—'}</span>
+              <OneUnderAnother items={course.groups} empty="—" className="hidden sm:block" />
               <span className="hidden sm:block text-fg-2 tabular-nums">{course.weekly} a week</span>
-              <span className="hidden sm:block text-fg-2">{course.teachers.join(', ') || 'Teacher not in SDU'}</span>
+              <OneUnderAnother items={course.teachers} empty="Teacher not in SDU" className="hidden sm:block" />
               <span className="sm:hidden text-[13px] text-fg-2">
-                {[course.types.join(', '), `${course.weekly} a week`, course.teachers.join(', ')].filter(Boolean).join(' · ')}
+                {[course.groups.join(', '), `${course.weekly} a week`, course.teachers.join('; ')].filter(Boolean).join(' · ')}
               </span>
             </li>
           ))}
         </ul>
       </Section>
     </>
+  );
+}
+
+/** Several values (sections, teachers) one per line instead of a comma-run. */
+function OneUnderAnother({ items, empty, className }: { items: string[]; empty: string; className?: string }) {
+  if (items.length === 0) return <span className={cn('text-fg-2', className)}>{empty}</span>;
+  return (
+    <ul className={cn('m-0 p-0 list-none text-fg-2', className)}>
+      {items.map(item => <li key={item}>{item}</li>)}
+    </ul>
   );
 }
 
@@ -231,13 +264,11 @@ export function StudentSchedule() {
 
   return (
     <div>
-      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>
-        Schedule · <FetchedAt value={data?.fetchedAt} pending={sdu?.syncing || retrying} className="text-[13px]" />
-      </TopLine>
+      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>Schedule</TopLine>
       <SduConnectionBanner status={sdu} />
       {sdu && !needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
-      {!hasEntries && <h1 className="m-0 mb-10 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Schedule</h1>}
+      {!hasEntries && <h1 className="m-0 mb-10 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Schedule</h1>}
       {body}
     </div>
   );
