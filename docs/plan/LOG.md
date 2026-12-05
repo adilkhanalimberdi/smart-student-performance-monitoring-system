@@ -183,3 +183,7 @@ the server before it turns on.
 **05.12.26: risk chart on hover and a landing under sign-in (PRs #75, #76).** Risk over time marks the nearest point and
 shows its score, level, date and change; the schedule's course glow is fainter and its rows show a pointer (#75). `/login`
 scrolls on into how SPMS works, who it is for, data handling and FAQ, with a scroll hint and a way back to the form (D36, #76).
+
+**05.12.26: a livelier landing (PR #77).** The owner found the landing too strict: framed, working demos (schedule,
+Telegram, assistant, risk chart), words and blocks coming in as you scroll, light behind, slow soft wheel scrolling (D36).
+The risk chart's tooltip is compact on phones.

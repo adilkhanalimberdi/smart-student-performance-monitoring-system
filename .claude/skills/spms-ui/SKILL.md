@@ -17,7 +17,8 @@ The full system is `docs/plan/DESIGN_SYSTEM.md`; the product rules are `docs/pla
 - One accent (`--accent`, ultramarine) for the user's position and links. Nothing else is blue. The current page or item is
   marked by a thin `--fg` bar at its edge (in the sidebar on a faint band), never by an accent dot or square.
 - Fonts are self-hosted through `@fontsource`; never link a font, image or script from another host (CSP).
-- Radius 4 px, tags 2 px; no shadows; focus ring 2 px accent with 2 px offset.
+- Radius 4 px, tags 2 px; no shadows; focus ring 2 px accent with 2 px offset. Only the landing under sign-in (`pages/Landing.tsx`,
+  `pages/landing/`, D36) has rounded frames, shadows and glows; keep them out of the app.
 
 ## Signature parts
 
