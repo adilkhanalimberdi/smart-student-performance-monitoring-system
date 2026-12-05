@@ -61,6 +61,8 @@ by an accent square: on 05.12.26 the owner found the blue square looked like an 
 Text colours keep at least 4.6:1 on `--bg`, `--soft` and `--accent-soft` in both themes (Lighthouse, 04.12.26).
 
 Radius: 4 px for buttons, inputs and the one filled block; 2 px for tags; round only for dots. No shadows except the focus ring.
+The one exception is the landing under the sign-in form (D36): its demos sit in rounded app-window frames with soft
+shadows, cards and accent light behind them, so they read as windows placed on the page. Nothing from it goes into the app.
 
 ## 4. Type
 

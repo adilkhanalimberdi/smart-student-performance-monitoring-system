@@ -7,6 +7,7 @@ import { authService } from '../service/authService';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { cn } from '../utils/cn';
+import { scrollPageTo } from '../utils/smoothScroll';
 
 // Below the fold, so the form does not wait for it on a slow connection
 const Landing = lazy(() => import('./Landing'));
@@ -28,8 +29,8 @@ function ScrollHint() {
 
   function scrollDown(event: React.MouseEvent) {
     event.preventDefault();
-    const isReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById('how-it-works')?.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth' });
+    const heading = document.getElementById('how-it-works');
+    if (heading) scrollPageTo(heading.getBoundingClientRect().top + window.scrollY - 120);
   }
 
   return (
@@ -61,7 +62,7 @@ export function LoginLayout({ dark, onToggleDark, children, landing }: {
   landing?: React.ReactNode;
 }) {
   return (
-    <div className="bg-bg text-fg">
+    <div className={cn('bg-bg text-fg', landing && 'landing-page')}>
       <div className="min-h-[100svh] flex flex-col">
         <header className="flex items-center justify-between px-5 sm:px-10 lg:px-14 py-5 max-w-[1320px] w-full mx-auto">
           <span className="inline-flex items-center gap-2.5 font-display font-bold text-xl tracking-[-0.02em]"><Mark />SPMS</span>

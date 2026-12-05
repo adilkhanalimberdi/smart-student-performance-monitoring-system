@@ -1,129 +1,38 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Bell, Check, ChevronDown, GraduationCap, Send, ShieldCheck, Sliders, Sparkles, Trash2, Users } from 'lucide-react';
-import { LimitTrack, RiskEquation, RiskScale } from '../components/ledger';
-import type { RiskDriver } from '../types';
+import { useEffect, useState } from 'react';
+import { ArrowUp, ChevronDown, GraduationCap, Send, ShieldCheck, Sliders, Sparkles, Trash2, Users } from 'lucide-react';
+import { CountUp } from '../components/ledger';
 import { cn } from '../utils/cn';
+import { scrollPageTo, useSmoothScroll } from '../utils/smoothScroll';
+import { AbsenceDemo, AssistantDemo, EquationDemo, ScheduleDemo, SduAccessDemo, TelegramDemo, TrendDemo } from './landing/demos';
+import { PageProgressBar, Reveal, RisingWords, SectionHeading } from './landing/motion';
+import { useScrollProgress, useSeen } from './landing/useLandingMotion';
 
-/** Below the sign-in form: what SPMS is and how it works, for anyone who scrolls on instead of signing in. */
+/** Below the sign-in form (D36): what SPMS is and how it works, for anyone who scrolls on instead of signing in. */
 
-// A made-up student, the same shapes the app shows; no real person's data
-const SAMPLE_DRIVERS: RiskDriver[] = [
-  { metric: 'ABSENCE', level: 'MEDIUM', points: 22, value: 20, course: 'Law', courseValue: 20, warn: 15, crit: 25 },
-  { metric: 'CURRENT_GRADE', level: 'LOW', points: 7, value: 81, course: 'Physics', courseValue: 72, warn: 70, crit: 50 },
-  { metric: 'GPA', level: 'LOW', points: 6, value: 3.13, course: null, courseValue: null, warn: 2.5, crit: 2 },
+const FIGURES = [
+  { value: '5', text: 'kinds of SDU data, read only' },
+  { value: '3', text: 'parts add up to one risk score' },
+  { value: '100', text: 'points on the scale, Medium from 30' },
+  { value: '0', text: 'SDU passwords SPMS ever sees' },
 ];
-const SAMPLE_COURSES = [
-  { name: 'Law', absences: 20 },
-  { name: 'Databases', absences: 9 },
-  { name: 'Physics', absences: 3 },
+
+const STEPS = [
+  {
+    title: 'Sign in with SDU',
+    text: ['You sign in on SDU Platform and let SPMS read your data. A moment later your courses, grades, absences and schedule are here.', 'From then on SPMS keeps them current on its own.'],
+    demo: <SduAccessDemo />,
+  },
+  {
+    title: 'One score, added up',
+    text: ['Absences, current grades and GPA each add points to a score from 0 to 100. You see every part and the course behind it, so the number is never a mystery.', 'From 30 the risk is Medium, from 60 High.'],
+    demo: <EquationDemo />,
+  },
+  {
+    title: 'Act before the limit',
+    text: ['Each course shows how close its absences are to the limit. When one passes the warning line you are told, here and in Telegram if you like.', 'Your advisor sees the same picture and can step in early.'],
+    demo: <AbsenceDemo />,
+  },
 ];
-const SDU_DATA = ['Profile and program', 'Weekly schedule', 'Grades and absences', 'Transcript and GPA', 'Study plan'];
-
-/** True once the element has been on screen; it stays true, so what came in does not leave again. */
-function useSeen<T extends HTMLElement>(margin = '0px 0px -12% 0px') {
-  const ref = useRef<T>(null);
-  const [isSeen, setIsSeen] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof IntersectionObserver === 'undefined') {
-      setIsSeen(true);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsSeen(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: margin });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [margin]);
-  return [ref, isSeen] as const;
-}
-
-/** Rises into place the first time it scrolls into view. */
-function Reveal({ children, className, delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
-  const [ref, isSeen] = useSeen<HTMLDivElement>();
-  return (
-    <div ref={ref} className={cn('reveal', isSeen && 'is-seen', className)} style={{ transitionDelay: `${delay}ms` }}>
-      {children}
-    </div>
-  );
-}
-
-/** Renders its live demo only once it is on screen, so the numbers count up where the reader is looking. */
-function WhenSeen({ children, minHeight, isExample = false }: { children: React.ReactNode; minHeight: number; isExample?: boolean }) {
-  const [ref, isSeen] = useSeen<HTMLDivElement>();
-  return (
-    <div ref={ref} style={{ minHeight }}>
-      {isExample && <p className="m-0 mb-4 font-mono text-xs text-fg-3">An example student</p>}
-      {isSeen && children}
-    </div>
-  );
-}
-
-function SectionHeading({ kicker, title, id }: { kicker: string; title: string; id: string }) {
-  return (
-    <Reveal>
-      <p className="m-0 font-mono text-xs text-fg-3">{kicker}</p>
-      <h2 id={id} className="m-0 mt-2 pb-3 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] border-b-2 border-rule">
-        {title}
-      </h2>
-    </Reveal>
-  );
-}
-
-function Step({ number, title, children, visual }: { number: string; title: string; children: React.ReactNode; visual: React.ReactNode }) {
-  return (
-    <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-8 lg:gap-16 py-12 border-b border-line">
-      <Reveal>
-        <span className="font-mono text-xs text-fg-3">{number}</span>
-        <h3 className="m-0 mt-2 font-display font-semibold text-2xl tracking-[-0.02em]">{title}</h3>
-        <div className="mt-3 text-fg-2 leading-relaxed max-w-[460px] space-y-3">{children}</div>
-      </Reveal>
-      <Reveal delay={120}>{visual}</Reveal>
-    </div>
-  );
-}
-
-function SduAccess() {
-  return (
-    <div className="border-t-2 border-rule">
-      <div className="flex items-center justify-between py-3 border-b border-line text-[13px] text-fg-3">
-        <span className="inline-flex items-center gap-2"><GraduationCap size={15} aria-hidden /> SDU Platform asks you</span>
-        <span className="font-mono">read only</span>
-      </div>
-      <ul className="m-0 p-0 list-none">
-        {SDU_DATA.map((item, i) => (
-          <li key={item} className="landing-tick flex items-center gap-3 py-2.5 border-b border-line" style={{ animationDelay: `${200 + i * 110}ms` }}>
-            <Check size={15} className="text-risk-low shrink-0" aria-hidden />{item}
-          </li>
-        ))}
-      </ul>
-      <p className="m-0 mt-3 text-[13px] text-fg-3">Your SDU password is typed on SDU's page only and never reaches SPMS.</p>
-    </div>
-  );
-}
-
-function AbsenceDemo() {
-  return (
-    <div className="border-t-2 border-rule">
-      {SAMPLE_COURSES.map(course => (
-        <div key={course.name} className="grid grid-cols-[110px_1fr] items-center gap-4 py-3.5 border-b border-line">
-          <span className="font-medium">{course.name}</span>
-          <LimitTrack value={course.absences} warn={15} crit={25} />
-        </div>
-      ))}
-      <div className="flex items-start gap-3 mt-5 px-4 py-3 bg-soft border-l-2 border-risk-medium rounded-r-[4px]">
-        <Bell size={16} className="text-risk-medium mt-0.5 shrink-0" aria-hidden />
-        <div className="text-sm">
-          <div className="font-medium text-fg">Absences in Law passed the warning limit</div>
-          <div className="text-fg-2">You have missed 20% of Law classes this term; the limit is 25%.</div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const ROLES = [
   {
@@ -174,10 +83,11 @@ const QUESTIONS = [
   },
 ];
 
-/** Back to the form from anywhere below it: scrolls up and puts the focus on the SDU button. */
+const PAGE_PADDING = 'px-5 sm:px-10 lg:px-14 max-w-[1320px] mx-auto';
+
+/** Back to the form from anywhere below it: glides up and puts the focus on the SDU button. */
 function scrollToSignIn() {
-  const isReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: 0, behavior: isReduced ? 'auto' : 'smooth' });
+  scrollPageTo(0);
   document.getElementById('sign-in-sdu')?.focus({ preventScroll: true });
 }
 
@@ -187,7 +97,7 @@ function BackToSignIn() {
   useEffect(() => {
     const update = () => {
       const bottom = window.scrollY + window.innerHeight;
-      setIsShown(window.scrollY > window.innerHeight * 0.6 && bottom < document.documentElement.scrollHeight - 360);
+      setIsShown(window.scrollY > window.innerHeight * 0.6 && bottom < document.documentElement.scrollHeight - 520);
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
@@ -204,9 +114,9 @@ function BackToSignIn() {
       tabIndex={isShown ? 0 : -1}
       aria-hidden={!isShown}
       className={cn(
-        'fixed z-40 left-1/2 -translate-x-1/2 bottom-5 inline-flex items-center gap-2 h-10 px-4 rounded-full border-[1.5px] border-fg',
-        'bg-fg text-bg text-sm font-medium cursor-pointer shadow-[0_8px_24px_-10px_rgb(0_0_0/0.45)] transition-[opacity,transform] duration-300',
-        isShown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3 pointer-events-none'
+        'fixed z-40 left-1/2 -translate-x-1/2 bottom-5 inline-flex items-center gap-2 h-11 px-5 rounded-full',
+        'bg-fg text-bg text-sm font-medium cursor-pointer shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)] transition-[opacity,transform] duration-500',
+        isShown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
       )}
     >
       <ArrowUp size={15} aria-hidden /> Back to sign in
@@ -214,104 +124,201 @@ function BackToSignIn() {
   );
 }
 
-export function Landing() {
+/** Soft accent light drifting behind a stretch of the page. */
+function Glow({ className }: { className: string }) {
+  return <div aria-hidden className={cn('landing-glow absolute -z-10 pointer-events-none rounded-full', className)} />;
+}
+
+function Figures() {
+  const [ref, isSeen] = useSeen<HTMLDivElement>();
   return (
-    <div className="text-fg">
-      <div className="px-5 sm:px-10 lg:px-14 max-w-[1320px] mx-auto pb-24">
-        <section aria-labelledby="how-it-works" className="pt-16">
-          <SectionHeading kicker="How it works" title="From SDU to one number, and what to do about it" id="how-it-works" />
-          <Step
-            number="01"
-            title="Sign in with SDU"
-            visual={<WhenSeen minHeight={300}><SduAccess /></WhenSeen>}
-          >
-            <p className="m-0">You sign in on SDU Platform and let SPMS read your data. A moment later your courses, grades, absences and schedule are here.</p>
-            <p className="m-0">From then on SPMS keeps them current on its own.</p>
-          </Step>
-          <Step
-            number="02"
-            title="One score, added up"
-            visual={(
-              <WhenSeen minHeight={290} isExample>
-                <RiskEquation drivers={SAMPLE_DRIVERS} score={35} level="medium" />
-                <RiskScale score={35} className="mt-8" />
-              </WhenSeen>
+    <div ref={ref} className="grid grid-cols-2 lg:grid-cols-4 gap-px rounded-2xl overflow-hidden border border-line bg-line">
+      {FIGURES.map((figure, i) => (
+        <div key={figure.text} className={cn('reveal reveal-below bg-[var(--landing-surface)] px-5 sm:px-7 py-6 sm:py-8', isSeen && 'is-seen')} style={{ transitionDelay: `${i * 90}ms` }}>
+          <div className="font-display font-semibold text-[44px] sm:text-[60px] leading-none tracking-[-0.04em] text-fg">
+            {isSeen ? <CountUp text={figure.value} /> : '0'}
+          </div>
+          <div className="mt-3 text-sm text-fg-2 max-w-[200px]">{figure.text}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The three steps along a line that fills with the accent as the reader moves down it. */
+function Steps() {
+  const lineRef = useScrollProgress<HTMLOListElement>();
+  return (
+    <ol ref={lineRef} className="relative m-0 mt-14 p-0 list-none">
+      <span aria-hidden className="absolute left-[19px] top-2 bottom-2 w-px bg-line hidden md:block" />
+      <span aria-hidden className="landing-steps-fill absolute left-[19px] top-2 bottom-2 w-px bg-accent origin-top hidden md:block" />
+      {STEPS.map((step, i) => (
+        <li key={step.title} className="relative grid md:grid-cols-[40px_minmax(0,1fr)] md:items-center gap-x-8 pb-20 last:pb-0">
+          <Reveal from="scale" className="hidden md:block">
+            <span className="relative z-10 grid place-items-center w-10 h-10 rounded-full border border-accent bg-bg font-mono text-xs text-accent">
+              0{i + 1}
+            </span>
+          </Reveal>
+          <div
+            className={cn(
+              'grid gap-8 lg:gap-12 items-center',
+              // Every other step puts its demo on the left; the demo keeps the wider column either way
+              i % 2 === 1 ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:[&>*:first-child]:order-2' : 'lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]'
             )}
           >
-            <p className="m-0">Absences, current grades and GPA each add points to a score from 0 to 100. You see every part and the course behind it, so the number is never a mystery.</p>
-            <p className="m-0">From 30 the risk is Medium, from 60 High.</p>
-          </Step>
-          <Step
-            number="03"
-            title="Act before the limit"
-            visual={<WhenSeen minHeight={310} isExample><AbsenceDemo /></WhenSeen>}
-          >
-            <p className="m-0">Each course shows how close its absences are to the limit. When one passes the warning line, you are told, here and in Telegram if you like.</p>
-            <p className="m-0">Your advisor sees the same picture and can step in early.</p>
-          </Step>
-        </section>
-
-        <section aria-labelledby="for-whom" className="pt-20">
-          <SectionHeading kicker="Who it is for" title="One picture for everyone involved" id="for-whom" />
-          <div className="grid md:grid-cols-3">
-            {ROLES.map((role, i) => (
-              <Reveal key={role.name} delay={i * 100} className={cn('py-8 md:pr-8 border-b border-line md:border-b-0', i > 0 && 'md:pl-8 md:border-l')}>
-                <role.icon size={22} className="text-accent" aria-hidden />
-                <h3 className="m-0 mt-3 text-lg font-semibold">{role.name}</h3>
-                <ul className="m-0 mt-3 p-0 list-none space-y-2 text-fg-2">
-                  {role.points.map(point => <li key={point}>{point}</li>)}
-                </ul>
-              </Reveal>
-            ))}
+            <Reveal from={i % 2 === 1 ? 'right' : 'left'}>
+              <span className="md:hidden font-mono text-xs text-accent">0{i + 1}</span>
+              <h3 className="m-0 mt-1 md:mt-0 font-display font-semibold text-[26px] sm:text-[30px] tracking-[-0.025em]">{step.title}</h3>
+              <div className="mt-4 text-[16px] text-fg-2 leading-relaxed max-w-[460px] space-y-3">
+                {step.text.map(paragraph => <p key={paragraph} className="m-0">{paragraph}</p>)}
+              </div>
+            </Reveal>
+            <Reveal from="blur" delay={150}>{step.demo}</Reveal>
           </div>
-        </section>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-        <section aria-labelledby="your-data" className="pt-20">
-          <SectionHeading kicker="Your data" title="Careful with what is yours" id="your-data" />
-          <div className="grid sm:grid-cols-2">
-            {PROMISES.map((promise, i) => (
-              <Reveal key={promise.title} delay={(i % 2) * 100} className="flex gap-4 py-7 border-b border-line sm:odd:pr-8 sm:even:pl-8 sm:even:border-l">
-                <promise.icon size={20} className="text-fg-2 shrink-0 mt-0.5" aria-hidden />
-                <div>
-                  <h3 className="m-0 font-semibold">{promise.title}</h3>
-                  <p className="m-0 mt-1 text-fg-2">{promise.text}</p>
-                </div>
-              </Reveal>
-            ))}
+function Roles() {
+  return (
+    <div className="grid md:grid-cols-3 gap-5 mt-12">
+      {ROLES.map((role, i) => (
+        <Reveal key={role.name} from="scale" delay={i * 110}>
+          <div className="landing-card h-full p-6 sm:p-7 rounded-2xl border border-line bg-[var(--landing-surface)]">
+            <span className="grid place-items-center w-11 h-11 rounded-xl bg-accent-soft text-accent">
+              <role.icon size={20} aria-hidden />
+            </span>
+            <h3 className="m-0 mt-5 text-xl font-semibold">{role.name}</h3>
+            <ul className="m-0 mt-4 p-0 list-none space-y-2.5 text-fg-2">
+              {role.points.map(point => (
+                <li key={point} className="flex gap-2.5"><span className="mt-[10px] w-1 h-1 rounded-full bg-accent shrink-0" aria-hidden />{point}</li>
+              ))}
+            </ul>
           </div>
-        </section>
-
-        <section aria-labelledby="questions" className="pt-20">
-          <SectionHeading kicker="FAQ" title="Questions" id="questions" />
-          <div className="max-w-[860px]">
-            {QUESTIONS.map(item => (
-              <details key={item.question} className="faq group border-b border-line">
-                <summary className="flex items-center [&::-webkit-details-marker]:hidden justify-between gap-4 py-5 cursor-pointer list-none font-medium text-[17px] hover:text-accent rounded-[2px]">
-                  {item.question}
-                  <ChevronDown size={18} className="shrink-0 text-fg-3 transition-transform duration-200 group-open:rotate-180" aria-hidden />
-                </summary>
-                <p className="m-0 pb-5 text-fg-2 leading-relaxed max-w-[720px]">{item.answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <Reveal className="pt-24 text-center">
-          <p className="m-0 font-display font-semibold text-[32px] sm:text-[48px] leading-[1.05] tracking-[-0.035em] text-balance">
-            Know which course needs you, <span className="text-accent">before</span> the limit does.
-          </p>
-          <button
-            type="button"
-            onClick={scrollToSignIn}
-            className="mt-8 inline-flex items-center gap-2 h-11 px-5 rounded-[4px] border-[1.5px] border-fg bg-fg text-bg font-medium cursor-pointer hover:opacity-85 transition-opacity"
-          >
-            <ArrowUp size={16} aria-hidden /> Back to sign in
-          </button>
         </Reveal>
+      ))}
+    </div>
+  );
+}
+
+function Promises() {
+  return (
+    <div className="grid sm:grid-cols-2 gap-5 mt-12">
+      {PROMISES.map((promise, i) => (
+        <Reveal key={promise.title} from="below" delay={(i % 2) * 110}>
+          <div className="landing-card h-full flex gap-4 p-6 rounded-2xl border border-line bg-[var(--landing-surface)]">
+            <span className="grid place-items-center w-10 h-10 rounded-xl bg-soft text-fg-2 shrink-0">
+              <promise.icon size={18} aria-hidden />
+            </span>
+            <div>
+              <h3 className="m-0 font-semibold">{promise.title}</h3>
+              <p className="m-0 mt-1 text-fg-2">{promise.text}</p>
+            </div>
+          </div>
+        </Reveal>
+      ))}
+    </div>
+  );
+}
+
+function Questions() {
+  return (
+    <Reveal from="below" className="mt-12 max-w-[900px]">
+      <div className="rounded-2xl border border-line bg-[var(--landing-surface)] overflow-hidden">
+        {QUESTIONS.map(item => (
+          <details key={item.question} className="faq group border-b border-line last:border-b-0">
+            <summary className="flex items-center justify-between gap-4 px-5 sm:px-7 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium text-[17px] hover:bg-soft transition-colors">
+              {item.question}
+              <span className="grid place-items-center w-7 h-7 rounded-full border border-line shrink-0 transition-transform duration-300 group-open:rotate-180">
+                <ChevronDown size={15} className="text-fg-3" aria-hidden />
+              </span>
+            </summary>
+            <p className="m-0 px-5 sm:px-7 pb-6 text-fg-2 leading-relaxed max-w-[760px]">{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    </Reveal>
+  );
+}
+
+function ClosingCall() {
+  const [ref, isSeen] = useSeen<HTMLDivElement>();
+  return (
+    <div ref={ref} className="landing-closing relative isolate overflow-hidden mt-32 rounded-3xl border border-line bg-[var(--landing-surface)] px-6 py-16 sm:py-24 text-center">
+      <p className="m-0 font-display font-semibold text-[34px] sm:text-[56px] leading-[1.04] tracking-[-0.04em] max-w-[900px] mx-auto text-balance">
+        <RisingWords text="Know which course needs you, before the limit does." accent="before" isSeen={isSeen} />
+      </p>
+      <p className={cn('reveal reveal-below m-0 mt-5 text-[17px] text-fg-2', isSeen && 'is-seen')} style={{ transitionDelay: '500ms' }}>
+        Sign in with your SDU account and see your own score.
+      </p>
+      <div className={cn('reveal reveal-below', isSeen && 'is-seen')} style={{ transitionDelay: '650ms' }}>
+        <button
+          type="button"
+          onClick={scrollToSignIn}
+          className="group mt-9 inline-flex items-center gap-2.5 h-12 px-6 rounded-full bg-fg text-bg font-medium cursor-pointer transition-transform duration-300 hover:scale-[1.03]"
+        >
+          <ArrowUp size={17} className="transition-transform duration-300 group-hover:-translate-y-0.5" aria-hidden />
+          Back to sign in
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function Landing() {
+  useSmoothScroll();
+  return (
+    <div className="relative isolate text-fg">
+      <PageProgressBar />
+      <Glow className="w-[620px] h-[620px] -left-[260px] top-[380px]" />
+      <Glow className="w-[540px] h-[540px] -right-[220px] top-[1500px] [animation-delay:-6s]" />
+      <Glow className="w-[600px] h-[600px] -left-[240px] top-[3000px] [animation-delay:-11s]" />
+
+      <div className={cn(PAGE_PADDING, 'pt-10 pb-24')}>
+        <Figures />
+
+        <section aria-labelledby="how-it-works" className="pt-28">
+          <SectionHeading kicker="How it works" title="From SDU to one number, and what to do about it" id="how-it-works" />
+          <Steps />
+        </section>
+
+        <section aria-labelledby="inside" className="pt-32">
+          <SectionHeading
+            kicker="A look inside"
+            title="Everything in one calm place"
+            id="inside"
+            text="The week, the trend, a message in Telegram and an assistant that explains your own numbers. Point at them: they work."
+          />
+          <div className="grid lg:grid-cols-6 gap-5 mt-12">
+            <Reveal from="blur" className="lg:col-span-4"><ScheduleDemo /></Reveal>
+            <Reveal from="blur" delay={120} className="lg:col-span-2"><TelegramDemo /></Reveal>
+            <Reveal from="blur" className="lg:col-span-3"><TrendDemo /></Reveal>
+            <Reveal from="blur" delay={120} className="lg:col-span-3"><AssistantDemo /></Reveal>
+          </div>
+        </section>
+
+        <section aria-labelledby="for-whom" className="pt-32">
+          <SectionHeading kicker="Who it is for" title="One picture for everyone involved" id="for-whom" />
+          <Roles />
+        </section>
+
+        <section aria-labelledby="your-data" className="pt-32">
+          <SectionHeading kicker="Your data" title="Careful with what is yours" id="your-data" />
+          <Promises />
+        </section>
+
+        <section aria-labelledby="questions" className="pt-32">
+          <SectionHeading kicker="FAQ" title="Questions" id="questions" />
+          <Questions />
+        </section>
+
+        <ClosingCall />
       </div>
 
-      <footer className="px-5 sm:px-10 lg:px-14 py-6 border-t border-line text-[13px] text-fg-3">
-        <div className="max-w-[1320px] mx-auto flex flex-wrap justify-between gap-2">
+      <footer className="border-t border-line text-[13px] text-fg-3">
+        <div className={cn(PAGE_PADDING, 'py-6 flex flex-wrap justify-between gap-2')}>
           <span>SPMS · Student Performance Monitoring System</span>
           <span>Data from SDU Platform, with your permission</span>
         </div>
