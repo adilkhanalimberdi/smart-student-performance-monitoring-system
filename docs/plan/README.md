@@ -42,8 +42,8 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
 | 6.1 | Delete my data, OpenAPI (optional) | `feat/us4-delete-my-data`, `feat/us1-openapi` | Done | #67, #68 |
-| 6.2 | Regression suite | `docs/regression-and-final-docs` | Checklist done (05.12); role journeys stay with the existing integration tests | |
-| 6.3 | Final documentation, xlsx | `docs/regression-and-final-docs` | In review (05.12): statuses, defence doc; user guide left | |
+| 6.2 | Regression suite | `docs/regression-and-final-docs` | Checklist done (05.12); role journeys stay with the existing integration tests | #69 |
+| 6.3 | Final documentation, xlsx | `docs/regression-and-final-docs` | In review (05.12): statuses, defence doc; user guide left | #69 |
 | 6.4 | E2E on production with the owner | - | Todo | |
 
 **Known gaps of "Done" rows (found in the audit of 03.12.26):** no security review for #44 and #51, no code review
