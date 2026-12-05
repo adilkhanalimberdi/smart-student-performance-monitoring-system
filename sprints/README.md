@@ -31,10 +31,10 @@ What that changed:
 
 | Sprint | Deadline | Theme | Status |
 |---|---|---|---|
-| 1 | 18-20.09.26 | Authentication, roles & staff accounts | Done (OpenAPI deferred) |
-| 2 | 02.10.26 | Connect SDU: sign-in, sync, advisor assignment | Done (delivered 09.10.26 after re-planning; "delete my data" deferred) |
+| 1 | 18-20.09.26 | Authentication, roles & staff accounts | Done (OpenAPI added 05.12.26) |
+| 2 | 02.10.26 | Connect SDU: sign-in, sync, advisor assignment | Done (delivered 09.10.26 after re-planning; "delete my data" added 05.12.26) |
 | 3 | 16.10.26 | Student academic views & background sync | Done; sync hardened (retries, per-dataset state) |
 | 4 | 30.10.26 | Transcript, course detail & absence limits | Done (absence-limit alerts added 30.10.26) |
 | 5 | 13.11.26 | Risk engine | Done: rescoring on settings change, "what affects the risk" panel, grade semantics checked on real data |
 | 6 | 27.11.26 | Advisor dashboard, alerts & AI insights | Done: search and paging, alerts with read state, AI insight |
-| 7 | 11.12.26 | Interventions, sync monitoring, integration & defense | US19, US20 done; US22 (AI assistant) done; US23 (redesign) and US21 (real-account run, rehearsal) in progress |
+| 7 | 11.12.26 | Interventions, sync monitoring, integration & defense | US19, US20, US22 (AI assistant) and US23 (redesign) done; US21 (real-account run, rehearsal) in progress |
