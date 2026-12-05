@@ -72,8 +72,8 @@ Mono 400/500, and Bricolage Grotesque variable for the landing only. All OFL. Go
 | Role | Font | Size / line | Weight | Where |
 |---|---|---|---|---|
 | Headline | Golos Text | 34/1.15 (phone 28), the same on every page | 500, -0.01em | the answer sentence, a person's name |
-| Total | Golos Text | 52 (phone 44) | 500 | the score under the column sum |
-| Figure | Golos Text | 30 (parts), 32 (stats) | 400 | column sum parts, GPA, credits, next class |
+| Total | Golos Text | 34 | 500 | the score at the end of the equation |
+| Figure | Golos Text | 26 (parts), 32 (stats) | 400 | equation parts, GPA, credits, next class |
 | Section | Golos Text | 24/1.2 | 600, -0.01em | section headings above a 2 px rule |
 | Grade | Golos Text | 17 | 400 | grades in tables |
 | Body | Golos Text | 15/1.55 | 400 | text |
@@ -108,7 +108,7 @@ Built in `frontend/src/components/`, one file per group, each with a skeleton of
 | `AppFrame` | sidebar or bottom bar from the role's nav config, the top line, skip link, `<main>` |
 | `PageHead` | kicker, headline or name, actions on the right |
 | `Section` | heading, optional link, 2 px rule, children |
-| `RiskEquation` | a column sum (D39): one row per part from `riskDrivers` (points, what it is, the course behind it), a rule under the numbers, the total from `riskScore` under it; numbers right-aligned so units sit under units. Never sums anything itself (D5). If the rounded parts do not add up to the rounded score, the parts show one decimal |
+| `RiskEquation` | one compact line (D39, revised): each part is its number (26) with a two-line note beside it (what it is, the course behind it), joined by + and =, the total (34) last; each sign travels with the part after it, so a wrapped line never ends on a bare sign; on phones two by two, the number over its note. Parts from `riskDrivers`, the total from `riskScore`; never sums anything itself (D5). If the rounded parts do not add up to the rounded score, the parts show one decimal |
 | `RiskSummary` | the risk answer as one box of its own (D38): a strip in the level's colour with its icon and name (and "Based on data from" when stale), the headline, "How the score is made" with `RiskEquation` and `RiskScale`, then actions. Used on the student's Home and the advisor's student page; `level` null when the risk is not known |
 | `RiskScale` | 0-100 line, threshold marks from the formula, labels, the position dot |
 | `RiskLevel` | shape + word + color; `size="sm"` in tables |

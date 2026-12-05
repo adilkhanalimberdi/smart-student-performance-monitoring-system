@@ -80,42 +80,40 @@ export function FigureRow({ children, className }: { children: React.ReactNode; 
 }
 
 /**
- * The score as the sum of its parts (D32), written as a column sum on paper: each part on its own row with what it comes
- * from, a rule, and the total under it. Parts and total both come from the server; nothing is summed here.
- * `isLevelShown`: false when the level is already named around it, as in RiskSummary.
+ * The score as the sum of its parts (D32), on one compact line: each part is its number with a two-line note beside it
+ * (what it is, where it comes from), joined by + and =; on phones two by two, the number over its note. Parts and total both come from the server;
+ * nothing is summed here. `isLevelShown`: false when the level is already named around it, as in RiskSummary.
  */
 export function RiskEquation({ drivers, score, level, isLevelShown = true, className }: {
   drivers: RiskDriver[]; score: number; level: RiskLevel; isLevelShown?: boolean; className?: string;
 }) {
   const parts = equationParts(drivers, score);
   const total = Math.round(Number(score));
-  // Parts with a decimal ("22.5") keep the total's units under theirs: an invisible ".0" of the parts' size pads it
-  const hasDecimals = parts.some(part => part.points.includes('.'));
   return (
-    <div className={cn('grid grid-cols-[1.25rem_auto_minmax(0,1fr)] items-baseline max-w-[640px]', className)}>
+    <div className={cn('grid grid-cols-2 gap-x-4 gap-y-4 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5', className)}>
       {parts.map((part, index) => (
-        <React.Fragment key={part.metric}>
-          {index > 0 && <div aria-hidden className="col-span-3 h-px bg-line" />}
-          <span aria-hidden className="py-3 text-lg text-fg-3">{index > 0 ? '+' : ''}</span>
-          <span className="py-3 pr-5 sm:pr-8 text-right font-display text-[26px] sm:text-[30px] leading-none tabular-nums text-fg">
-            <CountUp text={part.points} />
-          </span>
-          <span className="py-3 flex flex-wrap gap-x-2.5 leading-snug">
-            <span className="font-medium text-fg">{part.label}</span>
-            <span className="text-fg-2">{part.detail}</span>
-          </span>
-        </React.Fragment>
+        // Each sign travels with the part after it, so a wrapped line never ends on a bare + or =
+        <div key={part.metric} className="flex items-center gap-5 min-w-0">
+          {index > 0 && <span aria-hidden className="hidden sm:block text-xl text-fg-3">+</span>}
+          <div className="flex flex-col items-start gap-1.5 min-w-0 sm:flex-row sm:items-center sm:gap-2.5">
+            <span className="font-display text-[26px] leading-none tabular-nums text-fg"><CountUp text={part.points} /></span>
+            <span className="min-w-0 text-[13px] leading-tight">
+              <span className="block font-medium text-fg">{part.label}</span>
+              <span className="block text-fg-2">{part.detail}</span>
+            </span>
+          </div>
+        </div>
       ))}
-      {parts.length > 0 && <div aria-hidden className="col-start-1 col-span-2 h-0.5 bg-rule" />}
-      <span aria-hidden className="col-start-1" />
-      <span className="pt-3 pr-5 sm:pr-8 text-right font-display font-medium text-[44px] sm:text-[52px] leading-none tracking-[-0.01em] tabular-nums text-fg">
-        <CountUp text={String(total)} />
-        {hasDecimals && <span aria-hidden className="invisible text-[26px] sm:text-[30px] tracking-normal">.0</span>}
-      </span>
-      <span className="pt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-fg-2">out of 100</span>
-        {isLevelShown && <RiskIndicator level={level} suffix=" risk" />}
-      </span>
+      <div className="flex items-center gap-5">
+        {parts.length > 0 && <span aria-hidden className="hidden sm:block text-xl text-fg-3">=</span>}
+        <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-2.5">
+          <span className="font-display font-medium text-[34px] leading-none tabular-nums text-fg"><CountUp text={String(total)} /></span>
+          <span className="text-[13px] leading-tight">
+            <span className="block text-fg-2">out of 100</span>
+            {isLevelShown && <RiskIndicator level={level} suffix=" risk" className="text-[13px]" />}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -185,17 +183,16 @@ export function LimitTrack({ value, warn, crit, isValueShown = true, className }
   );
 }
 
-/** Placeholder of the column sum and the scale. */
+/** Placeholder of the equation and the scale. */
 export function EquationSkeleton() {
   return (
     <div aria-hidden>
-      <div className="max-w-[640px] space-y-4">
-        {[0, 1, 2].map(row => (
-          <div key={row} className="flex items-center gap-6 pl-5"><Skeleton className="h-7 w-14" /><Skeleton className="h-4 w-56 max-w-full" /></div>
+      <div className="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:gap-8">
+        {[0, 1, 2, 3].map(part => (
+          <div key={part} className="flex items-center gap-2.5"><Skeleton className="h-7 w-12" /><Skeleton className="h-7 w-24" /></div>
         ))}
-        <div className="flex items-center gap-6 pl-5 pt-2"><Skeleton className="h-12 w-20" /><Skeleton className="h-4 w-24" /></div>
       </div>
-      <Skeleton className="h-1 w-full mt-10" />
+      <Skeleton className="h-1 w-full mt-8" />
     </div>
   );
 }

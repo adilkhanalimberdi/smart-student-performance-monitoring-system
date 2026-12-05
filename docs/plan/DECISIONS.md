@@ -487,3 +487,7 @@ reads top to bottom and no longer leaves signs floating between big numbers.
 
 On Record each semester's heading folds its rows away and opens them again; a folded semester keeps its GPA and credits
 in view. Transcript and study plan both work this way.
+
+**Revision (owner, 05.12.26).** The column sum took too much height; the owner asked again that the breakdown stay
+small. The equation is one compact line instead: each part is its number with a two-line note beside it, joined by + and
+=, the total last; on phones two by two. The risk box is about a third shorter than with the column sum.
