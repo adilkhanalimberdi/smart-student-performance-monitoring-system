@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Tabs, EmptyState, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner, SduSyncSummary,
@@ -21,13 +22,40 @@ const HEAD = 'py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 bo
 const TRANSCRIPT_WIDTHS = ['w-[110px]', '', 'w-[80px]', 'w-[70px]', 'w-[75px]', 'w-[70px]', 'w-[70px]'];
 const PLAN_WIDTHS = ['w-[110px]', '', 'w-[70px]', 'w-[160px]', 'w-[150px]'];
 
-/** A semester's heading over a 2 px rule, with its figures on the right. */
-function SemesterHeading({ semester, aside }: { semester: number | null; aside: ReactNode }) {
+/**
+ * A semester that folds away: its heading over a 2 px rule, with the figures on the right, is a button that hides or
+ * shows the rows. Open at first; a folded semester keeps its figures in view.
+ */
+export function SemesterBlock({ semester, aside, children }: { semester: number | null; aside: ReactNode; children: ReactNode }) {
+  const [isOpen, setIsOpen] = useState(true);
+  const bodyId = useId();
+  const title = semester != null ? `Semester ${semester}` : 'Other';
   return (
-    <div className="flex items-baseline justify-between gap-4 pb-2 border-b-2 border-rule">
-      <h3 className="m-0 font-display font-semibold text-lg tracking-[-0.01em]">{semester != null ? `Semester ${semester}` : 'Other'}</h3>
-      <span className="text-sm text-fg-2 tabular-nums text-right">{aside}</span>
-    </div>
+    <section aria-label={title} className="mt-8 first:mt-0">
+      <h3 className="m-0">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={bodyId}
+          onClick={() => setIsOpen(open => !open)}
+          className="w-full flex items-baseline justify-between gap-4 pb-2 border-b-2 border-rule bg-transparent text-left text-fg cursor-pointer rounded-[2px] hover:text-accent"
+        >
+          <span className="inline-flex items-center gap-2 font-display font-semibold text-lg tracking-[-0.01em]">
+            <ChevronDown size={18} aria-hidden className={cn('self-center text-fg-3 transition-transform duration-200 motion-reduce:transition-none', !isOpen && '-rotate-90')} />
+            {title}
+          </span>
+          <span className="text-sm font-normal text-fg-2 tabular-nums text-right">{aside}</span>
+        </button>
+      </h3>
+      {/* Rows 0fr to 1fr folds the block to its real height, whatever it holds; inert keeps folded rows out of tab order */}
+      <div
+        id={bodyId}
+        inert={!isOpen}
+        className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}
+      >
+        <div className="min-h-0 overflow-hidden">{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -56,8 +84,7 @@ export function TranscriptTable({ items, isTotalShown = false }: { items: Transc
       {semesters.map(({ semester, items: rows }) => {
         const gpa = gpaOf(rows);
         return (
-          <section key={semester ?? 'other'} aria-label={semester != null ? `Semester ${semester}` : 'Other'} className="mt-10 first:mt-0">
-            <SemesterHeading semester={semester} aside={[gpa != null ? `GPA ${fmtGpa(gpa)}` : null, `${fmtNum(creditsOf(rows))} credits`].filter(Boolean).join(' · ')} />
+          <SemesterBlock key={semester ?? 'other'} semester={semester} aside={[gpa != null ? `GPA ${fmtGpa(gpa)}` : null, `${fmtNum(creditsOf(rows))} credits`].filter(Boolean).join(' · ')}>
             <table className="hidden md:table w-full border-collapse table-fixed">
               <thead><tr>{TRANSCRIPT_HEADERS.map((head, i) => <th key={head} className={cn(HEAD, TRANSCRIPT_WIDTHS[i])}>{head}</th>)}</tr></thead>
               <tbody>
@@ -90,7 +117,7 @@ export function TranscriptTable({ items, isTotalShown = false }: { items: Transc
                 </li>
               ))}
             </ul>
-          </section>
+          </SemesterBlock>
         );
       })}
     </div>
@@ -104,7 +131,7 @@ function PlanProgress({ courses }: { courses: CurriculumCourse[] }) {
   return (
     <div className="mb-10">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="font-display font-medium text-[28px] tracking-[-0.02em] tabular-nums">{fmtNum(progress.passed)} of {fmtNum(progress.total)} ECTS</span>
+        <span className="font-display font-medium text-[28px] tracking-[-0.01em] tabular-nums">{fmtNum(progress.passed)} of {fmtNum(progress.total)} ECTS</span>
         <span className="text-sm text-fg-2 tabular-nums">{share}% passed</span>
       </div>
       <div className="relative mt-3 h-1 bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share} aria-label="Study plan passed">
@@ -124,8 +151,7 @@ export function StudyPlan({ courses }: { courses: CurriculumCourse[] }) {
         const left = items.filter(c => !c.passed);
         const passed = items.filter(c => c.passed);
         return (
-          <section key={semester ?? 'other'} aria-label={semester != null ? `Semester ${semester}` : 'Other'} className="mt-10 first:mt-0">
-            <SemesterHeading semester={semester} aside={left.length === 0 ? 'all passed' : `${left.length} left`} />
+          <SemesterBlock key={semester ?? 'other'} semester={semester} aside={left.length === 0 ? 'all passed' : `${left.length} left`}>
             {left.length > 0 && (
               <>
                 <table className="hidden md:table w-full border-collapse table-fixed">
@@ -169,7 +195,7 @@ export function StudyPlan({ courses }: { courses: CurriculumCourse[] }) {
                 </ul>
               </details>
             )}
-          </section>
+          </SemesterBlock>
         );
       })}
       <p className="m-0 mt-6 text-[13px] text-fg-3">“Not passed yet” includes courses planned for future semesters.</p>
@@ -189,7 +215,7 @@ function RecordAnswer({ transcript, plan }: { transcript: TranscriptRecord[]; pl
   ].filter(Boolean);
   return (
     <div className="mb-10">
-      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] text-balance">
+      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em] text-balance">
         {gpa != null ? <>Your GPA is <span className="text-accent">{fmtGpa(gpa)}</span>.</> : 'Your record from SDU.'}
       </h1>
       {facts.length > 0 && <p className="m-0 mt-3 text-[17px] text-fg-2">{facts.join(' · ')}.</p>}
@@ -257,7 +283,7 @@ export function StudentRecord() {
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
       {hasAnswer
         ? <RecordAnswer transcript={transcript.data?.items ?? []} plan={curriculum.data?.items ?? []} />
-        : <h1 className="m-0 mb-10 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Record</h1>}
+        : <h1 className="m-0 mb-10 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em]">Record</h1>}
       <Tabs tabs={RECORD_TABS} active={tab} onChange={setTab} />
       {/* Over a list the tab names it for screen readers too, so its semester headings sit under a level-2 heading */}
       {!active.error && items.length > 0 && <h2 className="sr-only">{tab}</h2>}

@@ -44,7 +44,7 @@ export function RiskSummary({ level, headline, headingAs = 'h1', asOf, score, dr
         {asOf && <span className="sm:ml-auto text-[13px] text-fg-2">{asOf}</span>}
       </div>
       <div className="px-5 sm:px-7 pt-6 pb-7">
-        <Heading id={headingId} className="m-0 font-display font-medium text-[22px] sm:text-[30px] leading-[1.2] tracking-[-0.02em] max-w-[880px] text-balance">
+        <Heading id={headingId} className="m-0 font-display font-medium text-[22px] sm:text-[30px] leading-[1.2] tracking-[-0.01em] max-w-[880px] text-balance">
           {headline}
         </Heading>
         {children}
