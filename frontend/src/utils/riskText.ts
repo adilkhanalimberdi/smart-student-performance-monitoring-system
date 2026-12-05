@@ -84,7 +84,7 @@ export interface EquationPart {
   detail: string;
 }
 
-const PART_LABELS: Record<RiskDriver['metric'], string> = { ABSENCE: 'absences', CURRENT_GRADE: 'current grades', GPA: 'GPA' };
+const PART_LABELS: Record<RiskDriver['metric'], string> = { ABSENCE: 'Absences', CURRENT_GRADE: 'Current grades', GPA: 'GPA' };
 
 /**
  * The parts of the score as the equation shows them. The score and the parts both come from the server (D5); this only
@@ -102,7 +102,9 @@ export function equationParts(drivers: RiskDriver[], score: number): EquationPar
 }
 
 function partDetail(driver: RiskDriver): string {
-  if (driver.metric === 'ABSENCE') return driver.course ? `${driver.course} ${fmtPercent(driver.courseValue)}` : fmtPercent(driver.value);
-  if (driver.metric === 'CURRENT_GRADE') return driver.course ? `${driver.course} ${fmtNum(driver.courseValue)}` : `average ${fmtNum(driver.value)}`;
-  return fmtGpa(driver.value);
+  if (driver.metric === 'ABSENCE') {
+    return `${driver.course ? `${driver.course}, ` : ''}${fmtPercent(driver.course ? driver.courseValue : driver.value)} of classes missed`;
+  }
+  if (driver.metric === 'CURRENT_GRADE') return driver.course ? `${driver.course}, grade ${fmtNum(driver.courseValue)}` : `average grade ${fmtNum(driver.value)}`;
+  return `cumulative ${fmtGpa(driver.value)}`;
 }

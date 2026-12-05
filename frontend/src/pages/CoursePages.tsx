@@ -138,7 +138,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
         <Breadcrumbs student={student} lesson={data.lesson} to={coursesUrl} />
       </TopLine>
 
-      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] text-balance">{data.lesson}</h1>
+      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em] text-balance">{data.lesson}</h1>
       <p className="m-0 mt-2 text-fg-2">
         {[student?.name, code, termLabel(data.year, data.term), credits, studyPlan?.courseType].filter(Boolean).join(' · ')}
       </p>

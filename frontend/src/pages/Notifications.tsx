@@ -136,7 +136,7 @@ export function AlertInbox({ description, load, onOpenStudent }: {
       {unread.loading && !unread.data && !unread.error
         ? <Skeleton className="h-11 w-72 max-w-full mb-3" />
         : (
-          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">
+          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em]">
             {unread.error ? 'Notifications' : unreadCount === 0 ? 'Everything is read.' : <><span className="text-accent">{unreadCount}</span> unread.</>}
           </h1>
         )}

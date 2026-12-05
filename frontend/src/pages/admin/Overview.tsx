@@ -17,7 +17,7 @@ function Count({ label, value, of, to }: { label: string; value: number; of?: nu
   const body = (
     <>
       <Kicker>{label}</Kicker>
-      <div className="mt-2 font-display font-medium text-[34px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] tabular-nums text-fg">
+      <div className="mt-2 font-display font-medium text-[34px] sm:text-[40px] leading-[1.1] tracking-[-0.01em] tabular-nums text-fg">
         <CountUp text={String(value)} />{of != null && <span className="ml-1.5 text-lg font-normal tracking-normal text-fg-2">of {of}</span>}
       </div>
     </>
@@ -62,7 +62,7 @@ function OverviewAnswer({ stats }: { stats: AdminOverviewStats }) {
   ].filter(Boolean);
   return (
     <>
-      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[900px] text-balance">
+      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em] max-w-[900px] text-balance">
         {stats.studentCount === 0
           ? 'No student has signed in with SDU yet.'
           : <><span className="text-accent">{stats.sduConnectedCount}</span> of {stats.studentCount} students are connected to SDU.</>}
