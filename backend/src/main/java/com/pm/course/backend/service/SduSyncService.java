@@ -33,6 +33,12 @@ public interface SduSyncService {
 	boolean isSyncing(UUID studentId);
 
 	/**
+	 * Runs the action while no sync of this student can start, so nothing is written back while it runs.
+	 * Fails with {@code sync_in_progress} when a sync is already running.
+	 */
+	void runWithoutSync(UUID studentId, Runnable action);
+
+	/**
 	 * Assembles the connection and per-dataset state into the one response shape served to the student and,
 	 * eventually, the admin API, so both read the exact same picture of what succeeded and what didn't.
 	 */
