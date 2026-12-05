@@ -260,9 +260,9 @@ export function UserManagement() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
           {!data
-            ? (loading ? <Skeleton className="h-11 w-72 max-w-full" /> : <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Staff</h1>)
+            ? (loading ? <Skeleton className="h-11 w-72 max-w-full" /> : <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em]">Staff</h1>)
             : (
-              <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">
+              <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em]">
                 {staffHeadline(total, roleFilter, Boolean(search))}
               </h1>
             )}

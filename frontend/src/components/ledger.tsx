@@ -42,7 +42,7 @@ export function Section({ title, aside, children, className, id }: {
   return (
     <section aria-labelledby={headingId} id={id} className={cn('mt-14 first:mt-0', className)}>
       <div className="flex items-baseline justify-between gap-4 pb-2.5 border-b-2 border-rule">
-        <h2 id={headingId} className="m-0 font-display font-semibold text-2xl tracking-[-0.02em] text-fg">{title}</h2>
+        <h2 id={headingId} className="m-0 font-display font-semibold text-2xl tracking-[-0.01em] text-fg">{title}</h2>
         {aside && <div className="text-sm text-fg-2 text-right">{aside}</div>}
       </div>
       {children}
@@ -62,7 +62,7 @@ export function Figure({ label, value, sub, className }: {
   return (
     <div className={className}>
       <Kicker>{label}</Kicker>
-      <div className="mt-1.5 font-display font-light text-[28px] sm:text-[32px] leading-[1.15] tracking-[-0.02em] text-fg">{value}</div>
+      <div className="mt-1.5 font-display text-[28px] sm:text-[32px] leading-[1.15] tracking-[-0.01em] text-fg">{value}</div>
       {sub && <div className="mt-0.5 text-sm text-fg-2">{sub}</div>}
     </div>
   );
@@ -80,40 +80,42 @@ export function FigureRow({ children, className }: { children: React.ReactNode; 
 }
 
 /**
- * The score as the sum of its parts (D32): "34 + 21 + 7 = 62". Parts and total both come from the server; nothing is
- * summed here. `isLevelShown`: false when the level is already named around it, as in RiskSummary.
+ * The score as the sum of its parts (D32), written as a column sum on paper: each part on its own row with what it comes
+ * from, a rule, and the total under it. Parts and total both come from the server; nothing is summed here.
+ * `isLevelShown`: false when the level is already named around it, as in RiskSummary.
  */
 export function RiskEquation({ drivers, score, level, isLevelShown = true, className }: {
   drivers: RiskDriver[]; score: number; level: RiskLevel; isLevelShown?: boolean; className?: string;
 }) {
   const parts = equationParts(drivers, score);
   const total = Math.round(Number(score));
+  // Parts with a decimal ("22.5") keep the total's units under theirs: an invisible ".0" of the parts' size pads it
+  const hasDecimals = parts.some(part => part.points.includes('.'));
   return (
-    <div className={cn('flex flex-wrap items-end gap-x-5 gap-y-4', className)}>
+    <div className={cn('grid grid-cols-[1.25rem_auto_minmax(0,1fr)] items-baseline max-w-[640px]', className)}>
       {parts.map((part, index) => (
         <React.Fragment key={part.metric}>
-          {index > 0 && <span className="hidden sm:block font-display font-extralight text-[26px] sm:text-[32px] leading-none text-fg-3 pb-[44px]">+</span>}
-          <div className="order-2 sm:order-none min-w-0">
-            <div className="font-display font-light text-[34px] sm:text-[44px] leading-[0.95] tracking-[-0.02em] text-fg"><CountUp text={part.points} /></div>
-            <div className="mt-2.5 text-[13px] text-fg-2 leading-snug max-w-[180px]">
-              {part.label}<br /><span className="text-fg-3">{part.detail}</span>
-            </div>
-          </div>
+          {index > 0 && <div aria-hidden className="col-span-3 h-px bg-line" />}
+          <span aria-hidden className="py-3 text-lg text-fg-3">{index > 0 ? '+' : ''}</span>
+          <span className="py-3 pr-5 sm:pr-8 text-right font-display text-[26px] sm:text-[30px] leading-none tabular-nums text-fg">
+            <CountUp text={part.points} />
+          </span>
+          <span className="py-3 flex flex-wrap gap-x-2.5 leading-snug">
+            <span className="font-medium text-fg">{part.label}</span>
+            <span className="text-fg-2">{part.detail}</span>
+          </span>
         </React.Fragment>
       ))}
-      {parts.length > 0 && <span className="hidden sm:block font-display font-extralight text-[32px] leading-none text-fg-3 pb-[44px]">=</span>}
-      <div className="order-1 sm:order-none basis-full sm:basis-auto">
-        <div className="font-display font-light text-[60px] sm:text-[76px] leading-[0.9] tracking-[-0.03em] text-fg">
-          <CountUp text={String(total)} /><span className="sr-only"> out of 100</span>
-        </div>
-        {isLevelShown
-          ? (
-            <div className="mt-2.5 flex items-center gap-2 text-[13px] text-fg-2">
-              <RiskIndicator level={level} suffix=" risk" className="text-[13px]" /> <span aria-hidden>· of 100</span>
-            </div>
-          )
-          : <div aria-hidden className="mt-2.5 text-[13px] text-fg-2">of 100</div>}
-      </div>
+      {parts.length > 0 && <div aria-hidden className="col-start-1 col-span-2 h-0.5 bg-rule" />}
+      <span aria-hidden className="col-start-1" />
+      <span className="pt-3 pr-5 sm:pr-8 text-right font-display font-medium text-[44px] sm:text-[52px] leading-none tracking-[-0.01em] tabular-nums text-fg">
+        <CountUp text={String(total)} />
+        {hasDecimals && <span aria-hidden className="invisible text-[26px] sm:text-[30px] tracking-normal">.0</span>}
+      </span>
+      <span className="pt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-fg-2">out of 100</span>
+        {isLevelShown && <RiskIndicator level={level} suffix=" risk" />}
+      </span>
     </div>
   );
 }
@@ -183,13 +185,15 @@ export function LimitTrack({ value, warn, crit, isValueShown = true, className }
   );
 }
 
-/** Placeholder of the equation and the scale. */
+/** Placeholder of the column sum and the scale. */
 export function EquationSkeleton() {
   return (
     <div aria-hidden>
-      <div className="flex flex-wrap items-end gap-6">
-        <Skeleton className="h-14 w-16" /><Skeleton className="h-14 w-16" /><Skeleton className="h-14 w-12" />
-        <Skeleton className="h-24 w-36" />
+      <div className="max-w-[640px] space-y-4">
+        {[0, 1, 2].map(row => (
+          <div key={row} className="flex items-center gap-6 pl-5"><Skeleton className="h-7 w-14" /><Skeleton className="h-4 w-56 max-w-full" /></div>
+        ))}
+        <div className="flex items-center gap-6 pl-5 pt-2"><Skeleton className="h-12 w-20" /><Skeleton className="h-4 w-24" /></div>
       </div>
       <Skeleton className="h-1 w-full mt-10" />
     </div>

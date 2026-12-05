@@ -274,9 +274,9 @@ export function StudentManagement() {
     <div>
       <TopLine>Students</TopLine>
       {!students.data
-        ? (students.loading ? <Skeleton className="h-11 w-96 max-w-full" /> : <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Students</h1>)
+        ? (students.loading ? <Skeleton className="h-11 w-96 max-w-full" /> : <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em]">Students</h1>)
         : (
-          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">
+          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em]">
             {isFiltering ? `${total} ${total === 1 ? 'student matches' : 'students match'}.` : `${total} ${total === 1 ? 'student has' : 'students have'} signed in with SDU.`}
           </h1>
         )}

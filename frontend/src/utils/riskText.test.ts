@@ -82,7 +82,7 @@ describe('equationParts', () => {
     ], 62.3);
 
     expect(parts.map(p => p.points)).toEqual(['34', '21', '7']);
-    expect(parts.map(p => p.detail)).toEqual(['Networks 22%', 'Probability 54', '3.12']);
+    expect(parts.map(p => p.detail)).toEqual(['Networks, 22% of classes missed', 'Probability, grade 54', 'cumulative 3.12']);
   });
 
   it('shows one decimal when whole points would not add up', () => {
