@@ -473,3 +473,17 @@ the level's name, the sentence, "How the score is made" with the equation and th
 named once, in the strip, not again under the total. The advisor's student page uses the same box. This is the one card
 in the app's ledger layout; the SDU notice (D37) stays the only other box, and it is tinted, while this one is the panel
 colour with a tinted strip, so the two read apart.
+
+## D39. Golos Text, the score as a column sum, folding semesters. Accepted (owner, 05.12.26)
+
+The owner saw uneven gaps between letters that looked like a bug. Onest and the tight letter spacing of the headlines
+(-0.03em) both added to it. Eight faces were set side by side with the same text in Chrome on Windows; Golos Text (OFL,
+made for reading on screens, full Cyrillic including Kazakh) kept the most even spacing at 13-15 px, so it replaces Onest
+in the app, and no app text is tighter than -0.01em. Its lightest weight is 400, so figures are regular, not light.
+
+The equation became a column sum, as on paper: each part on its own row with what it comes from ("Absences, CSS 216, 20%
+of classes missed"), a rule under the numbers, and the total under the rule, right-aligned so units sit under units. It
+reads top to bottom and no longer leaves signs floating between big numbers.
+
+On Record each semester's heading folds its rows away and opens them again; a folded semester keeps its GPA and credits
+in view. Transcript and study plan both work this way.

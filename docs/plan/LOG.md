@@ -200,3 +200,6 @@ clearer greys, sentence-case labels, fewer small notes, plain Low, and the SDU w
 **05.12.26: the risk answer as a box (PR #81).** `RiskSummary` on Home and the advisor's student page: a strip in the
 level's colour with icon and name, the sentence, how the score is made, the scale and the actions; a skeleton of the same
 shape (D38).
+
+**05.12.26: Golos Text, a column sum, folding semesters (PR #82).** The app font is Golos Text with looser headline
+spacing, the risk score is written as a column sum, and semesters on Record fold from their heading (D39).
