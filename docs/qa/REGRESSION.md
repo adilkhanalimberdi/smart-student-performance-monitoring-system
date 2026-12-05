@@ -1,7 +1,7 @@
 # Regression checklist
 
 Every QA scenario of `docs/SSPMS_user_stories.xlsx` (US1-US23), with the automated test that covers it or the
-check to make by hand. Run the automated part before every merge (CI does it on every push); run the manual part
+check to make by hand. The automated part runs in CI on every pull request to `master` and every push to it; run the manual part
 before a release and before the defense, on production, once per role.
 
 ## Automated
@@ -10,7 +10,7 @@ before a release and before the defense, on production, once per role.
 |---|---|---|
 | Backend | `cd backend && mvn test` | Unit tests and integration tests against PostgreSQL (Testcontainers; Docker must run) |
 | Frontend | `cd frontend && npm run lint && npm test && npm run build` | ESLint, Vitest component and utility tests, type check and build |
-| CI | GitHub Actions on every push and pull request | Both of the above; a merge to `master` then builds the images and deploys |
+| CI | GitHub Actions on every pull request to `master` and every push to it | Both of the above; a merge to `master` then builds the images and deploys |
 
 Test names below are `Class.method` (backend) or `file: test name` (frontend, `*.test.ts(x)`).
 
@@ -19,7 +19,7 @@ Test names below are `Class.method` (backend) or `file: test name` (frontend, `*
 | Story | Scenario | Covered by | By hand |
 |---|---|---|---|
 | US2 | Wrong password rejected | `AuthServiceTest.login_invalidCredentials_throwsException`, `GlobalExceptionHandlerTest.handleInvalidCredentialsException_returns401` | Wrong password on the login page: a message, still on the page |
-| US2 | A student calling an admin endpoint gets 403 | `StudentDataDeletionIntegrationTest.theDeletedStudentsTokenIsRefused_andAnotherStudentDeletesOverHttp` (role refused over HTTP), `routes: lets a role open only its own pages and the shared ones` | Open `/staff` as a student: Not found page |
+| US2 | A student calling an admin endpoint gets 403 | `RoleBoundariesIntegrationTest.aStudentCallingAnAdminEndpointGets403AndNoData`, `routes: lets a role open only its own pages and the shared ones` | Open `/staff` as a student: the app goes to Home |
 | US4 | Connection status and last update | `dataChip: says when data was updated, or that it is updating`, `sdu: stays quiet while the connection works or the status is unknown` | Settings → SDU connection shows Connected and Last synced |
 | US4 | Disconnect revokes the token and stops updates | `SduAuthServiceTest.disconnect_revokesAndForgetsToken_evenIfRevokeFails` | Settings → Disconnect SDU, then the status says Disconnected |
 | US4 | Expired access shows a Reconnect banner | `SduSyncServiceTest.unauthorized_marksConnectionExpired_andStops`, `sdu: asks for SDU sign-in when access ended, is ending or never started` | - |
@@ -83,7 +83,7 @@ Test names below are `Class.method` (backend) or `file: test name` (frontend, `*
 | US2 | Lock after 5 wrong passwords | `LoginAttemptServiceTest.locksUsernameAfterMaxConsecutiveFailures`, `AuthServiceTest.login_lockedUsername_isRefusedWithoutCheckingThePassword` | - |
 | US3 | A new advisor can sign in | `AdminServiceTest.createUser_staffAccount_success` | Staff → New account, sign in with it |
 | US3 | Duplicate username rejected | `AdminServiceTest.createUser_duplicateUsername_throwsIllegalState` | - |
-| US3 | Deactivated account cannot sign in | `AdminServiceTest.toggleUserStatus_success`, `SduAuthServiceTest.deactivatedStudent_cannotSignIn` | Deactivate a test account, try to sign in |
+| US3 | Deactivated account cannot sign in | `RoleBoundariesIntegrationTest.aDeactivatedStaffAccountCannotSignInWithItsPassword`, `SduAuthServiceTest.deactivatedStudent_cannotSignIn` | Deactivate a test account, try to sign in |
 | US3 | Reset password shown once | `AdminServiceTest.resetPassword_staffAccount_returnsNewPasswordOnce`, `Admin: keeps a new password open on Escape; only Done closes it` | - |
 | US3 | Edit name or email | `AdminServiceTest.updateUser_changesNameAndNormalizedEmail` | - |
 | US6 | A new SDU student appears in the roster | `ListQueriesIntegrationTest.adminFiltersByAdvisorConnectionAndSearch` | - |
@@ -104,7 +104,7 @@ Test names below are `Class.method` (backend) or `file: test name` (frontend, `*
 |---|---|---|---|
 | US21 | CI runs the backend tests and frontend lint and build | GitHub Actions | - |
 | US21 | The demo script runs without errors | - | `sprints/defence-final.md` demo script on production |
-| US21 | Documentation matches the system | - | README, user guide, this checklist |
+| US21 | Documentation matches the system | - | README (features, configuration, API), `docs/DEMO_STUDENT.md`, this checklist |
 | US23 | No page scrolls sideways at 375 px | - | Every page at 375 px, light and dark |
 | US23 | Old addresses lead to the new pages | `routes: sends a user back to the page they wanted, moved to its current address`, `routes: keeps a course name through the move` | Open `/student/courses`: lands on `/courses` |
 | US23 | Every field has a label; contrast and both themes | `ui: names the level in words, not only by color`, Lighthouse accessibility 100 on every page (05.12.26) | Keyboard through the login, Settings and a dialog |
