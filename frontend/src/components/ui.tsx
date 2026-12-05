@@ -37,7 +37,7 @@ export function RiskIndicator({ level, label, suffix = '', className }: { level:
   );
 }
 
-export function Btn({ children, onClick, variant = 'primary', size = 'md', disabled, type = 'button', className, title }: {
+export function Btn({ children, onClick, variant = 'primary', size = 'md', disabled, type = 'button', className, title, id }: {
   children: React.ReactNode;
   onClick?: () => void;
   variant?: ButtonVariant;
@@ -46,9 +46,10 @@ export function Btn({ children, onClick, variant = 'primary', size = 'md', disab
   type?: 'button' | 'submit';
   className?: string;
   title?: string;
+  id?: string;
 }) {
   return (
-    <button type={type} onClick={onClick} disabled={disabled} title={title} className={buttonClass(variant, size, className)}>
+    <button id={id} type={type} onClick={onClick} disabled={disabled} title={title} className={buttonClass(variant, size, className)}>
       {children}
     </button>
   );

@@ -251,11 +251,45 @@ body {
   animation-duration: 0.28s;
 }
 
+/* The landing below the sign-in form: sections rise into place once, the first time they scroll into view */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.is-seen {
+  opacity: 1;
+  transform: none;
+}
+
+.landing-tick {
+  animation: landing-tick 0.4s ease-out backwards;
+}
+
+@keyframes landing-tick {
+  from { opacity: 0; transform: translateX(-8px); }
+}
+
+/* A slow nudge, so the hint reads as "there is more below" without pulling at the eye */
+.scroll-hint-arrow {
+  animation: scroll-hint 2.2s ease-in-out infinite;
+}
+
+@keyframes scroll-hint {
+  0%, 60%, 100% { transform: none; }
+  30% { transform: translateY(5px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton, .fade-in, .page-enter, .page-enter section, .grow-x, .slide-in, .draw-line, .fade-in-late, .dialog-enter,
-  .menu-enter, .nav-link::before, .nav-link::after, .intro, .intro-draw, .intro-dot, .intro-word,
+  .menu-enter, .nav-link::before, .nav-link::after, .intro, .intro-draw, .intro-dot, .intro-word, .landing-tick, .scroll-hint-arrow,
   ::view-transition-old(root), ::view-transition-new(root) {
     animation: none;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }
 

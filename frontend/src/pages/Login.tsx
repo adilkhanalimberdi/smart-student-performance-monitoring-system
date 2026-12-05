@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Btn, Input } from '../components/ui';
 import { Sun, Moon, GraduationCap, ChevronDown } from 'lucide-react';
 import { Mark } from '../components/Shell';
@@ -8,63 +8,91 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { cn } from '../utils/cn';
 
+// Below the fold, so the form does not wait for it on a slow connection
+const Landing = lazy(() => import('./Landing'));
+
 interface LoginProps {
   dark: boolean;
   onToggleDark: () => void;
   initialError?: string | null;
 }
 
+/** Says there is more below the first screen; fades once the page is scrolled. */
+function ScrollHint() {
+  const [isScrolled, setIsScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setIsScrolled(window.scrollY > 40);
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
+  function scrollDown(event: React.MouseEvent) {
+    event.preventDefault();
+    const isReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('how-it-works')?.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth' });
+  }
+
+  return (
+    <div className="flex justify-center pb-6">
+      <a
+        href="#how-it-works"
+        onClick={scrollDown}
+        tabIndex={isScrolled ? -1 : 0}
+        className={cn(
+          'inline-flex flex-col items-center gap-1 px-3 py-1 text-[13px] text-fg-3 no-underline hover:text-fg rounded-[2px] transition-opacity duration-300',
+          isScrolled && 'opacity-0 pointer-events-none'
+        )}
+      >
+        Scroll to see how it works
+        <ChevronDown size={18} className="scroll-hint-arrow" aria-hidden />
+      </a>
+    </div>
+  );
+}
+
 /**
  * The signed-out frame: what SPMS does on the left, the form on the right; stacked on phones. Also used while SDU
- * sign-in completes.
+ * sign-in completes. With `landing`, the first screen ends in a hint to scroll and the landing follows below it.
  */
-export function LoginLayout({ dark, onToggleDark, children }: {
+export function LoginLayout({ dark, onToggleDark, children, landing }: {
   dark: boolean;
   onToggleDark: () => void;
   children: React.ReactNode;
+  landing?: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-bg text-fg flex flex-col">
-      <header className="flex items-center justify-between px-5 sm:px-10 lg:px-14 py-5 max-w-[1320px] w-full mx-auto">
-        <span className="inline-flex items-center gap-2.5 font-display font-bold text-xl tracking-[-0.02em]"><Mark />SPMS</span>
-        <button
-          type="button"
-          onClick={onToggleDark}
-          aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="p-2 bg-transparent border-0 text-fg-2 cursor-pointer hover:text-fg rounded-[2px]"
-        >
-          {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
-        </button>
-      </header>
+    <div className="bg-bg text-fg">
+      <div className="min-h-[100svh] flex flex-col">
+        <header className="flex items-center justify-between px-5 sm:px-10 lg:px-14 py-5 max-w-[1320px] w-full mx-auto">
+          <span className="inline-flex items-center gap-2.5 font-display font-bold text-xl tracking-[-0.02em]"><Mark />SPMS</span>
+          <button
+            type="button"
+            onClick={onToggleDark}
+            aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="p-2 bg-transparent border-0 text-fg-2 cursor-pointer hover:text-fg rounded-[2px]"
+          >
+            {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+          </button>
+        </header>
 
-      <main className="flex-1 grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-12 lg:gap-20 items-center px-5 sm:px-10 lg:px-14 pt-6 pb-14 max-w-[1320px] w-full mx-auto">
-        <section aria-labelledby="pitch">
-          <p className="m-0 text-xs font-medium uppercase tracking-[0.08em] text-fg-3">Student Performance Monitoring · SDU</p>
-          <h1 id="pitch" className="m-0 mt-4 font-display font-semibold text-[38px] sm:text-[58px] leading-[1.02] tracking-[-0.035em] max-w-[680px] text-balance">
-            Know which course needs you, <span className="text-accent">before</span> the limit does.
-          </h1>
-          <p className="m-0 mt-5 text-[17px] text-fg-2 max-w-[540px]">
-            SPMS reads your grades and absences from SDU and shows one risk score, built from parts you can check.
-          </p>
-          <ol className="hidden sm:grid grid-cols-3 m-0 mt-12 p-0 list-none border-t-2 border-rule max-w-[620px]">
-            {[
-              ['01', 'Sign in with SDU', 'Your data arrives from SDU Platform.'],
-              ['02', 'See the score', 'Grades and absences, added up.'],
-              ['03', 'Act early', 'Your advisor sees it too.'],
-            ].map(([step, title, text], i) => (
-              <li key={step} className={cn('pt-4 pr-5', i > 0 && 'pl-5 border-l border-line')}>
-                <span className="font-mono text-xs text-fg-3">{step}</span>
-                <div className="mt-1.5 font-medium">{title}</div>
-                <div className="text-sm text-fg-2">{text}</div>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <main className="flex-1 grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-12 lg:gap-20 items-center px-5 sm:px-10 lg:px-14 pt-6 pb-14 max-w-[1320px] w-full mx-auto">
+          <section aria-labelledby="pitch">
+            <p className="m-0 text-xs font-medium uppercase tracking-[0.08em] text-fg-3">Student Performance Monitoring · SDU</p>
+            <h1 id="pitch" className="m-0 mt-4 font-display font-semibold text-[38px] sm:text-[58px] leading-[1.02] tracking-[-0.035em] max-w-[680px] text-balance">
+              Know which course needs you, <span className="text-accent">before</span> the limit does.
+            </h1>
+            <p className="m-0 mt-5 text-[17px] text-fg-2 max-w-[540px]">
+              SPMS reads your grades and absences from SDU and shows one risk score, built from parts you can check.
+            </p>
+          </section>
 
-        <div className="w-full max-w-[420px] lg:justify-self-end">
-          {children}
-        </div>
-      </main>
+          <div className="w-full max-w-[420px] lg:justify-self-end">
+            {children}
+          </div>
+        </main>
+        {landing && <ScrollHint />}
+      </div>
+      {landing}
     </div>
   );
 }
@@ -110,11 +138,11 @@ export function Login({ dark, onToggleDark, initialError }: LoginProps) {
   }
 
   return (
-    <LoginLayout dark={dark} onToggleDark={onToggleDark}>
+    <LoginLayout dark={dark} onToggleDark={onToggleDark} landing={<Suspense fallback={null}><Landing /></Suspense>}>
       <h2 className="m-0 font-display font-semibold text-[28px] tracking-[-0.02em] pb-3 border-b-2 border-rule">Sign in</h2>
       <p className="m-0 mt-4 text-fg-2">Students sign in with their SDU portal account.</p>
 
-      <Btn variant="primary" onClick={handleSduSignIn} disabled={redirecting} className="w-full mt-5 h-12 text-[15px]">
+      <Btn id="sign-in-sdu" variant="primary" onClick={handleSduSignIn} disabled={redirecting} className="w-full mt-5 h-12 text-[15px]">
         <GraduationCap size={18} aria-hidden />
         {redirecting ? 'Redirecting to SDU...' : 'Sign in with SDU'}
       </Btn>
