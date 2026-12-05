@@ -224,7 +224,7 @@ function ScheduleSkeleton() {
 }
 
 export function StudentSchedule() {
-  const { data, error, loading, reload } = useLoad(() => studentService.getSchedule());
+  const { data, error, loading, reload } = useLoad(() => studentService.getSchedule(), [], { cacheAs: 'student-schedule' });
   const sdu = useSduStatus(reload);
   const [retrying, setRetrying] = useState(false);
   async function retry() {

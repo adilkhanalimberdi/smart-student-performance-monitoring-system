@@ -5,6 +5,8 @@ import { dataChipText } from '../utils/dataChip';
 import { studentService } from '../service/studentService';
 import { paths } from '../routes';
 import { cn } from '../utils/cn';
+import { recall, remember } from '../utils/responseCache';
+import { SDU_STATUS_KEY } from '../utils/useSduStatus';
 
 /** A status, with an amber dot only when it needs the user; a fine state stays plain text. */
 function StatusDot({ needsAction, children, title }: { needsAction?: boolean; children: React.ReactNode; title?: string }) {
@@ -22,13 +24,16 @@ function StatusDot({ needsAction, children, title }: { needsAction?: boolean; ch
  */
 export function SduState({ status: given }: { status?: SduStatus | null }) {
   const { pathname } = useLocation();
-  const [loaded, setLoaded] = useState<SduStatus | null>(null);
+  const [loaded, setLoaded] = useState<SduStatus | null>(() => recall<SduStatus>(SDU_STATUS_KEY));
 
   useEffect(() => {
     if (given !== undefined) return;
     let isCancelled = false;
     studentService.getSduStatus()
-      .then(next => { if (!isCancelled) setLoaded(next); })
+      .then(next => {
+        remember(SDU_STATUS_KEY, next);
+        if (!isCancelled) setLoaded(next);
+      })
       .catch(err => console.warn('SDU status for the top line failed', err));
     return () => { isCancelled = true; };
   }, [pathname, given]);
