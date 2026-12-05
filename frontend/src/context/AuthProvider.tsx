@@ -4,6 +4,7 @@ import { authService } from '../service/authService';
 import { registerUnauthorizedHandler } from '../service/api';
 import { TokenRepository } from '../repository/TokenRepository';
 import { getUserFromToken, isTokenExpired } from '../utils/jwt';
+import { forgetAllAnswers } from '../utils/responseCache';
 import type {
   AuthUser,
   LoginRequest,
@@ -15,6 +16,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const logout = useCallback(() => {
+    forgetAllAnswers();
     TokenRepository.clearTokens();
     setAccessTokenState(null);
     setUser(null);
@@ -77,6 +79,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (request: LoginRequest): Promise<AuthUser> => {
     const authResponse = await authService.login(request);
+    // Another account may sign in in this tab: start without the previous one's answers
+    forgetAllAnswers();
     TokenRepository.setTokens(authResponse.accessToken, authResponse.refreshToken);
 
     const authUser = getUserFromToken(authResponse.accessToken);
@@ -91,6 +95,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loginWithSduCode = async (code: string): Promise<AuthUser> => {
     const authResponse = await authService.exchangeSduCode(code);
+    // Another account may sign in in this tab: start without the previous one's answers
+    forgetAllAnswers();
     TokenRepository.setTokens(authResponse.accessToken, authResponse.refreshToken);
 
     const authUser = getUserFromToken(authResponse.accessToken);

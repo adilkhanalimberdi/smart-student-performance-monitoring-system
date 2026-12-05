@@ -83,10 +83,12 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
 }) {
   const { data, error, loading, reload } = useLoad(
     () => (course ? loadCourse(course) : Promise.resolve(null)),
-    [course?.lesson, course?.year, course?.term]
+    [course?.lesson, course?.year, course?.term],
+    // An advisor's view of a course is remembered apart from the student's own
+    { cacheAs: student ? `course-of-${student.url}` : 'my-course' }
   );
-  const limits = useLoad(loadLimits);
-  const ai = useLoad(() => aiService.getStatus());
+  const limits = useLoad(loadLimits, [], { cacheAs: student ? `absence-limits-of-${student.url}` : 'student-absence-limits' });
+  const ai = useLoad(() => aiService.getStatus(), [], { cacheAs: 'ai-status' });
 
   if (!course) {
     return (

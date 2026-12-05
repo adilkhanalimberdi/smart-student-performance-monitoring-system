@@ -24,7 +24,7 @@ function readSeen(key: string): boolean {
  */
 export function AiPrivacyNote({ dismissible = false, heading }: { dismissible?: boolean; heading?: string }) {
   const { user } = useAuth();
-  const status = useLoad(() => aiService.getStatus());
+  const status = useLoad(() => aiService.getStatus(), [], { cacheAs: 'ai-status' });
   const [isDismissed, setIsDismissed] = useState(false);
 
   if (isDismissed) return null;

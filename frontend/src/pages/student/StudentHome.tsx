@@ -287,9 +287,9 @@ export function RiskOverTime({ dashboard, className }: { dashboard: StudentDashb
 
 /** The student's Home: the answer and its proof first, then this term and the trend (DESIGN_SYSTEM §1). */
 export function StudentHome() {
-  const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
-  const schedule = useLoad(() => studentService.getSchedule());
-  const ai = useLoad(() => aiService.getStatus());
+  const { data, error, loading, reload } = useLoad(() => studentService.getDashboard(), [], { cacheAs: 'student-dashboard' });
+  const schedule = useLoad(() => studentService.getSchedule(), [], { cacheAs: 'student-schedule' });
+  const ai = useLoad(() => aiService.getStatus(), [], { cacheAs: 'ai-status' });
   const manual = useManualSync(reload);
   const hasAutoSynced = useRef(false);
 

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Role } from './types';
 import { Shell } from './components/Shell';
@@ -18,23 +18,64 @@ import { HomeSkeleton } from './components/HomeSkeleton';
 import { PageLoadBoundary } from './components/PageLoadBoundary';
 
 // Pages load with their route (handoff §7.6): login and the frame are in the first bundle, every page is its own chunk
-const StudentHome = lazy(() => import('./pages/student/StudentHome').then(m => ({ default: m.StudentHome })));
-const StudentCourses = lazy(() => import('./pages/student/StudentCourses').then(m => ({ default: m.StudentCourses })));
-const CourseDetailPage = lazy(() => import('./pages/CoursePages').then(m => ({ default: m.CourseDetailPage })));
-const AdvisorCoursePage = lazy(() => import('./pages/CoursePages').then(m => ({ default: m.AdvisorCoursePage })));
-const StudentSchedule = lazy(() => import('./pages/SchedulePage').then(m => ({ default: m.StudentSchedule })));
-const StudentRecord = lazy(() => import('./pages/student/StudentRecord').then(m => ({ default: m.StudentRecord })));
-const StudentAlerts = lazy(() => import('./pages/Notifications').then(m => ({ default: m.StudentAlerts })));
-const StudentAssistantPage = lazy(() => import('./pages/AssistantPage').then(m => ({ default: m.StudentAssistantPage })));
-const FollowUpsPage = lazy(() => import('./pages/advisor/Interventions').then(m => ({ default: m.FollowUpsPage })));
-const AdvisorDashboard = lazy(() => import('./pages/advisor/Students').then(m => ({ default: m.AdvisorDashboard })));
-const AdvisorStudentDetail = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorStudentDetail })));
-const AdvisorAlerts = lazy(() => import('./pages/AdvisorPages').then(m => ({ default: m.AdvisorAlerts })));
-const AdminOverview = lazy(() => import('./pages/admin/Overview').then(m => ({ default: m.AdminOverview })));
-const UserManagement = lazy(() => import('./pages/admin/Staff').then(m => ({ default: m.UserManagement })));
-const StudentManagement = lazy(() => import('./pages/admin/Students').then(m => ({ default: m.StudentManagement })));
-const RiskSettings = lazy(() => import('./pages/admin/RiskFormula').then(m => ({ default: m.RiskSettings })));
-const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const pageModules = {
+  studentHomePage: () => import('./pages/student/StudentHome'),
+  studentCoursesPage: () => import('./pages/student/StudentCourses'),
+  coursePages: () => import('./pages/CoursePages'),
+  schedulePage: () => import('./pages/SchedulePage'),
+  studentRecordPage: () => import('./pages/student/StudentRecord'),
+  notificationsPage: () => import('./pages/Notifications'),
+  assistantPage: () => import('./pages/AssistantPage'),
+  followUpsPage: () => import('./pages/advisor/Interventions'),
+  advisorStudentsPage: () => import('./pages/advisor/Students'),
+  advisorPages: () => import('./pages/AdvisorPages'),
+  adminOverviewPage: () => import('./pages/admin/Overview'),
+  adminStaffPage: () => import('./pages/admin/Staff'),
+  adminStudentsPage: () => import('./pages/admin/Students'),
+  riskFormulaPage: () => import('./pages/admin/RiskFormula'),
+  settingsPage: () => import('./pages/SettingsPage'),
+};
+
+// The pages each role can open; fetched while the browser is idle after sign-in, so the first visit to each is instant too
+const pagesByRole: Record<Role, (keyof typeof pageModules)[]> = {
+  student: ['studentHomePage', 'studentCoursesPage', 'coursePages', 'schedulePage', 'studentRecordPage', 'notificationsPage', 'assistantPage', 'settingsPage'],
+  advisor: ['advisorStudentsPage', 'advisorPages', 'coursePages', 'followUpsPage', 'notificationsPage', 'settingsPage'],
+  admin: ['adminOverviewPage', 'adminStudentsPage', 'adminStaffPage', 'riskFormulaPage', 'settingsPage'],
+};
+
+function usePrefetchPages(role: Role | null) {
+  useEffect(() => {
+    if (!role) return;
+    const prefetch = () => pagesByRole[role].forEach(page => {
+      pageModules[page]().catch(err => console.warn(`Prefetching the ${page} chunk failed`, err));
+    });
+    // Safari has no requestIdleCallback; a short delay keeps the current page first there
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(prefetch);
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = window.setTimeout(prefetch, 1500);
+    return () => window.clearTimeout(timer);
+  }, [role]);
+}
+
+const StudentHome = lazy(() => pageModules.studentHomePage().then(m => ({ default: m.StudentHome })));
+const StudentCourses = lazy(() => pageModules.studentCoursesPage().then(m => ({ default: m.StudentCourses })));
+const CourseDetailPage = lazy(() => pageModules.coursePages().then(m => ({ default: m.CourseDetailPage })));
+const AdvisorCoursePage = lazy(() => pageModules.coursePages().then(m => ({ default: m.AdvisorCoursePage })));
+const StudentSchedule = lazy(() => pageModules.schedulePage().then(m => ({ default: m.StudentSchedule })));
+const StudentRecord = lazy(() => pageModules.studentRecordPage().then(m => ({ default: m.StudentRecord })));
+const StudentAlerts = lazy(() => pageModules.notificationsPage().then(m => ({ default: m.StudentAlerts })));
+const StudentAssistantPage = lazy(() => pageModules.assistantPage().then(m => ({ default: m.StudentAssistantPage })));
+const FollowUpsPage = lazy(() => pageModules.followUpsPage().then(m => ({ default: m.FollowUpsPage })));
+const AdvisorDashboard = lazy(() => pageModules.advisorStudentsPage().then(m => ({ default: m.AdvisorDashboard })));
+const AdvisorStudentDetail = lazy(() => pageModules.advisorPages().then(m => ({ default: m.AdvisorStudentDetail })));
+const AdvisorAlerts = lazy(() => pageModules.advisorPages().then(m => ({ default: m.AdvisorAlerts })));
+const AdminOverview = lazy(() => pageModules.adminOverviewPage().then(m => ({ default: m.AdminOverview })));
+const UserManagement = lazy(() => pageModules.adminStaffPage().then(m => ({ default: m.UserManagement })));
+const StudentManagement = lazy(() => pageModules.adminStudentsPage().then(m => ({ default: m.StudentManagement })));
+const RiskSettings = lazy(() => pageModules.riskFormulaPage().then(m => ({ default: m.RiskSettings })));
+const SettingsPage = lazy(() => pageModules.settingsPage().then(m => ({ default: m.SettingsPage })));
 
 interface ThemeProps {
   dark: boolean;
@@ -72,6 +113,7 @@ function LegacyRedirect() {
 function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps & { role: Role | null; previousUser?: string }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  usePrefetchPages(role);
   return (
     <RoleGuard role={role} previousUser={previousUser}>
       {role && (
