@@ -120,6 +120,13 @@ public class GlobalExceptionHandler {
 				.body(ErrorResponse.withCode(HttpStatus.SERVICE_UNAVAILABLE.value(), ex.getMessage(), AiUnavailableException.CODE));
 	}
 
+	@ExceptionHandler(TelegramUnavailableException.class)
+	public ResponseEntity<ErrorResponse> handleTelegramUnavailableException(TelegramUnavailableException ex) {
+		return ResponseEntity
+				.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.body(ErrorResponse.withCode(HttpStatus.SERVICE_UNAVAILABLE.value(), ex.getMessage(), TelegramUnavailableException.CODE));
+	}
+
 	@ExceptionHandler(AiBusyException.class)
 	public ResponseEntity<ErrorResponse> handleAiBusyException(AiBusyException ex) {
 		long retryAfterSeconds = Math.max(1, ex.getRetryAfter().toSeconds());

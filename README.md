@@ -156,7 +156,8 @@ Lists are paged: `?page` (from 0) and `?size` (default 20, max 100) return `{ "c
 | AI | `GET /ai/status` (which AI features are on, any signed-in user) |
 | Student, advisor | `GET /alerts/unread-count`, `PATCH /alerts/{id}/read`, `POST /alerts/read-all` (own alerts only) |
 | Admin | `GET /admin/overview`, `GET/POST /admin/users`, `PATCH /admin/users/{id}`, `PATCH /admin/users/{id}/toggle-status`, `POST /admin/users/{id}/reset-password`, `GET /admin/students`, `PATCH /admin/students/{id}/advisor`, `GET /admin/students/{id}/sdu`, `POST /admin/students/{id}/sync`, `GET/PUT /admin/risk-config` |
-| Users | `GET /users/me`, `POST /users/me/password` (staff), `GET /users/{id}` (admin) |
+| Users | `GET /users/me`, `POST /users/me/password` (staff), `GET /users/{id}` (admin); Telegram (students and advisors): `GET /users/me/telegram`, `POST /users/me/telegram/link`, `DELETE /users/me/telegram` |
+| Telegram | `POST /telegram/webhook`: called by Telegram only, refused without the `X-Telegram-Bot-Api-Secret-Token` header |
 
 ## Running locally
 

@@ -85,8 +85,8 @@ public class StudentDataDeletionServiceImpl implements StudentDataDeletionServic
 		aiDailyUsageRepository.deleteAllByUserId(studentId);
 		aiConsentRepository.deleteById(studentId);
 		studentProfileRepository.deleteById(studentId);
-		// The SDU login codes, sync state and synced grades, absences, schedule, study plan and transcript
-		// reference the user with ON DELETE CASCADE (V4, V7) and go with this row
+		// The SDU login codes, sync state and synced grades, absences, schedule, study plan and transcript, and the
+		// Telegram chat reference the user with ON DELETE CASCADE (V4, V7, V14) and go with this row
 		userRepository.deleteById(studentId);
 		return accessTokenEnc;
 	}
