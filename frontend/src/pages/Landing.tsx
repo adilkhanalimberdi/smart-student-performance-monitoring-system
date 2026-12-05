@@ -5,6 +5,7 @@ import { cn } from '../utils/cn';
 import { scrollPageTo, useSmoothScroll } from '../utils/smoothScroll';
 import { AbsenceDemo, AssistantDemo, EquationDemo, ScheduleDemo, SduAccessDemo, TelegramDemo, TrendDemo } from './landing/demos';
 import { PageProgressBar, Reveal, RisingWords, SectionHeading } from './landing/motion';
+import { GhostNumber, LedgerGlyphs } from './landing/LedgerGlyphs';
 import { useScrollProgress, useSeen } from './landing/useLandingMotion';
 
 /** Below the sign-in form (D36): what SPMS is and how it works, for anyone who scrolls on instead of signing in. */
@@ -166,7 +167,8 @@ function Steps() {
               i % 2 === 1 ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:[&>*:first-child]:order-2' : 'lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]'
             )}
           >
-            <Reveal from={i % 2 === 1 ? 'right' : 'left'}>
+            <Reveal from={i % 2 === 1 ? 'right' : 'left'} className="relative isolate">
+              <GhostNumber number={`0${i + 1}`} />
               <span className="md:hidden font-mono text-xs text-accent">0{i + 1}</span>
               <h3 className="m-0 mt-1 md:mt-0 font-display font-semibold text-[26px] sm:text-[30px] tracking-[-0.025em]">{step.title}</h3>
               <div className="mt-4 text-[16px] text-fg-2 leading-relaxed max-w-[460px] space-y-3">
@@ -225,7 +227,7 @@ function Promises() {
 
 function Questions() {
   return (
-    <Reveal from="below" className="mt-12 max-w-[900px]">
+    <Reveal from="below">
       <div className="rounded-2xl border border-line bg-[var(--landing-surface)] overflow-hidden">
         {QUESTIONS.map(item => (
           <details key={item.question} className="faq group border-b border-line last:border-b-0">
@@ -272,6 +274,7 @@ export function Landing() {
   return (
     <div className="relative isolate text-fg">
       <PageProgressBar />
+      <LedgerGlyphs />
       <Glow className="w-[620px] h-[620px] -left-[260px] top-[380px]" />
       <Glow className="w-[540px] h-[540px] -right-[220px] top-[1500px] [animation-delay:-6s]" />
       <Glow className="w-[600px] h-[600px] -left-[240px] top-[3000px] [animation-delay:-11s]" />
@@ -309,8 +312,15 @@ export function Landing() {
           <Promises />
         </section>
 
-        <section aria-labelledby="questions" className="pt-32">
-          <SectionHeading kicker="FAQ" title="Questions" id="questions" />
+        <section aria-labelledby="questions" className="pt-32 grid lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] gap-x-14 gap-y-12">
+          <div className="lg:sticky lg:top-28 self-start">
+            <SectionHeading
+              kicker="FAQ"
+              title="Questions"
+              id="questions"
+              text="What people ask before they sign in. Anything else about your own numbers, your advisor can answer."
+            />
+          </div>
           <Questions />
         </section>
 
