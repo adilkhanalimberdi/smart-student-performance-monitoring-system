@@ -141,7 +141,7 @@ function useCaseloadCounts(listVersion: unknown) {
 }
 
 function CaseloadAnswer({ counts }: { counts: { total: number; high: number; medium: number; stale: number } | null }) {
-  if (!counts) return <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Your students</h1>;
+  if (!counts) return <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Your students</h1>;
   const { total, high, medium, stale } = counts;
   const facts = [
     medium > 0 ? `${medium} at medium risk` : null,
@@ -149,7 +149,7 @@ function CaseloadAnswer({ counts }: { counts: { total: number; high: number; med
   ].filter(Boolean);
   return (
     <>
-      <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[900px] text-balance">
+      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[900px] text-balance">
         {total === 0 ? 'No students are assigned to you yet.'
           : high === 0 ? <>None of your {total} {total === 1 ? 'student is' : 'students are'} at high risk.</>
             : <><span className="text-accent">{high}</span> of your {total} {total === 1 ? 'student is' : 'students are'} at high risk.</>}

@@ -285,7 +285,7 @@ export function SettingsPage({ role }: { role: Role }) {
   return (
     <div className="max-w-[720px] mx-auto">
       <TopLine>Settings</TopLine>
-      <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Settings</h1>
+      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Settings</h1>
       <p className="m-0 mt-3 mb-4 text-[17px] text-fg-2">Your account and preferences.</p>
 
       {role === 'student' ? (

@@ -6,11 +6,11 @@ import { studentService } from '../service/studentService';
 import { paths } from '../routes';
 import { cn } from '../utils/cn';
 
-/** A status with its dot: green when fine, amber when it needs the user. */
+/** A status, with an amber dot only when it needs the user; a fine state stays plain text. */
 function StatusDot({ needsAction, children, title }: { needsAction?: boolean; children: React.ReactNode; title?: string }) {
   return (
     <span className="inline-flex items-center gap-2" title={title}>
-      <span aria-hidden className={cn('w-[7px] h-[7px] rounded-full shrink-0', needsAction ? 'bg-risk-medium' : 'bg-risk-low')} />
+      {needsAction && <span aria-hidden className="w-[7px] h-[7px] rounded-full shrink-0 bg-risk-medium" />}
       {children}
     </span>
   );

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  RiskIndicator, EmptyState, Select, FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner,
+  RiskIndicator, EmptyState, Select, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner,
   SduSyncSummary, SduNotReady, Skeleton, TableSkeleton, LimitTrack, TopLine, SduState,
 } from '../../components';
 import type { ApiRiskLevel, Grade, Period } from '../../types';
@@ -14,6 +14,7 @@ import { fmtGrade, fmtPercent } from '../../utils/format';
 import { courseUrl } from '../../routes';
 import { courseRiskKey, mergeCourses, sortCourses, type CourseRow } from '../../utils/courses';
 import { toRiskLevel } from '../../utils/role';
+import { ROW_LINK, ROW_LINK_ANCHOR } from '../../utils/rowLink';
 
 const HEADERS = ['Course', 'Grade', 'Absences', 'Credits', 'Course risk'];
 const DEFAULT_WARN = 15;
@@ -32,6 +33,8 @@ function gradeText(grade: Grade | undefined): { main: string; note?: string } {
 
 function GradeCell({ grade }: { grade: Grade | undefined }) {
   const text = gradeText(grade);
+  // Nothing to show yet: the words alone, not a dash next to them
+  if (text.main === '—' && text.note === 'no grade yet') return <span className="text-[13px] text-fg-3 whitespace-nowrap">no grade yet</span>;
   return (
     <span className="whitespace-nowrap">
       <span className="font-display font-medium text-[22px] leading-none">{text.main}</span>
@@ -58,7 +61,7 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
           const risk = riskOf(row);
           return (
             <li key={`${row.year}-${row.term}-${row.lesson}`} className="border-b border-line">
-              <Link to={courseLink(row)} state={FROM_APP} className="block py-4 no-underline text-fg">
+              <Link to={courseLink(row)} state={FROM_APP} className="block -mx-2 px-2 py-4 no-underline text-fg hover:bg-soft transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <span className="min-w-0">
                     <span className="block font-medium">{row.lesson}</span>
@@ -84,9 +87,9 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
           {rows.map(row => {
             const risk = riskOf(row);
             return (
-              <tr key={`${row.year}-${row.term}-${row.lesson}`} className="border-b border-line">
+              <tr key={`${row.year}-${row.term}-${row.lesson}`} className={ROW_LINK}>
                 <td className="py-4 pr-5">
-                  <Link to={courseLink(row)} state={FROM_APP} className="font-medium text-fg no-underline hover:underline">{row.lesson}</Link>
+                  <Link to={courseLink(row)} state={FROM_APP} className={ROW_LINK_ANCHOR}>{row.lesson}</Link>
                   {isAllTerms && <div className="text-[13px] text-fg-2">{termLabel(row.year, row.term)}</div>}
                 </td>
                 <td className="py-4 pr-5"><GradeCell grade={row.grade} /></td>
@@ -118,9 +121,11 @@ export function StudentCourses() {
   const isAllTerms = value === 'all';
   const isCurrentTerm = Boolean(period && latest && period.year === latest.year && period.term === latest.term);
 
+  // Wait for the terms: loading before the term is known fetched another term's list and flashed it for a moment
   const data = useLoad(
     () => Promise.all([studentService.getGrades(period), studentService.getAbsences(period)]),
-    [period?.year, period?.term]
+    [period?.year, period?.term],
+    Boolean(periods.data || periods.error)
   );
   // This term's course risk is calculated on the server from grades and absences; Home reads it from here too
   const dashboard = useLoad(() => studentService.getDashboard());
@@ -182,16 +187,14 @@ export function StudentCourses() {
 
   return (
     <div>
-      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>
-        Courses · <FetchedAt value={data.data?.[0].fetchedAt} pending={sdu?.syncing || manual.syncing} className="text-[13px]" />
-      </TopLine>
+      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>Courses</TopLine>
 
       <SduConnectionBanner status={sdu} />
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
 
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 mb-8">
         <div className="min-w-0">
-          <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[40px] leading-[1.08] tracking-[-0.03em] text-balance">{headline}</h1>
+          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.08] tracking-[-0.03em] text-balance">{headline}</h1>
           <p className="m-0 mt-2 text-fg-2 max-w-[640px]">Grades and absences from SDU, with how close each course is to the absence limit.</p>
         </div>
         <div className="w-full sm:w-[240px]">
