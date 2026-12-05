@@ -1,12 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RiskLevels, RiskPoint } from '../types';
 import { fmtDateTime, fmtShortDate } from '../utils/format';
+import { toRiskLevel } from '../utils/role';
+import { RiskIndicator } from './ui';
+import { changeText, nearestIndex } from '../utils/trendChart';
 
 const HEIGHT = 170;
 const TOP = 14;
 const BOTTOM = 26;
 const MAX_TICKS = 6;
 const DEFAULT_LEVELS: RiskLevels = { medium: 30, high: 60 };
+const TOOLTIP_WIDTH = 188;
+const TOOLTIP_GAP = 14;
 
 /** Width of an element, followed as it resizes. */
 function useWidth<T extends HTMLElement>() {
@@ -33,7 +38,8 @@ function tickIndexes(points: RiskPoint[]): number[] {
 
 /**
  * The risk score over time: a thin line with square points, the Medium and High thresholds as labelled lines and the
- * latest point in the accent. Only meaningful with two or more points; the caller decides.
+ * latest point in the accent. Pointing at the chart (or arrow keys when it has focus) picks the nearest point and shows
+ * its score, level, date and change beside it. Only meaningful with two or more points; the caller decides.
  */
 export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: RiskLevels | null }) {
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -45,13 +51,51 @@ export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: R
     ? `Risk score from ${Math.round(first.score)} on ${fmtShortDate(first.computedAt)} to ${Math.round(last.score)} on ${fmtShortDate(last.computedAt)}`
     : 'Risk score over time';
 
+  const [active, setActive] = useState<number | null>(null);
+
   const x = (index: number) => 6 + (index * (width - 12)) / Math.max(1, points.length - 1);
   const y = (score: number) => TOP + (1 - Math.min(100, Math.max(0, score)) / 100) * (HEIGHT - TOP - BOTTOM);
 
+  const pick = (event: React.PointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    setActive(nearestIndex(event.clientX - box.left, width, points.length));
+  };
+  const step = (event: React.KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const from = active ?? points.length - 1;
+    setActive(Math.min(points.length - 1, Math.max(0, from + (event.key === 'ArrowRight' ? 1 : -1))));
+  };
+
+  const point = active != null ? points[active] : null;
+  // The tooltip goes where the chart is empty: beside the point, on the side with more room, and away from it vertically
+  const tooltipLeft = point && active != null
+    ? (x(active) > width / 2 ? Math.max(0, x(active) - TOOLTIP_GAP - TOOLTIP_WIDTH) : Math.min(width - TOOLTIP_WIDTH, x(active) + TOOLTIP_GAP))
+    : 0;
+  const isPointHigh = point ? y(point.score) < HEIGHT / 2 : false;
+
   return (
-    <div ref={ref} className="w-full mt-5">
+    <div
+      ref={ref}
+      tabIndex={0}
+      onKeyDown={step}
+      onFocus={() => setActive(current => current ?? points.length - 1)}
+      onBlur={() => setActive(null)}
+      role="group"
+      aria-label={`${summary}. Use the arrow keys to read each point.`}
+      className="relative w-full mt-5 rounded-[2px]"
+    >
       {width > 0 && (
-        <svg width={width} height={HEIGHT} role="img" aria-label={summary} className="block overflow-visible">
+        <svg
+          width={width}
+          height={HEIGHT}
+          role="img"
+          aria-label={summary}
+          className="block overflow-visible cursor-crosshair touch-none"
+          onPointerMove={pick}
+          onPointerDown={pick}
+          onPointerLeave={() => setActive(null)}
+        >
           <defs>
             <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="var(--rule)" stopOpacity={0.16} />
@@ -88,10 +132,16 @@ export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: R
                 stroke={isLast ? 'var(--accent)' : 'var(--rule)'}
                 strokeWidth={1.5}
               >
-                <title>{`${Math.round(point.score)} · ${fmtDateTime(point.computedAt)}`}</title>
               </rect>
             );
           })}
+          {point && active != null && (
+            <g aria-hidden pointerEvents="none">
+              <line x1={x(active)} x2={x(active)} y1={TOP - 6} y2={HEIGHT - BOTTOM} stroke="var(--fg-3)" strokeDasharray="2 3" />
+              <circle cx={x(active)} cy={y(point.score)} r={11} fill="var(--accent)" fillOpacity={0.14} />
+              <circle cx={x(active)} cy={y(point.score)} r={5} fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} />
+            </g>
+          )}
           {/* Over the line, with a halo of the page color, so they stay readable where the line crosses them */}
           {[medium, high].map((level, i) => (
             <text key={i === 0 ? 'medium' : 'high'} x={width} y={y(level) - 5} textAnchor="end" fontSize={11} fill="var(--fg-3)" stroke="var(--bg)" strokeWidth={4} paintOrder="stroke">
@@ -112,6 +162,20 @@ export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: R
             </text>
           ))}
         </svg>
+      )}
+      {point && active != null && (
+        <div
+          role="status"
+          className="absolute z-10 px-3 py-2.5 bg-panel border border-line rounded-[4px] shadow-[0_6px_20px_-8px_rgb(0_0_0/0.35)] pointer-events-none"
+          style={{ left: tooltipLeft, width: TOOLTIP_WIDTH, ...(isPointHigh ? { bottom: BOTTOM + 4 } : { top: 0 }) }}
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="font-display font-semibold text-2xl leading-none tabular-nums text-fg">{Math.round(point.score)}</span>
+            <RiskIndicator level={toRiskLevel(point.level)} className="text-[13px]" />
+          </div>
+          <div className="mt-1.5 font-mono text-[11px] text-fg-3">{fmtDateTime(point.computedAt)}</div>
+          {changeText(points, active) && <div className="mt-0.5 text-[13px] text-fg-2">{changeText(points, active)}</div>}
+        </div>
       )}
     </div>
   );

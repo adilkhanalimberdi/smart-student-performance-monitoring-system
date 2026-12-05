@@ -60,7 +60,7 @@ function todayNumber(): number {
 const HEAD = 'py-3 pr-4 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line';
 
 // A course under the pointer glows in the accent everywhere it appears: its classes in the grid and its row in the list
-const LIT = 'bg-accent-soft shadow-[0_0_0_1px_var(--accent),0_0_14px_-4px_var(--accent)]';
+const LIT = 'bg-accent-soft shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_45%,transparent),0_0_8px_-3px_color-mix(in_oklab,var(--accent)_40%,transparent)]';
 
 /** Which course is under the pointer, shared by the grid and the course list. */
 interface Highlight {
@@ -74,7 +74,7 @@ function ClassCell({ entry, highlight }: { entry: ScheduleEntry; highlight: High
     <div
       onMouseEnter={() => highlight.onHover(course)}
       onMouseLeave={() => highlight.onHover(null)}
-      className={cn('-mx-1.5 px-1.5 py-1 rounded-[4px] transition-[background-color,box-shadow] duration-150', highlight.course === course && LIT)}
+      className={cn('-mx-1.5 px-1.5 py-1 rounded-[4px] cursor-pointer transition-[background-color,box-shadow] duration-150', highlight.course === course && LIT)}
     >
       <div className="text-[13px] font-semibold text-fg leading-snug">{entry.courseCode || entry.courseName || '—'}</div>
       {lessonLabel(entry) && <div className="text-xs text-fg-2">{lessonLabel(entry)}</div>}
@@ -179,7 +179,7 @@ export function Timetable({ entries }: { entries: ScheduleEntry[] }) {
               onMouseEnter={() => setLitCourse(course.code)}
               onMouseLeave={() => setLitCourse(null)}
               className={cn(
-                'grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_90px_minmax(0,2fr)] gap-x-5 gap-y-0.5 -mx-2 px-2 py-3.5 border-b border-line',
+                'grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_90px_minmax(0,2fr)] gap-x-5 gap-y-0.5 -mx-2 px-2 py-3.5 border-b border-line cursor-pointer',
                 'transition-[background-color,box-shadow] duration-150',
                 litCourse === course.code ? LIT : 'hover:bg-soft'
               )}
