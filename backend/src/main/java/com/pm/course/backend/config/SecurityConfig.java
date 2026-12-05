@@ -62,6 +62,8 @@ public class SecurityConfig {
 							.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 							.requestMatchers("/error").permitAll()
 							.requestMatchers("/auth/**").permitAll()
+							// Telegram cannot send a token; the controller checks the webhook secret instead
+							.requestMatchers(HttpMethod.POST, "/telegram/webhook").permitAll()
 							.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 							.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
 							.requestMatchers("/actuator/**").denyAll();

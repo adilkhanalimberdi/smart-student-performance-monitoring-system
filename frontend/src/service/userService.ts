@@ -1,5 +1,5 @@
 import apiClient from './api';
-import type { ApiResponse, AuthResponse, UserResponse } from '../types';
+import type { ApiResponse, AuthResponse, TelegramLink, TelegramStatus, UserResponse } from '../types';
 
 export const userService = {
   async getCurrentUser(): Promise<UserResponse> {
@@ -16,6 +16,20 @@ export const userService = {
   async changePassword(request: { currentPassword: string; newPassword: string }): Promise<AuthResponse> {
     const response = await apiClient.post<ApiResponse<AuthResponse>>('/users/me/password', request);
     return response.data.data;
+  },
+
+  async getTelegram(): Promise<TelegramStatus> {
+    const response = await apiClient.get<ApiResponse<TelegramStatus>>('/users/me/telegram');
+    return response.data.data;
+  },
+
+  async createTelegramLink(): Promise<TelegramLink> {
+    const response = await apiClient.post<ApiResponse<TelegramLink>>('/users/me/telegram/link');
+    return response.data.data;
+  },
+
+  async disconnectTelegram(): Promise<void> {
+    await apiClient.delete('/users/me/telegram');
   },
 };
 

@@ -410,3 +410,15 @@ behind skeletons. `useLoad` with `cacheAs` keeps the last answer of a request in
 at once and asks the server straight away, so old data never stays. Nothing goes to localStorage or IndexedDB (the owner did not
 want old data shown, and personal data stays off the disk); sign-in and sign-out empty it. After sign-in the role's page chunks
 are fetched while the browser is idle, so the first visit to a page does not wait for its code either.
+
+## D35. Notifications also in Telegram, through a webhook. Accepted (owner, 05.12.26)
+
+The owner created the bot (SSPMS) and asked that it send the same notifications as the site, without long polling or a
+separate service. Students and advisors press Connect Telegram in Settings and get a one-time `t.me/<bot>?start=<code>`
+link (10 minutes; only its SHA-256 hash is stored). Telegram posts the /start to `POST /api/v1/telegram/webhook`, which
+accepts only updates carrying the webhook secret; the chat is then tied to the account (one chat, one account). Every
+saved alert is published by a JPA listener and, after the commit, sent to the chat on another thread, so syncs never wait
+for Telegram and rolled-back alerts are never sent. /stop, blocking the bot (`my_chat_member` "kicked") or a 403 on
+sending removes the link; Disconnect in Settings too. The backend registers the webhook and reads the bot's username on
+every start. It is off unless `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_URL` are set, and the
+Settings section is hidden then. Messages carry course names and figures, which the section says before connecting.
