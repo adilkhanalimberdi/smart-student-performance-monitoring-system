@@ -179,3 +179,7 @@ per page, smaller titles, row hovers, no flash of another term in Courses, a sch
 whose classes light up by course (#72). Pages opened again show their last answer at once and refresh it, from memory
 only (D34, #73). Notifications in Telegram through the owner's bot and a webhook (D35, #74); it needs three settings on
 the server before it turns on.
+
+**05.12.26: risk chart on hover and a landing under sign-in (PRs #75, #76).** Risk over time marks the nearest point and
+shows its score, level, date and change; the schedule's course glow is fainter and its rows show a pointer (#75). `/login`
+scrolls on into how SPMS works, who it is for, data handling and FAQ, with a scroll hint and a way back to the form (D36, #76).
