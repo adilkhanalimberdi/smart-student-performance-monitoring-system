@@ -25,7 +25,7 @@ What makes it ours, not a template:
 1. **Answer first.** One sentence, then the numbers that prove it, then the details.
 2. **Rules, not cards.** Sections are separated by a 2 px rule under the heading and 1 px lines between rows. A filled block is used
    only for one thing per page that is different in kind (the AI insight, a notice).
-3. **Numbers are display type.** Scores, GPA, credits and times are set large and light (Onest 300), never bold.
+3. **Numbers are display type.** Scores, GPA, credits and times are set large at regular weight (400), never bold.
 4. **Every scale shows its thresholds.** No bar without the marks that give it meaning.
 5. **Risk is never color alone:** word plus shape (Low ● circle, Medium ◆ diamond, High ▲ triangle) plus color.
 6. **Half empty must look intended.** During a term most courses have no grade; "—" with "in progress" is a normal state.
@@ -66,24 +66,25 @@ shadows, cards and accent light behind them, so they read as windows placed on t
 
 ## 4. Type
 
-Self-hosted (CSP: fonts from the site only), from `@fontsource`: Onest variable (full Cyrillic, Kazakh included), IBM Plex
-Mono 400/500, and Bricolage Grotesque variable for the landing only. All OFL. Google Fonts, Inter and IBM Plex Sans are removed.
+Self-hosted (CSP: fonts from the site only), from `@fontsource`: Golos Text variable (full Cyrillic, Kazakh included), IBM Plex
+Mono 400/500, and Bricolage Grotesque variable for the landing only. All OFL. Google Fonts, Inter, IBM Plex Sans and Onest are removed.
 
 | Role | Font | Size / line | Weight | Where |
 |---|---|---|---|---|
-| Headline | Onest | 34/1.15 (phone 28), the same on every page | 500, -0.02em | the answer sentence, a person's name |
-| Total | Onest | 76/0.9 (phone 60) | 300, -0.03em | the score in the equation |
-| Figure | Onest | 44 (parts), 32 (stats) | 300 | equation parts, GPA, credits, next class |
-| Section | Onest | 24/1.2 | 600, -0.02em | section headings above a 2 px rule |
-| Grade | Onest | 17 | 400 | grades in tables |
-| Body | Onest | 15/1.55 | 400 | text |
-| Small | Onest | 13-14 | 400 | sub lines, notes |
-| Label | Onest | 13, sentence case | 500 | labels over figures, table heads (no small caps: they read as noise) |
+| Headline | Golos Text | 34/1.15 (phone 28), the same on every page | 500, -0.01em | the answer sentence, a person's name |
+| Total | Golos Text | 52 (phone 44) | 500 | the score under the column sum |
+| Figure | Golos Text | 30 (parts), 32 (stats) | 400 | column sum parts, GPA, credits, next class |
+| Section | Golos Text | 24/1.2 | 600, -0.01em | section headings above a 2 px rule |
+| Grade | Golos Text | 17 | 400 | grades in tables |
+| Body | Golos Text | 15/1.55 | 400 | text |
+| Small | Golos Text | 13-14 | 400 | sub lines, notes |
+| Label | Golos Text | 13, sentence case | 500 | labels over figures, table heads (no small caps: they read as noise) |
 | Code | Plex Mono | 12 | 400 | course codes, SDU id, dates in lists and chart axes |
 
-Tables use `tabular-nums` so columns line up; elsewhere Onest's proportional digits read better ("11", not "1 1"). Plex
+Tables use `tabular-nums` so columns line up; elsewhere the face's proportional digits read better ("11", not "1 1"). Plex
 Mono is never used for values, only for identifiers and dates. The landing under sign-in keeps Bricolage Grotesque for its
-headlines (`--font-brand`, D36); the app itself uses Onest only (D37).
+headlines (`--font-brand`, D36); the app itself uses Golos Text only (D39), and no app text is set tighter than
+-0.01em: tighter spacing left uneven gaps between letters.
 
 ## 5. Space and layout
 
@@ -107,7 +108,7 @@ Built in `frontend/src/components/`, one file per group, each with a skeleton of
 | `AppFrame` | sidebar or bottom bar from the role's nav config, the top line, skip link, `<main>` |
 | `PageHead` | kicker, headline or name, actions on the right |
 | `Section` | heading, optional link, 2 px rule, children |
-| `RiskEquation` | parts from `riskDrivers` (points, metric, course) and the total from `riskScore`; never sums anything itself (D5). If the rounded parts do not add up to the rounded score, the parts show one decimal |
+| `RiskEquation` | a column sum (D39): one row per part from `riskDrivers` (points, what it is, the course behind it), a rule under the numbers, the total from `riskScore` under it; numbers right-aligned so units sit under units. Never sums anything itself (D5). If the rounded parts do not add up to the rounded score, the parts show one decimal |
 | `RiskSummary` | the risk answer as one box of its own (D38): a strip in the level's colour with its icon and name (and "Based on data from" when stale), the headline, "How the score is made" with `RiskEquation` and `RiskScale`, then actions. Used on the student's Home and the advisor's student page; `level` null when the risk is not known |
 | `RiskScale` | 0-100 line, threshold marks from the formula, labels, the position dot |
 | `RiskLevel` | shape + word + color; `size="sm"` in tables |
