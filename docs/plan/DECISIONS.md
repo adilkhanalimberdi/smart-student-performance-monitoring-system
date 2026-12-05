@@ -440,3 +440,9 @@ blocks rise, sharpen or slide in; a counting strip of figures; the three steps a
 typing an answer and the real risk chart; a reading-progress line on top. The mouse wheel glides slowly and softly
 (`utils/smoothScroll.ts`, no dependency); touch, keyboard and the scrollbar keep the browser's scrolling, and all motion
 is off under reduced motion. No cursor effects: it is a university platform, not entertainment.
+
+A second pass the same evening: the grid behind the first screen was replaced, since faint grids are on many sites.
+The backdrop is now the product's own: calm chart lines like Risk over time with its square points, kept above and below
+the text, each with a pulse of accent light travelling along it now and then (`TrendField`). Figures from the app
+(35, 20 %, ≥ 30, /start…) drift in the page margins at different depths, the step numbers stand huge and outlined behind
+their text, and the closing panel has rings spreading from below. FAQ sits beside its heading and takes the full width.

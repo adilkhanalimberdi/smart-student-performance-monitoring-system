@@ -264,22 +264,76 @@ body {
   interpolate-size: allow-keywords;
 }
 
-/* A faint grid that fades out below the first screen, and light behind the form */
 .dark .landing-page {
   --landing-surface: var(--panel);
 }
 
-.landing-page::before {
-  content: '';
+/* Calm chart lines behind the first screen (TrendField), fading out towards the landing */
+.trend-field {
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 140vh;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100svh;
   z-index: -1;
   pointer-events: none;
-  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 64px 64px;
-  opacity: 0.45;
-  mask-image: radial-gradient(ellipse 75% 60% at 60% 20%, black, transparent 75%);
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+}
+
+.trend-field-line {
+  animation: trend-field-float 14s ease-in-out infinite alternate;
+}
+
+@keyframes trend-field-float {
+  to { transform: translate3d(-30px, 14px, 0); }
+}
+
+.trend-field-base {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.25;
+  stroke-dasharray: 1;
+  animation: draw-line 2.4s var(--ease-out) backwards;
+}
+
+.trend-field-point {
+  fill: var(--bg);
+  stroke: var(--line);
+  stroke-width: 1.25;
+  animation: fade-in 1.2s ease-out 1.2s backwards;
+}
+
+/* A short stretch of accent light that travels along the line, then waits off its end */
+.trend-field-pulse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 70 1930;
+  stroke-dashoffset: 1000;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 4px var(--accent));
+  animation: trend-field-pulse linear infinite;
+}
+
+@keyframes trend-field-pulse {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: -1000; }
+}
+
+/* Figures from the app drifting behind the landing */
+.ledger-glyph {
+  opacity: 0.32;
+  animation: ledger-glyph-float 9s ease-in-out infinite alternate;
+}
+
+@keyframes ledger-glyph-float {
+  to { transform: translate3d(0, -14px, 0) rotate(-1.5deg); }
+}
+
+.ghost-number {
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in oklab, var(--fg-3) 35%, transparent);
 }
 
 .landing-page::after {
@@ -363,17 +417,47 @@ body {
   transform: translateY(-2px);
 }
 
-.landing-closing::before {
+/* The closing panel: rings spreading from below it, like the score settling, with light at their centre */
+.landing-closing::before,
+.landing-closing::after {
   content: '';
   position: absolute;
-  inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(ellipse 55% 75% at 50% 115%, color-mix(in oklab, var(--accent) 30%, transparent), transparent 70%),
-    linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 48px 48px;
-  mask-image: radial-gradient(ellipse 80% 90% at 50% 100%, black, transparent 85%);
-  opacity: 0.8;
+  pointer-events: none;
+}
+
+.landing-closing::before {
+  inset: 0;
+  background: radial-gradient(ellipse 55% 75% at 50% 115%, color-mix(in oklab, var(--accent) 30%, transparent), transparent 70%);
+}
+
+.landing-closing::after {
+  left: 50%;
+  bottom: -60%;
+  width: 1600px;
+  height: 1600px;
+  margin-left: -800px;
+  --ripple: 0px;
+  border-radius: 9999px;
+  /* One ring every 60 px; shifting their start by one period moves every ring outward without a jump */
+  background: repeating-radial-gradient(
+    circle,
+    transparent calc(var(--ripple) - 60px),
+    var(--line) calc(var(--ripple) - 60px) calc(var(--ripple) - 59px),
+    transparent calc(var(--ripple) - 59px) var(--ripple)
+  );
+  mask-image: radial-gradient(circle, black 20%, transparent 62%);
+  animation: landing-ripple 6s linear infinite;
+}
+
+@property --ripple {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes landing-ripple {
+  to { --ripple: 60px; }
 }
 
 .landing-pop {
@@ -444,7 +528,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton, .fade-in, .page-enter, .page-enter section, .grow-x, .slide-in, .draw-line, .fade-in-late, .dialog-enter,
-  .menu-enter, .nav-link::before, .nav-link::after, .intro, .intro-draw, .intro-dot, .intro-word, .scroll-hint-arrow, .landing-page::after,
+  .menu-enter, .nav-link::before, .nav-link::after, .intro, .intro-draw, .intro-dot, .intro-word, .scroll-hint-arrow, .landing-page::after, .landing-closing::after,
+  .trend-field-line, .trend-field-base, .trend-field-point, .ledger-glyph,
   .landing-glow, .landing-pop, .landing-bubble, .landing-typing, .landing-caret, .landing-ring,
   ::view-transition-old(root), ::view-transition-new(root) {
     animation: none;
@@ -460,6 +545,9 @@ body {
   }
   .faq::details-content {
     transition: none;
+  }
+  .trend-field-pulse {
+    display: none;
   }
 }
 
