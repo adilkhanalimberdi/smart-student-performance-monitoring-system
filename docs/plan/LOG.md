@@ -196,3 +196,7 @@ landing's blocks come in again each time you scroll back down; the demos grid ca
 
 **05.12.26: a calmer Home (PR #80).** Onest instead of Bricolage and Plex Sans in the app, lighter and smaller figures,
 clearer greys, sentence-case labels, fewer small notes, plain Low, and the SDU warning as a proper notice (D37).
+
+**05.12.26: the risk answer as a box (PR #81).** `RiskSummary` on Home and the advisor's student page: a strip in the
+level's colour with icon and name, the sentence, how the score is made, the scale and the actions; a skeleton of the same
+shape (D38).

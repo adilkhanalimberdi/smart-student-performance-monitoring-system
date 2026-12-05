@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import {
   ErrorBox, FirstSyncNotice, SduConnectionBanner, RefreshButton, TableSkeleton, AiPrivacyNote, LimitTrack,
-  RiskEquation, RiskScale, Figure, FigureRow, Section, SectionLink, TrendChart, TopLine, SduState, RiskIndicator,
+  RiskSummary, Figure, FigureRow, Section, SectionLink, TrendChart, TopLine, SduState, RiskIndicator,
   SduUnavailable, SduNotReady, EmptyState, SduSyncSummary, CourseRisk, AbsenceMarks,
 } from '../../components';
 import type { CourseRef, CourseStatus, StudentDashboard, ScheduleEntry } from '../../types';
@@ -57,7 +57,7 @@ function isRiskKnown(dashboard: StudentDashboard): boolean {
   return student.riskScore != null && (sdu.riskUpToDate || Boolean(sdu.lastSuccessAt) || dashboard.riskHistory.length > 0);
 }
 
-/** The answer first (DESIGN_SYSTEM §1): the headline, the score as a sum, the scale. */
+/** The answer first (DESIGN_SYSTEM §1), as one block: the level, the headline, the score as a sum, the scale. */
 function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
   dashboard: StudentDashboard; isChatEnabled: boolean; onRefresh?: () => void; isRefreshing: boolean;
 }) {
@@ -71,40 +71,37 @@ function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
 
   if (!isRiskKnown(dashboard)) {
     return (
-      <section aria-labelledby="answer">
-        <h1 id="answer" className="m-0 font-display font-medium text-[28px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] max-w-[900px]">
-          Not enough data from SDU yet.
-        </h1>
-        <p className="m-0 mt-3 text-[17px] text-fg-2 max-w-[640px]">{unknownReason(dashboard)}</p>
-        {onRefresh && <div className="mt-7"><RefreshButton onClick={onRefresh} busy={isRefreshing} size="md" /></div>}
-      </section>
+      <RiskSummary
+        level={null}
+        headline="Not enough data from SDU yet."
+        actions={onRefresh && <RefreshButton onClick={onRefresh} busy={isRefreshing} size="md" />}
+      >
+        <p className="m-0 mt-3 text-fg-2 max-w-[640px]">{unknownReason(dashboard)}</p>
+      </RiskSummary>
     );
   }
 
   const score = Number(student.riskScore);
   return (
-    <section aria-labelledby="answer">
-      <h1 id="answer" className="m-0 font-display font-medium text-[28px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] max-w-[920px] text-balance">
-        {name ? `${name}, your` : 'Your'} risk is <span className="text-accent">{Math.round(score)}</span>.{' '}
-        {riskSentence(student.riskLevel, drivers)}
-      </h1>
-      {!sdu.riskUpToDate && dataDate && <p className="m-0 mt-3 text-sm text-fg-2">Based on data from {fmtDateTime(dataDate)}.</p>}
-
-      {drivers.length > 0
-        ? <RiskEquation drivers={drivers} score={score} level={level} className="mt-10" />
-        : <div className="mt-8"><RiskIndicator level={level} suffix=" risk" /></div>}
-      <RiskScale score={score} levels={dashboard.riskLevels} className="mt-8" />
-
-      <div className="flex flex-wrap gap-2.5 mt-9">
-        {isChatEnabled && (
-          <Link to={`${paths.assistant}?ask=${encodeURIComponent(question)}`} className={buttonClass('primary')}>
-            <Sparkles size={16} aria-hidden /> What can I do this week?
-          </Link>
-        )}
-        <Link to={paths.courses} className={buttonClass('secondary')}>See courses</Link>
-        {onRefresh && <RefreshButton onClick={onRefresh} busy={isRefreshing} size="md" />}
-      </div>
-    </section>
+    <RiskSummary
+      level={level}
+      score={score}
+      drivers={drivers}
+      levels={dashboard.riskLevels}
+      asOf={!sdu.riskUpToDate && dataDate ? `Based on data from ${fmtDateTime(dataDate)}` : undefined}
+      headline={<>{name ? `${name}, your` : 'Your'} risk is {Math.round(score)}. {riskSentence(student.riskLevel, drivers)}</>}
+      actions={(
+        <>
+          {isChatEnabled && (
+            <Link to={`${paths.assistant}?ask=${encodeURIComponent(question)}`} className={buttonClass('primary')}>
+              <Sparkles size={16} aria-hidden /> What can I do this week?
+            </Link>
+          )}
+          <Link to={paths.courses} className={buttonClass('secondary')}>See courses</Link>
+          {onRefresh && <RefreshButton onClick={onRefresh} busy={isRefreshing} size="md" />}
+        </>
+      )}
+    />
   );
 }
 

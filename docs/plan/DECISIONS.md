@@ -462,3 +462,14 @@ labels became sentence case everywhere; "in progress" beside every grade, "from 
 and the two-sentence note on absence marks are gone or one short line; Low course risk is plain text, so only Medium and
 High carry colour. The SDU connection warning is a notice of its own (a box with a title, a line and one button) rather
 than a strip that looked like part of the page.
+
+## D38. The risk answer is a box of its own. Accepted (owner, 05.12.26)
+
+On Home the risk sentence, the equation and the scale sat on the page like any other text, so the most important message
+read as part of the layout. Following status messages in other design systems (Atlassian section message, GitHub Primer
+banner, GOV.UK notification banner) and score cards in finance apps (a score, its band and the factors behind it in one
+card), `RiskSummary` puts them in one box: a strip in the level's colour with an icon (circle check, triangle, octagon) and
+the level's name, the sentence, "How the score is made" with the equation and the scale, then the actions. The level is
+named once, in the strip, not again under the total. The advisor's student page uses the same box. This is the one card
+in the app's ledger layout; the SDU notice (D37) stays the only other box, and it is tinted, while this one is the panel
+colour with a tinted strip, so the two read apart.
