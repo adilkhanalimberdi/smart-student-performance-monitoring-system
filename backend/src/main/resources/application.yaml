@@ -38,12 +38,13 @@ management:
     health:
       show-details: never
 
-# The API description and Swagger UI (US1) are off unless a profile turns them on: only dev does (D17)
+# The API description and Swagger UI (US1): off unless API_DOCS_ENABLED=true, whatever the profile, so a
+# deployment that misses its profile still does not publish them (D17); turn it on in the local .env
 springdoc:
   api-docs:
-    enabled: false
+    enabled: ${API_DOCS_ENABLED:false}
   swagger-ui:
-    enabled: false
+    enabled: ${API_DOCS_ENABLED:false}
 
 app:
   ai:

@@ -160,5 +160,5 @@ a 500; it is now a 401, and tokens carry the account id so a new account under t
 inherit them.
 
 **05.12.26: OpenAPI (US1).** The last deferred test script of US1: springdoc 3.1.1 (built on Spring Boot 4.1)
-serves Swagger UI and the OpenAPI JSON in the dev profile only (56 paths, bearer Authorize); off by default, so
-production serves neither. A test checks both cases.
+serves Swagger UI and the OpenAPI JSON (56 paths, bearer Authorize) only with `API_DOCS_ENABLED=true`. The review
+caught that tying it to the dev profile was unsafe: dev is also the default profile. Tests check both cases.
