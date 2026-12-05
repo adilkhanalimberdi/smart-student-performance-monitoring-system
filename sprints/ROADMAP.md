@@ -58,9 +58,9 @@ tests and the remaining gaps listed below.
 |---|---|---|---|---|
 | US19 Advisor intervention log | Nartay Zhaksybay | 3 | Done | - (log per student, resolve with an outcome, list of open follow-ups; only the current advisor) |
 | US20 SDU sync monitoring for admins | Nurkanat Bagdatuly | 5 | Done | - (overview counters and lists: access ending within 7 days, failed syncs with the reason in words; per-student status, per-dataset detail with Sync now) |
-| US21 Integration, regression, docs & demo | Asset Kozhan | 8 | In progress | End-to-end run with a real SDU account, regression checklist per role, defense rehearsal |
+| US21 Integration, regression, docs & demo | Asset Kozhan | 8 | In progress | End-to-end run with a real SDU account, defense rehearsal (regression checklist per role: `docs/qa/REGRESSION.md`) |
 | US22 AI study assistant | Adilkhan Kerimshe | 8 | Done | Compare quality, speed and cost of the models on a fixed set of questions |
-| US23 Interface redesign | Adilkhan Kerimshe | 8 | In progress | Pages rebuilt; visual rework, labels, tables on phones |
+| US23 Interface redesign | Adilkhan Kerimshe | 8 | Done | - (Ledger design on every page, both themes, 375 px; Lighthouse 100 on accessibility) |
 
 ## Dependencies
 
