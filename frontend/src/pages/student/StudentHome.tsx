@@ -15,10 +15,11 @@ import {
 } from '../../utils';
 import { fmtDateTime, fmtGpa, fmtGrade, fmtNum, fmtShortDate, termLabel } from '../../utils/format';
 import { absenceLimits, attentionReason, coursesNeedingAttention, riskSentence } from '../../utils/riskText';
-import { nextClass } from '../../utils/schedule';
+import { courseTitle, lessonLabel, nextClass } from '../../utils/schedule';
 import { courseUrl, paths } from '../../routes';
 import { buttonClass } from '../../utils/buttonClass';
 import { HomeSkeleton } from '../../components/HomeSkeleton';
+import { ROW_LINK, ROW_LINK_ANCHOR } from '../../utils/rowLink';
 
 // Opening Home refreshes data from SDU in the background when it is older than this
 const AUTO_SYNC_AFTER_MS = 30 * 60 * 1000;
@@ -71,11 +72,11 @@ function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
   if (!isRiskKnown(dashboard)) {
     return (
       <section aria-labelledby="answer">
-        <h1 id="answer" className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[900px]">
+        <h1 id="answer" className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[900px]">
           Not enough data from SDU yet.
         </h1>
         <p className="m-0 mt-3 text-[17px] text-fg-2 max-w-[640px]">{unknownReason(dashboard)}</p>
-        {onRefresh && <div className="mt-7"><RefreshButton onClick={onRefresh} busy={isRefreshing} /></div>}
+        {onRefresh && <div className="mt-7"><RefreshButton onClick={onRefresh} busy={isRefreshing} size="md" /></div>}
       </section>
     );
   }
@@ -83,7 +84,7 @@ function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
   const score = Number(student.riskScore);
   return (
     <section aria-labelledby="answer">
-      <h1 id="answer" className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[920px] text-balance">
+      <h1 id="answer" className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[920px] text-balance">
         {name ? `${name}, your` : 'Your'} risk is <span className="text-accent">{Math.round(score)}</span>.{' '}
         {riskSentence(student.riskLevel, drivers)}
       </h1>
@@ -101,7 +102,7 @@ function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
           </Link>
         )}
         <Link to={paths.courses} className={buttonClass('secondary')}>See courses</Link>
-        {onRefresh && <RefreshButton onClick={onRefresh} busy={isRefreshing} />}
+        {onRefresh && <RefreshButton onClick={onRefresh} busy={isRefreshing} size="md" />}
       </div>
     </section>
   );
@@ -111,7 +112,7 @@ function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
 function KeyFigures({ dashboard, schedule }: { dashboard: StudentDashboard; schedule: ScheduleEntry[] }) {
   const { student } = dashboard;
   const next = nextClass(schedule);
-  const nextDetails = next ? [next.entry.courseName || next.entry.courseCode, next.entry.lessonType, next.entry.isOnline ? 'Online' : next.entry.room].filter(Boolean).join(' · ') : null;
+  const nextDetails = next ? [courseTitle(next.entry.courseName) || next.entry.courseCode, lessonLabel(next.entry), next.entry.isOnline ? 'Online' : next.entry.room].filter(Boolean).join(' · ') : null;
   return (
     <FigureRow className="mt-14">
       <Figure
@@ -139,13 +140,14 @@ function sortForHome(courses: CourseStatus[]): CourseStatus[] {
     || a.lesson.localeCompare(b.lesson));
 }
 
-/** "54" with "in progress", "90" with "A-", or "—" with "no grade yet": half empty is normal during a term. */
+/** "54" with "in progress", "90" with "A-", or just "no grade yet": half empty is normal during a term. */
 function GradeValue({ grade, letter }: { grade: number | null; letter: string | null }) {
   const isInProgress = !letter || letter.toUpperCase() === 'IP';
+  if (grade == null) return <span className="text-[13px] text-fg-3 whitespace-nowrap">no grade yet</span>;
   return (
     <span className="whitespace-nowrap">
       <span className="font-display font-medium text-[22px] leading-none">{fmtGrade(grade)}</span>
-      <span className="ml-1.5 text-xs text-fg-3">{grade == null ? 'no grade yet' : isInProgress ? 'in progress' : letter}</span>
+      <span className="ml-1.5 text-xs text-fg-3">{isInProgress ? 'in progress' : letter}</span>
     </span>
   );
 }
@@ -187,9 +189,9 @@ function TermCourses({ dashboard, courseLink = courseUrl, onRetry, isRetrying }:
           </thead>
           <tbody>
             {sorted.map(course => (
-              <tr key={course.lesson} className="border-b border-line">
+              <tr key={course.lesson} className={ROW_LINK}>
                 <td className="py-4 pr-5">
-                  <Link to={link(course)} state={FROM_APP} className="font-medium text-fg no-underline hover:underline">{course.lesson}</Link>
+                  <Link to={link(course)} state={FROM_APP} className={ROW_LINK_ANCHOR}>{course.lesson}</Link>
                 </td>
                 <td className="py-4 pr-5"><GradeValue grade={course.grade} letter={course.letterGrade} /></td>
                 <td className="py-4 pr-5"><LimitTrack value={course.absencePercent} warn={warn} crit={crit} /></td>
@@ -202,7 +204,7 @@ function TermCourses({ dashboard, courseLink = courseUrl, onRetry, isRetrying }:
         <ul className="sm:hidden m-0 p-0 list-none fade-in">
           {sorted.map(course => (
             <li key={course.lesson} className="border-b border-line">
-              <Link to={link(course)} state={FROM_APP} className="block py-4 no-underline text-fg">
+              <Link to={link(course)} state={FROM_APP} className="block -mx-2 px-2 py-4 no-underline text-fg hover:bg-soft transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <span className="font-medium">{course.lesson}</span>
                   {!hasNoData(course) && <RiskIndicator level={toRiskLevel(course.riskLevel)} className="text-[13px] shrink-0" />}

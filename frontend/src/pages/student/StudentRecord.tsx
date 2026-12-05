@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Tabs, EmptyState, FetchedAt, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner, SduSyncSummary,
+  Tabs, EmptyState, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner, SduSyncSummary,
   SduNotReady, Skeleton, TableSkeleton, TopLine, SduState,
 } from '../../components';
 import type { CurriculumCourse, TranscriptRecord } from '../../types';
@@ -189,7 +189,7 @@ function RecordAnswer({ transcript, plan }: { transcript: TranscriptRecord[]; pl
   ].filter(Boolean);
   return (
     <div className="mb-10">
-      <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] text-balance">
+      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] text-balance">
         {gpa != null ? <>Your GPA is <span className="text-accent">{fmtGpa(gpa)}</span>.</> : 'Your record from SDU.'}
       </h1>
       {facts.length > 0 && <p className="m-0 mt-3 text-[17px] text-fg-2">{facts.join(' · ')}.</p>}
@@ -251,15 +251,13 @@ export function StudentRecord() {
   const hasAnswer = Boolean(transcript.data?.items.length || curriculum.data?.items.length);
   return (
     <div>
-      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>
-        Record · <FetchedAt value={active.data?.fetchedAt} pending={sdu?.syncing || manual.syncing} className="text-[13px]" />
-      </TopLine>
+      <TopLine status={needsSduSignIn(sdu) ? null : <SduState status={sdu ?? null} />}>Record</TopLine>
       <SduConnectionBanner status={sdu} />
       {sdu && !needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
       {hasAnswer
         ? <RecordAnswer transcript={transcript.data?.items ?? []} plan={curriculum.data?.items ?? []} />
-        : <h1 className="m-0 mb-10 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">Record</h1>}
+        : <h1 className="m-0 mb-10 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Record</h1>}
       <Tabs tabs={RECORD_TABS} active={tab} onChange={setTab} />
       {/* Over a list the tab names it for screen readers too, so its semester headings sit under a level-2 heading */}
       {!active.error && items.length > 0 && <h2 className="sr-only">{tab}</h2>}

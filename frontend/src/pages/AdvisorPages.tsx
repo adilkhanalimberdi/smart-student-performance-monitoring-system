@@ -235,7 +235,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
 
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
-          <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em]">{student.fullName}</h1>
+          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">{student.fullName}</h1>
           {identity.length > 0 && (
             <p className="m-0 mt-2.5 text-[15px] text-fg-2 break-words">
               {identity.map((part, index) => (

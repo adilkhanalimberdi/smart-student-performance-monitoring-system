@@ -108,13 +108,17 @@ export function SduNotReady() {
   return <p role="status" className="m-0 py-8 border-b border-line text-fg-2">Data has not been synced from SDU yet.</p>;
 }
 
+/**
+ * What went wrong in the last sync, or nothing when all is fine: the time of the last sync is already in the top line, so
+ * it is not repeated here.
+ */
 export function SduSyncSummary({ status }: { status: SduStatus }) {
   const failed = status.datasets?.filter(d => d.failed) || [];
   const failedAttempt = status.lastSyncAt && status.lastSyncStatus && status.lastSyncStatus !== 'SUCCESS'
     && (!status.lastSuccessAt || Date.parse(status.lastSyncAt) > Date.parse(status.lastSuccessAt));
+  if (!failedAttempt && failed.length === 0) return null;
   return (
     <div role="status" className="mb-6 space-y-1 text-[13px] text-fg-2">
-      <p>{status.syncing ? 'Syncing from SDU…' : `Last synced: ${status.lastSuccessAt ? fmtDateTime(status.lastSuccessAt) : 'Never'}`}</p>
       {failedAttempt && <p>Last attempt failed at {fmtDateTime(status.lastSyncAt)}</p>}
       {failed.length > 0 && <ul className="m-0 mt-2 pl-4 py-2 border-l-2 border-risk-medium space-y-1 list-none">
         {failed.map(d => <li key={d.name}>{datasetNames[d.name]} {d.lastSuccessAt ? `shown as of ${fmtDateTime(d.lastSuccessAt)}` : 'has not synced yet'} — {datasetError(d.errorCode)}.</li>)}
@@ -123,13 +127,15 @@ export function SduSyncSummary({ status }: { status: SduStatus }) {
   );
 }
 
-export function RefreshButton({ onClick, busy, label = 'Refresh from SDU' }: {
+export function RefreshButton({ onClick, busy, label = 'Refresh from SDU', size = 'sm' }: {
   onClick: () => void;
   busy: boolean;
   label?: string;
+  /** `md` next to full-size buttons, so the row does not look broken. */
+  size?: 'sm' | 'md';
 }) {
   return (
-    <Btn variant="secondary" size="sm" onClick={onClick} disabled={busy}>
+    <Btn variant="secondary" size={size} onClick={onClick} disabled={busy}>
       <RefreshCw size={14} aria-hidden className={cn(busy && 'animate-spin motion-reduce:animate-none')} />
       {busy ? 'Refreshing...' : label}
     </Btn>
