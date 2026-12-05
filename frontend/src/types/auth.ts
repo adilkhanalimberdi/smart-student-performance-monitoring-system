@@ -42,3 +42,16 @@ export interface DecodedJwtPayload {
 export interface SduLoginCodeRequest {
   code: string;
 }
+
+/** Telegram notifications (D35): whether the server can send them and whether this user's chat is connected. */
+export interface TelegramStatus {
+  isAvailable: boolean;
+  isConnected: boolean;
+  connectedAt: string | null;
+}
+
+/** A one-time link to the bot; pressing Start there connects the chat. */
+export interface TelegramLink {
+  url: string;
+  expiresAt: string;
+}

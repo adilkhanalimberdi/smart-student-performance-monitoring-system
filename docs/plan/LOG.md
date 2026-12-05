@@ -173,3 +173,9 @@ theme a shade lighter (`--bg` #0d121c → #111725, its hover, line and skeleton 
 still at least 4.7:1) and said the small blue square on the current nav item looked like an AI badge. From four
 variants they chose a faint band across the sidebar with a 3 px text-coloured bar on its edge. #70 had lightened the
 light paper by mistake; #71 puts it back to #f6f4ef.
+
+**05.12.26: calmer pages, instant revisits and Telegram (PRs #72, #73, #74).** From the owner's review: the sync time once
+per page, smaller titles, row hovers, no flash of another term in Courses, a schedule without SDU's hours and credits
+whose classes light up by course (#72). Pages opened again show their last answer at once and refresh it, from memory
+only (D34, #73). Notifications in Telegram through the owner's bot and a webhook (D35, #74); it needs three settings on
+the server before it turns on.

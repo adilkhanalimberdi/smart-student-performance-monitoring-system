@@ -8,6 +8,7 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "academic_alerts")
+@EntityListeners(AcademicAlertListener.class)
 @Getter
 @Setter
 @Builder

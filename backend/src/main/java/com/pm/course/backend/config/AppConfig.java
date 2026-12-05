@@ -1,5 +1,6 @@
 package com.pm.course.backend.config;
 
+import com.pm.course.backend.integration.telegram.TelegramProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
@@ -13,7 +14,7 @@ import static org.springframework.data.web.config.EnableSpringDataWebSupport.Pag
 @EnableAsync
 @EnableScheduling
 @EnableJpaAuditing
-@EnableConfigurationProperties({SduProperties.class, AuthProperties.class})
+@EnableConfigurationProperties({SduProperties.class, AuthProperties.class, TelegramProperties.class})
 @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO)
 public class AppConfig {
 }

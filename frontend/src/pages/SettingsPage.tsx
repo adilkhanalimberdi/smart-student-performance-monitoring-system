@@ -11,6 +11,7 @@ import { useTheme } from '../context/useTheme';
 import { useLoad, fmtDate, fmtDateTime, sduUsable, needsSduSignIn } from '../utils';
 import { cn } from '../utils/cn';
 import { DeleteMyData } from './DeleteMyData';
+import { TelegramNotifications } from './TelegramNotifications';
 
 const roleLabels: Record<Role, string> = {
   student: 'Student',
@@ -302,6 +303,7 @@ export function SettingsPage({ role }: { role: Role }) {
         </>
       )}
 
+      {role !== 'admin' && <TelegramNotifications />}
       <Appearance />
       {/* Last, away from everyday settings; the shared demo account is refused by the server with a message */}
       {role === 'student' && <DeleteMyData />}
