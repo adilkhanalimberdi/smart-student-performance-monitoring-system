@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 
-/** Share of the remaining distance covered each frame: lower is slower and softer. */
-const EASE = 0.06;
-/** A wheel notch moves the page a little less than the browser would, so it glides rather than jumps. */
-const WHEEL_FACTOR = 0.85;
+/** Share of the remaining distance covered each frame: lower is slower and softer (the owner asked for slow, D36). */
+const EASE = 0.035;
+/** A wheel notch moves the page less than the browser would, so the reader has time to watch each block come in. */
+const WHEEL_FACTOR = 0.7;
 const LINE_HEIGHT = 16;
 
 /** The next shown position on the way to `target`; lands exactly on it once under half a pixel away. */

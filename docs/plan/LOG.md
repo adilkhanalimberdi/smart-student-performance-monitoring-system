@@ -190,3 +190,6 @@ The risk chart's tooltip is compact on phones.
 
 **05.12.26: the landing's own backdrop (PR #78).** Chart lines with travelling light instead of a grid, figures drifting in
 the margins, outlined step numbers, rings in the closing panel; FAQ full width beside its heading (D36).
+
+**05.12.26: slower scrolling, entrances that replay, phone widths (PR #79).** The wheel glides about twice as slowly; the
+landing's blocks come in again each time you scroll back down; the demos grid can no longer outgrow a phone screen (D36).

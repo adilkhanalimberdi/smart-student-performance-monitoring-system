@@ -2,7 +2,31 @@ import { useEffect, useRef, useState } from 'react';
 
 const isMotionReduced = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-/** True once the element has been on screen; it stays true, so what came in does not leave again. */
+// Every shown block that should replay is checked in one pass per frame on scroll, however the page moved: a jump back
+// to the top skips the screen entirely, so an observer would never see those blocks leave downwards
+const belowScreenChecks = new Set<() => void>();
+let checkFrame = 0;
+function checkAllBelowScreen() {
+  if (checkFrame) return;
+  checkFrame = requestAnimationFrame(() => {
+    checkFrame = 0;
+    belowScreenChecks.forEach(check => check());
+  });
+}
+
+function watchBelowScreen(check: () => void) {
+  if (belowScreenChecks.size === 0) window.addEventListener('scroll', checkAllBelowScreen, { passive: true });
+  belowScreenChecks.add(check);
+  return () => {
+    belowScreenChecks.delete(check);
+    if (belowScreenChecks.size === 0) window.removeEventListener('scroll', checkAllBelowScreen);
+  };
+}
+
+/**
+ * True once the element has come up into view, and false again once it is wholly below the screen: going back up and
+ * scrolling down again plays its entrance anew. Scrolling past it upwards keeps it shown, so nothing vanishes in view.
+ */
 export function useSeen<T extends HTMLElement>(margin = '0px 0px -12% 0px') {
   const ref = useRef<T>(null);
   const [isSeen, setIsSeen] = useState(false);
@@ -12,14 +36,17 @@ export function useSeen<T extends HTMLElement>(margin = '0px 0px -12% 0px') {
       setIsSeen(true);
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsSeen(true);
-        observer.disconnect();
-      }
+    const show = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setIsSeen(true);
     }, { rootMargin: margin });
-    observer.observe(element);
-    return () => observer.disconnect();
+    show.observe(element);
+    const stopWatching = watchBelowScreen(() => {
+      if (element.getBoundingClientRect().top > window.innerHeight) setIsSeen(false);
+    });
+    return () => {
+      show.disconnect();
+      stopWatching();
+    };
   }, [margin]);
   return [ref, isSeen] as const;
 }
