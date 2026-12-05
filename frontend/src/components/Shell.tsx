@@ -164,7 +164,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'nav-link relative flex items-center justify-between py-[7px] no-underline text-[15px] rounded-[2px] transition-colors',
-                  isActive ? 'text-fg font-semibold before:absolute before:-left-6 before:inset-y-[3px] before:w-[3px] before:bg-fg' : 'text-fg-2 hover:text-fg'
+                  isActive ? 'text-fg font-semibold before:absolute before:-inset-x-6 before:inset-y-0 before:-z-10 before:bg-white/[0.09] before:shadow-[inset_3px_0_0_var(--fg)]' : 'text-fg-2 hover:text-fg'
                 )}
               >
                 {item.label}

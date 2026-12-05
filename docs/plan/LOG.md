@@ -167,3 +167,9 @@ caught that tying it to the dev profile was unsafe: dev is also the default prof
 lists every QA scenario of the xlsx per role with the test that covers it (names checked against the code) or
 the check by hand. The xlsx: US1, US4 and US23 Done, the scenario results of US1-US10 filled, three Change Log
 rows; sprint docs and the defence document follow. Left for US21: the run with a real SDU account and the rehearsal.
+
+**05.12.26: lighter night and a band for the current page (PRs #70, #71).** The owner wanted the main area of the dark
+theme a shade lighter (`--bg` #0d121c → #111725, its hover, line and skeleton colours moved with it, every text colour
+still at least 4.7:1) and said the small blue square on the current nav item looked like an AI badge. From four
+variants they chose a faint band across the sidebar with a 3 px text-coloured bar on its edge. #70 had lightened the
+light paper by mistake; #71 puts it back to #f6f4ef.
