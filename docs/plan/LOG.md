@@ -158,3 +158,7 @@ the account and every row about the student in one transaction, then revokes the
 (D19 changed: the advisor's follow-ups go too). Found on the way: a token of a deleted account made every request
 a 500; it is now a 401, and tokens carry the account id so a new account under the same username does not
 inherit them.
+
+**05.12.26: OpenAPI (US1).** The last deferred test script of US1: springdoc 3.1.1 (built on Spring Boot 4.1)
+serves Swagger UI and the OpenAPI JSON in the dev profile only (56 paths, bearer Authorize); off by default, so
+production serves neither. A test checks both cases.

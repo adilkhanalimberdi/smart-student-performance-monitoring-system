@@ -38,6 +38,13 @@ management:
     health:
       show-details: never
 
+# The API description and Swagger UI (US1) are off unless a profile turns them on: only dev does (D17)
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 app:
   ai:
     # Claude answers when it has a key (D29); the provider below answers when Claude is not configured or fails

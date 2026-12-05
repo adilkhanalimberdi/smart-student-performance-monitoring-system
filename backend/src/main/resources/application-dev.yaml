@@ -17,3 +17,10 @@ app:
     expiration:
       access-minutes: 30
       refresh-minutes: 43200
+
+# http://localhost:8080/api/v1/swagger-ui.html; sign in through POST /auth/login and use Authorize with the access token
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
