@@ -203,6 +203,12 @@ Deferred in US1. springdoc must support Spring Boot 4.1; adding it now is a depe
 value. Default: skip; the README API table stays the reference. If the owner wants it, add it in WP-6 behind a
 `dev` profile only.
 
+**Built 05.12.26** (the owner asked to finish every user story): springdoc-openapi 3.1.1, the line built on
+Spring Boot 4.1: `/api/v1/swagger-ui.html` and `/api/v1/v3/api-docs`, with the bearer scheme for Authorize. Not
+tied to the dev profile, which is also the default one: a deployment that missed `prod` would have published it.
+It is on only with `API_DOCS_ENABLED=true`, and only then are its paths open without a token. Tests check both
+cases, the off case under the dev profile.
+
 ## D18. Third-party skills and tool packs. Accepted
 
 The owner allowed installing skills from skills.sh, affaan-m/ecc and aitmpl.com. The global rules require

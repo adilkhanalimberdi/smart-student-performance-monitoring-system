@@ -39,6 +39,9 @@ public class SecurityConfig {
 	@Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000}")
 	private List<String> allowedOrigins;
 
+	@Value("${springdoc.api-docs.enabled:false}")
+	private boolean isApiDocsEnabled;
+
 	private final JwtFilter jwtFilter;
 	private final CustomUserDetailsService userDetailsService;
 	private final CustomAuthenticationEntryPoint authenticationEntryPoint;
@@ -54,15 +57,20 @@ public class SecurityConfig {
 				.sessionManagement(session -> session
 						.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
 				)
-				.authorizeHttpRequests(auth -> auth
-						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-						.requestMatchers("/error").permitAll()
-						.requestMatchers("/auth/**").permitAll()
-						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-						.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
-						.requestMatchers("/actuator/**").denyAll()
-						.anyRequest().authenticated()
-				)
+				.authorizeHttpRequests(auth -> {
+					auth
+							.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+							.requestMatchers("/error").permitAll()
+							.requestMatchers("/auth/**").permitAll()
+							.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+							.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
+							.requestMatchers("/actuator/**").denyAll();
+					// The API description is public only where it is switched on; elsewhere its paths need a token like any other
+					if (isApiDocsEnabled) {
+						auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+					}
+					auth.anyRequest().authenticated();
+				})
 				.exceptionHandling(exception -> exception
 						.authenticationEntryPoint(authenticationEntryPoint)
 						.accessDeniedHandler(accessDeniedHandler)
