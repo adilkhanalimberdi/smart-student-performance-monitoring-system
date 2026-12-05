@@ -135,9 +135,9 @@ The database schema is described in [docs/ERD.md](docs/ERD.md).
 
 ## API overview
 
-With the `dev` profile the backend serves the full description: Swagger UI at
-<http://localhost:8080/api/v1/swagger-ui.html> (sign in with `POST /auth/login`, then **Authorize** with the access
-token) and OpenAPI JSON at `/api/v1/v3/api-docs`. Production does not serve them.
+With `API_DOCS_ENABLED=true` (for local runs; off by default, whatever the profile) the backend serves the full
+description: Swagger UI at <http://localhost:8080/api/v1/swagger-ui.html> (sign in with `POST /auth/login`, then
+**Authorize** with the access token) and OpenAPI JSON at `/api/v1/v3/api-docs`. Production does not set it.
 
 All paths are under `/api/v1`; responses are wrapped in `{ "success": true, "data": ... }`. Errors use one
 shape: `{ "statusCode", "message", "errors" (validation errors per field), "code", "details" }`, where `code` is
