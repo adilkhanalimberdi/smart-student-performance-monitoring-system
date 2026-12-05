@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -142,6 +143,16 @@ public class SduAuthServiceImpl implements SduAuthService {
 		connection.setStatus(SduConnectionStatus.REVOKED);
 		sduConnectionRepository.save(connection);
 		log.info("Student {} disconnected SDU", studentId);
+	}
+
+	@Override
+	@Async
+	public void revokeInBackground(String accessTokenEnc) {
+		try {
+			sduApiClient.revoke(tokenCipher.decrypt(accessTokenEnc));
+		} catch (RuntimeException e) {
+			log.warn("Could not revoke the SDU token of a deleted account: {}", e.getMessage());
+		}
 	}
 
 	private SduAuthAttempt consumeAttempt(String state, String browserBinding) {

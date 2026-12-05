@@ -41,6 +41,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -141,12 +142,13 @@ public class SduSyncServiceImpl implements SduSyncService {
 	}
 
 	@Override
-	public void runWithoutSync(UUID studentId, Runnable action) {
+	public <T> T runWithoutSync(UUID studentId, Supplier<T> action) {
 		if (!inProgress.add(studentId)) {
-			throw new SduConnectionException(HttpStatus.CONFLICT, "sync_in_progress", "A sync is running; try again in a minute");
+			throw new SduConnectionException(HttpStatus.CONFLICT, "sync_in_progress",
+					"Your data is being synced or changed right now; try again in a minute");
 		}
 		try {
-			action.run();
+			return action.get();
 		} finally {
 			inProgress.remove(studentId);
 		}

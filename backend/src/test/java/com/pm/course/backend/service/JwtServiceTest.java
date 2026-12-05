@@ -59,6 +59,14 @@ class JwtServiceTest {
 	}
 
 	@Test
+	void isTokenValid_forAnotherAccountUnderTheSameUsername_returnsFalse() {
+		String token = jwtService.generateToken(user);
+
+		assertThat(jwtService.isTokenValid(token, "student_alex", user.getId())).isTrue();
+		assertThat(jwtService.isTokenValid(token, "student_alex", UUID.randomUUID())).isFalse();
+	}
+
+	@Test
 	void extractClaims_containsRoleClaim() {
 		String token = jwtService.generateToken(user);
 

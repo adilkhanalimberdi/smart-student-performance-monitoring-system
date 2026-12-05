@@ -153,7 +153,8 @@ browser bar (`theme-color`, set from the chosen app theme) use it too. The dark 
 **05.12.26: delete my data (US4, WP-6.1).** A comparison of the user stories with the code found every "(Fail)"
 test script of the xlsx covered by a passing test (the mark names a negative scenario); what was really left:
 delete my data (US4), OpenAPI (US1), the regression checklist, docs and rehearsal (US21) and the real-data checks
-(US7, US9). Delete my data is built: Settings → Delete my data, confirmed by typing DELETE; the server revokes
-the SDU token, then deletes the account and every row about the student in one transaction (D19 changed: the
-advisor's follow-ups go too). Found on the way: a token of a deleted account made every request a 500; it is now
-a 401.
+(US7, US9). Delete my data is built: Settings → Delete my data, confirmed by typing DELETE; the server deletes
+the account and every row about the student in one transaction, then revokes the SDU token in the background
+(D19 changed: the advisor's follow-ups go too). Found on the way: a token of a deleted account made every request
+a 500; it is now a 401, and tokens carry the account id so a new account under the same username does not
+inherit them.

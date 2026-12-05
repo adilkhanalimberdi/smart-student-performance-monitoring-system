@@ -1,6 +1,7 @@
 package com.pm.course.backend.service.impl;
 
 import com.pm.course.backend.exception.ResourceNotFoundException;
+import com.pm.course.backend.model.entity.SduConnection;
 import com.pm.course.backend.model.entity.User;
 import com.pm.course.backend.model.enums.UserRole;
 import com.pm.course.backend.repository.AcademicAlertRepository;
@@ -11,6 +12,7 @@ import com.pm.course.backend.repository.AiInsightRepository;
 import com.pm.course.backend.repository.InterventionRepository;
 import com.pm.course.backend.repository.RefreshTokenRepository;
 import com.pm.course.backend.repository.RiskScoreSnapshotRepository;
+import com.pm.course.backend.repository.SduConnectionRepository;
 import com.pm.course.backend.repository.StudentProfileRepository;
 import com.pm.course.backend.repository.UserRepository;
 import com.pm.course.backend.service.SduAuthService;
@@ -33,6 +35,7 @@ public class StudentDataDeletionServiceImpl implements StudentDataDeletionServic
 	private final SduSyncService sduSyncService;
 	private final UserRepository userRepository;
 	private final StudentProfileRepository studentProfileRepository;
+	private final SduConnectionRepository sduConnectionRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final RiskScoreSnapshotRepository riskScoreSnapshotRepository;
 	private final AcademicAlertRepository academicAlertRepository;
@@ -53,15 +56,26 @@ public class StudentDataDeletionServiceImpl implements StudentDataDeletionServic
 		if (student.getSduStudentId() == null) {
 			throw new IllegalStateException("The demo account is shared and cannot be deleted.");
 		}
-		sduSyncService.runWithoutSync(studentId, () -> {
-			// Revoked at SDU before anything local goes, outside the transaction: it is a network call
-			sduAuthService.disconnect(studentId);
-			transactionTemplate.executeWithoutResult(status -> deleteRows(studentId));
-		});
+		String accessTokenEnc = sduSyncService.runWithoutSync(studentId,
+				() -> transactionTemplate.execute(status -> deleteRows(studentId)));
 		log.info("Student {} deleted their account and data", studentId);
+		// After the commit and off the request: SDU may be slow, and a failed deletion must not leave SDU disconnected
+		if (accessTokenEnc != null) {
+			sduAuthService.revokeInBackground(accessTokenEnc);
+		}
 	}
 
-	private void deleteRows(UUID studentId) {
+	/** Deletes every row about the student in one transaction and returns their SDU token (encrypted), if any. */
+	private String deleteRows(UUID studentId) {
+		// Locked first: a background insert about the student (an assistant answer, an insight) waits for this
+		// transaction and then fails on the missing user, instead of slipping in between the deletes below
+		userRepository.findForUpdateById(studentId).orElseThrow(() -> new ResourceNotFoundException("Student not found."));
+		SduConnection connection = sduConnectionRepository.findById(studentId).orElse(null);
+		String accessTokenEnc = connection != null ? connection.getAccessTokenEnc() : null;
+		if (connection != null) {
+			// Deleted here, not by the cascade: once loaded, it must not point at a removed user at the flush
+			sduConnectionRepository.delete(connection);
+		}
 		refreshTokenRepository.deleteAllByUserId(studentId);
 		riskScoreSnapshotRepository.deleteAllByUserId(studentId);
 		academicAlertRepository.deleteAllAboutStudent(studentId);
@@ -71,9 +85,10 @@ public class StudentDataDeletionServiceImpl implements StudentDataDeletionServic
 		aiDailyUsageRepository.deleteAllByUserId(studentId);
 		aiConsentRepository.deleteById(studentId);
 		studentProfileRepository.deleteById(studentId);
-		// The SDU connection, login codes, sync state and synced grades, absences, schedule, study plan and transcript
+		// The SDU login codes, sync state and synced grades, absences, schedule, study plan and transcript
 		// reference the user with ON DELETE CASCADE (V4, V7) and go with this row
 		userRepository.deleteById(studentId);
+		return accessTokenEnc;
 	}
 
 }
