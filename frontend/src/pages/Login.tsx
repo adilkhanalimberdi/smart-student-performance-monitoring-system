@@ -8,6 +8,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { cn } from '../utils/cn';
 import { scrollPageTo } from '../utils/smoothScroll';
+import { TrendField } from './landing/TrendField';
 
 // Below the fold, so the form does not wait for it on a slow connection
 const Landing = lazy(() => import('./Landing'));
@@ -63,6 +64,7 @@ export function LoginLayout({ dark, onToggleDark, children, landing }: {
 }) {
   return (
     <div className={cn('bg-bg text-fg', landing && 'landing-page')}>
+      {landing && <TrendField />}
       <div className="min-h-[100svh] flex flex-col">
         <header className="flex items-center justify-between px-5 sm:px-10 lg:px-14 py-5 max-w-[1320px] w-full mx-auto">
           <span className="inline-flex items-center gap-2.5 font-display font-bold text-xl tracking-[-0.02em]"><Mark />SPMS</span>

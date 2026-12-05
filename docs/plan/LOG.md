@@ -187,3 +187,6 @@ scrolls on into how SPMS works, who it is for, data handling and FAQ, with a scr
 **05.12.26: a livelier landing (PR #77).** The owner found the landing too strict: framed, working demos (schedule,
 Telegram, assistant, risk chart), words and blocks coming in as you scroll, light behind, slow soft wheel scrolling (D36).
 The risk chart's tooltip is compact on phones.
+
+**05.12.26: the landing's own backdrop (PR #78).** Chart lines with travelling light instead of a grid, figures drifting in
+the margins, outlined step numbers, rings in the closing panel; FAQ full width beside its heading (D36).
