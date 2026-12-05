@@ -4,7 +4,7 @@ import { Sparkles } from 'lucide-react';
 import {
   ErrorBox, FirstSyncNotice, SduConnectionBanner, RefreshButton, TableSkeleton, AiPrivacyNote, LimitTrack,
   RiskEquation, RiskScale, Figure, FigureRow, Section, SectionLink, TrendChart, TopLine, SduState, RiskIndicator,
-  SduUnavailable, SduNotReady, EmptyState, SduSyncSummary,
+  SduUnavailable, SduNotReady, EmptyState, SduSyncSummary, CourseRisk, AbsenceMarks,
 } from '../../components';
 import type { CourseRef, CourseStatus, StudentDashboard, ScheduleEntry } from '../../types';
 import { studentService } from '../../service';
@@ -13,7 +13,7 @@ import {
   toRiskLevel, useLoad, useManualSync, sduPending, sduFailed, sduUsable, sduDatasetReady, riskDataAsOf, FROM_APP,
   needsSduSignIn,
 } from '../../utils';
-import { fmtDateTime, fmtGpa, fmtGrade, fmtNum, fmtShortDate, termLabel } from '../../utils/format';
+import { fmtDateTime, fmtGpa, fmtGrade, fmtNum, termLabel } from '../../utils/format';
 import { absenceLimits, attentionReason, coursesNeedingAttention, riskSentence } from '../../utils/riskText';
 import { courseTitle, lessonLabel, nextClass } from '../../utils/schedule';
 import { courseUrl, paths } from '../../routes';
@@ -72,7 +72,7 @@ function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
   if (!isRiskKnown(dashboard)) {
     return (
       <section aria-labelledby="answer">
-        <h1 id="answer" className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[900px]">
+        <h1 id="answer" className="m-0 font-display font-medium text-[28px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] max-w-[900px]">
           Not enough data from SDU yet.
         </h1>
         <p className="m-0 mt-3 text-[17px] text-fg-2 max-w-[640px]">{unknownReason(dashboard)}</p>
@@ -84,7 +84,7 @@ function RiskAnswer({ dashboard, isChatEnabled, onRefresh, isRefreshing }: {
   const score = Number(student.riskScore);
   return (
     <section aria-labelledby="answer">
-      <h1 id="answer" className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[920px] text-balance">
+      <h1 id="answer" className="m-0 font-display font-medium text-[28px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] max-w-[920px] text-balance">
         {name ? `${name}, your` : 'Your'} risk is <span className="text-accent">{Math.round(score)}</span>.{' '}
         {riskSentence(student.riskLevel, drivers)}
       </h1>
@@ -120,11 +120,11 @@ function KeyFigures({ dashboard, schedule }: { dashboard: StudentDashboard; sche
         value={next ? next.start : '—'}
         sub={next ? <Link to={paths.schedule} className="text-fg-2 no-underline hover:underline">{nextDetails}</Link> : 'No classes in the timetable'}
       />
-      <Figure label="Cumulative GPA" value={fmtGpa(student.cumulativeGpa)} sub={student.cumulativeGpa != null ? 'from the transcript' : 'SDU has not sent the transcript yet'} />
+      <Figure label="Cumulative GPA" value={fmtGpa(student.cumulativeGpa)} sub={student.cumulativeGpa == null ? 'SDU has not sent the transcript yet' : undefined} />
       <Figure
         label="Credits"
         value={student.totalCredits != null ? fmtNum(student.totalCredits) : '—'}
-        sub={student.totalEcts != null ? `${fmtNum(student.totalEcts)} ECTS` : 'from the transcript'}
+        sub={student.totalEcts != null ? `${fmtNum(student.totalEcts)} ECTS` : undefined}
       />
     </FigureRow>
   );
@@ -140,14 +140,14 @@ function sortForHome(courses: CourseStatus[]): CourseStatus[] {
     || a.lesson.localeCompare(b.lesson));
 }
 
-/** "54" with "in progress", "90" with "A-", or just "no grade yet": half empty is normal during a term. */
+/** "54" during the term, "90 A-" once the letter is final, or just "no grade yet": half empty is normal mid-term. */
 function GradeValue({ grade, letter }: { grade: number | null; letter: string | null }) {
-  const isInProgress = !letter || letter.toUpperCase() === 'IP';
+  const isFinal = Boolean(letter) && letter!.toUpperCase() !== 'IP';
   if (grade == null) return <span className="text-[13px] text-fg-3 whitespace-nowrap">no grade yet</span>;
   return (
     <span className="whitespace-nowrap">
-      <span className="font-display font-medium text-[22px] leading-none">{fmtGrade(grade)}</span>
-      <span className="ml-1.5 text-xs text-fg-3">{isInProgress ? 'in progress' : letter}</span>
+      <span className="text-[17px] tabular-nums">{fmtGrade(grade)}</span>
+      {isFinal && <span className="ml-1.5 text-[13px] text-fg-2">{letter}</span>}
     </span>
   );
 }
@@ -183,7 +183,7 @@ function TermCourses({ dashboard, courseLink = courseUrl, onRetry, isRetrying }:
           <thead>
             <tr>
               {['Course', 'Grade', 'Absences', 'Credits', 'Course risk'].map(head => (
-                <th key={head} className="py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line">{head}</th>
+                <th key={head} className="py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line">{head}</th>
               ))}
             </tr>
           </thead>
@@ -196,7 +196,7 @@ function TermCourses({ dashboard, courseLink = courseUrl, onRetry, isRetrying }:
                 <td className="py-4 pr-5"><GradeValue grade={course.grade} letter={course.letterGrade} /></td>
                 <td className="py-4 pr-5"><LimitTrack value={course.absencePercent} warn={warn} crit={crit} /></td>
                 <td className="py-4 pr-5 tabular-nums">{fmtNum(course.credits)}</td>
-                <td className="py-4">{hasNoData(course) ? <span className="text-fg-3">—</span> : <RiskIndicator level={toRiskLevel(course.riskLevel)} />}</td>
+                <td className="py-4">{hasNoData(course) ? <span className="text-fg-3">—</span> : <CourseRisk level={course.riskLevel} />}</td>
               </tr>
             ))}
           </tbody>
@@ -207,7 +207,7 @@ function TermCourses({ dashboard, courseLink = courseUrl, onRetry, isRetrying }:
               <Link to={link(course)} state={FROM_APP} className="block -mx-2 px-2 py-4 no-underline text-fg hover:bg-soft transition-colors">
                 <div className="flex items-start justify-between gap-3">
                   <span className="font-medium">{course.lesson}</span>
-                  {!hasNoData(course) && <RiskIndicator level={toRiskLevel(course.riskLevel)} className="text-[13px] shrink-0" />}
+                  {!hasNoData(course) && <CourseRisk level={course.riskLevel} className="text-[13px] shrink-0" />}
                 </div>
                 <div className="mt-2.5 grid grid-cols-[auto_1fr] items-center gap-x-5">
                   <GradeValue grade={course.grade} letter={course.letterGrade} />
@@ -218,9 +218,7 @@ function TermCourses({ dashboard, courseLink = courseUrl, onRetry, isRetrying }:
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-3 text-[13px] text-fg-3">
-          Absences are the share of classes missed. Thin mark: warning at {fmtNum(warn)}%. Thick mark: the limit at {fmtNum(crit)}%.
-        </p>
+        <AbsenceMarks warn={warn} crit={crit} />
       </>
     );
   }
@@ -272,14 +270,9 @@ export function NeedsAttention({ dashboard, courseLink = courseUrl }: { dashboar
 export function RiskOverTime({ dashboard, className }: { dashboard: StudentDashboard; className?: string }) {
   const points = dashboard.riskHistory;
   if (points.length < 2) return null;
-  const first = points[0];
-  const last = points[points.length - 1];
+  // Each point's score and date are in the chart's tooltip, so the heading carries no summary of its own
   return (
-    <Section
-      title="Risk over time"
-      className={className}
-      aside={`${Math.round(first.score)} on ${fmtShortDate(first.computedAt)} → ${Math.round(last.score)} on ${fmtShortDate(last.computedAt)}`}
-    >
+    <Section title="Risk over time" className={className}>
       <TrendChart points={points} levels={dashboard.riskLevels} />
     </Section>
   );

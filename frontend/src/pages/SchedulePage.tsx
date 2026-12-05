@@ -57,7 +57,7 @@ function todayNumber(): number {
   return day === 0 ? 7 : day;
 }
 
-const HEAD = 'py-3 pr-4 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line';
+const HEAD = 'py-3 pr-4 text-left text-[13px] font-medium text-fg-3 border-b border-line';
 
 // A course under the pointer glows in the accent everywhere it appears: its classes in the grid and its row in the list
 const LIT = 'bg-accent-soft shadow-[0_0_0_1px_color-mix(in_oklab,var(--accent)_45%,transparent),0_0_8px_-3px_color-mix(in_oklab,var(--accent)_40%,transparent)]';

@@ -11,9 +11,9 @@ import { Skeleton } from './skeleton';
 // The formula's defaults, for a server that does not send its levels yet (V12 and older)
 const DEFAULT_LEVELS: RiskLevels = { medium: 30, high: 60 };
 
-/** Small caps label over a figure or a column. */
+/** A quiet label over a figure or a column. */
 export function Kicker({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('text-xs font-medium uppercase tracking-[0.08em] text-fg-3', className)}>{children}</div>;
+  return <div className={cn('text-[13px] font-medium text-fg-2', className)}>{children}</div>;
 }
 
 /**
@@ -62,8 +62,8 @@ export function Figure({ label, value, sub, className }: {
   return (
     <div className={className}>
       <Kicker>{label}</Kicker>
-      <div className="mt-2 font-display font-medium text-[34px] sm:text-[40px] leading-[1.1] tracking-[-0.03em] text-fg">{value}</div>
-      {sub && <div className="text-sm text-fg-2">{sub}</div>}
+      <div className="mt-1.5 font-display font-light text-[28px] sm:text-[32px] leading-[1.15] tracking-[-0.02em] text-fg">{value}</div>
+      {sub && <div className="mt-0.5 text-sm text-fg-2">{sub}</div>}
     </div>
   );
 }
@@ -92,18 +92,18 @@ export function RiskEquation({ drivers, score, level, className }: {
     <div className={cn('flex flex-wrap items-end gap-x-5 gap-y-4', className)}>
       {parts.map((part, index) => (
         <React.Fragment key={part.metric}>
-          {index > 0 && <span className="order-2 sm:order-none font-display text-[32px] sm:text-[44px] leading-none text-fg-3 pb-[46px]">+</span>}
+          {index > 0 && <span className="hidden sm:block font-display font-extralight text-[26px] sm:text-[32px] leading-none text-fg-3 pb-[44px]">+</span>}
           <div className="order-2 sm:order-none min-w-0">
-            <div className="font-display font-medium text-[44px] sm:text-[64px] leading-[0.9] tracking-[-0.04em] text-fg"><CountUp text={part.points} /></div>
+            <div className="font-display font-light text-[34px] sm:text-[44px] leading-[0.95] tracking-[-0.02em] text-fg"><CountUp text={part.points} /></div>
             <div className="mt-2.5 text-[13px] text-fg-2 leading-snug max-w-[180px]">
               {part.label}<br /><span className="text-fg-3">{part.detail}</span>
             </div>
           </div>
         </React.Fragment>
       ))}
-      {parts.length > 0 && <span className="hidden sm:block font-display text-[44px] leading-none text-fg-3 pb-[46px]">=</span>}
+      {parts.length > 0 && <span className="hidden sm:block font-display font-extralight text-[32px] leading-none text-fg-3 pb-[44px]">=</span>}
       <div className="order-1 sm:order-none basis-full sm:basis-auto">
-        <div className="font-display font-medium text-[80px] sm:text-[120px] leading-[0.85] tracking-[-0.04em] text-fg">
+        <div className="font-display font-light text-[60px] sm:text-[76px] leading-[0.9] tracking-[-0.03em] text-fg">
           <CountUp text={String(total)} /><span className="sr-only"> out of 100</span>
         </div>
         <div className="mt-2.5 flex items-center gap-2 text-[13px] text-fg-2">

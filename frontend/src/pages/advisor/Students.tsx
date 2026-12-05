@@ -12,7 +12,7 @@ import { advisorStudentUrl } from '../../routes';
 
 const LEVELS = [['', 'All'], ['HIGH', 'High'], ['MEDIUM', 'Medium'], ['LOW', 'Low']] as const;
 const HEADERS = ['Student', 'Risk', 'Main factor', 'Trend', 'GPA', 'Follow-ups', 'Data'];
-const HEAD = 'py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line whitespace-nowrap';
+const HEAD = 'py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line whitespace-nowrap';
 const TREND: Record<string, { symbol: string; label: string; className: string }> = {
   RISING: { symbol: '↑', label: 'Rising', className: 'text-risk-high' },
   FALLING: { symbol: '↓', label: 'Falling', className: 'text-risk-low' },
