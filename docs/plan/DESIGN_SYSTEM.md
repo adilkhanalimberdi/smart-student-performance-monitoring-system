@@ -69,7 +69,7 @@ IBM Plex Mono 400/500. All OFL. Google Fonts and Inter are removed.
 
 | Role | Font | Size / line | Weight | Where |
 |---|---|---|---|---|
-| Headline | Bricolage | 44/1.05 (phone 30) | 600, -0.03em | the answer sentence, a person's name |
+| Headline | Bricolage | 36/1.05 (phone 28), the same on every page | 600, -0.03em | the answer sentence, a person's name |
 | Total | Bricolage | 120/0.9 (phone 80) | 500, -0.04em | the score in the equation |
 | Figure | Bricolage | 64 (parts), 40 (stats) | 500 | equation parts, GPA, credits, next class |
 | Section | Bricolage | 24/1.2 | 600, -0.02em | section headings above a 2 px rule |
@@ -86,6 +86,8 @@ All numbers use `font-variant-numeric: tabular-nums`. Plex Mono is never used fo
 - 4 px base: 4, 8, 12, 16, 24, 32, 40, 56. Sections are 56 apart on desktop, 40 on phone.
 - **Desktop (≥ 1024):** text sidebar 232 px (mark, nav with counts, the user at the bottom), content up to 1180 px with 56 px side padding.
   A top line on every page: context on the left (term and program, or the breadcrumb), the data state on the right ("Synced with SDU 2 h ago").
+  That is the only place the sync time appears (05.12.26: the owner found it repeated three times per page); a page adds a line
+  below only when part of a sync failed. No green dot for a fine state, only the amber one when the student must act.
 - **Tablet (768-1023):** sidebar collapses to the mark and icons.
 - **Phone (< 768):** top bar with the mark, page title and the data dot; a bottom tab bar with the role's main items (student: Home,
   Courses, Schedule, Record, Assistant; advisor: Students, Follow-ups, Notifications); Settings and Notifications in the top bar menu.

@@ -8,7 +8,7 @@ export function NotFound() {
   return (
     <div>
       <TopLine>Not found</TopLine>
-      <h1 className="m-0 font-display font-semibold text-[30px] sm:text-[44px] leading-[1.05] tracking-[-0.03em] max-w-[760px] text-balance">
+      <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[760px] text-balance">
         There is no page at this address.
       </h1>
       <p className="m-0 mt-3 text-[17px] text-fg-2 max-w-[640px]">

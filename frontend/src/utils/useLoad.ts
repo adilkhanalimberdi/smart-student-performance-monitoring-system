@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
 /**
- * Loads data on mount and whenever `deps` change; `reload` keeps old data visible while refetching.
+ * Loads data on mount and whenever `deps` change; `reload` keeps old data visible while refetching. With `isEnabled` false
+ * it waits (still loading) until what the loader needs is known, so it never shows data for the wrong request first.
  */
-export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
+export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = [], isEnabled = true) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -12,6 +13,7 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const depsKey = JSON.stringify(deps);
 
   useEffect(() => {
+    if (!isEnabled) return;
     let ignore = false;
     runLoader()
       .then(result => {
@@ -29,7 +31,7 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
     return () => {
       ignore = true;
     };
-  }, [depsKey, version]);
+  }, [depsKey, version, isEnabled]);
 
   const reload = useCallback(() => {
     setLoading(true);

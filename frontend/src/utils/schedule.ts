@@ -64,9 +64,39 @@ export function placeOf(entry: ScheduleEntry): string {
   return [entry.room, entry.building].filter(Boolean).join(', ') || '—';
 }
 
+// SDU appends the hours and credits to a course name: "Law (2+1+0) [3cr / 5ECTS]"
+const HOURS_SUFFIX = /\s*\(\d+\+\d+\+\d+\)/g;
+const CREDITS_SUFFIX = /\s*\[[^\]]*\]/g;
+
+/** A course name without SDU's hours and credits: "Law (2+1+0) [3cr / 5ECTS]" -> "Law". */
+export function courseTitle(name: string | null): string | null {
+  const title = name?.replace(HOURS_SUFFIX, '').replace(CREDITS_SUFFIX, '').trim();
+  return title || null;
+}
+
+// SDU's class types: N is a lecture, P a practice, L a lab
+const LESSON_TYPES: Record<string, string> = { N: 'Lecture', P: 'Practice', L: 'Lab' };
+
+const LESSON_ORDER = ['Lecture', 'Practice', 'Lab'];
+
+/** Lectures first, then practices and labs, each by section. */
+function byLessonOrder(a: string, b: string): number {
+  const rank = (label: string) => {
+    const index = LESSON_ORDER.indexOf(label.split(' ')[0]);
+    return index === -1 ? LESSON_ORDER.length : index;
+  };
+  return rank(a) - rank(b) || a.localeCompare(b);
+}
+
+/** The class type with its section, as a student knows their group: "Lecture 01", "Practice 06". */
+export function lessonLabel(entry: Pick<ScheduleEntry, 'lessonType' | 'section'>): string {
+  const type = entry.lessonType?.trim();
+  return [type ? LESSON_TYPES[type.toUpperCase()] ?? type : null, entry.section?.trim()].filter(Boolean).join(' ');
+}
+
 /** The page's answer: "Next: Physics, today at 14:00 in F-204." */
 export function nextClassSentence(next: NextClass): string {
-  const name = next.entry.courseName || next.entry.courseCode || 'a class';
+  const name = courseTitle(next.entry.courseName) || next.entry.courseCode || 'a class';
   const when = next.when === 'Today' || next.when === 'Tomorrow' ? next.when.toLowerCase() : `on ${next.when}`;
   const place = placeOf(next.entry);
   const where = place === 'Online' ? ', online' : place === '—' ? '' : ` in ${place}`;
@@ -96,21 +126,27 @@ export function countOf(count: number, singular: string, plural = `${singular}s`
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-export interface ScheduleCourse { code: string; name: string | null; types: string[]; teachers: string[]; weekly: number }
+export interface ScheduleCourse { code: string; name: string | null; groups: string[]; teachers: string[]; weekly: number }
 
-/** The courses behind the timetable, by code: class types, classes a week and teachers. */
+/** The key that ties a class to its course, in the grid and in the course list. */
+export function courseKey(entry: ScheduleEntry): string {
+  return entry.courseCode || entry.courseName || '—';
+}
+
+/** The courses behind the timetable, by code: class types with sections, classes a week and teachers. */
 export function coursesOf(entries: ScheduleEntry[]): ScheduleCourse[] {
-  const byCourse = new Map<string, { code: string; name: string | null; types: Set<string>; teachers: Set<string>; weekly: number }>();
+  const byCourse = new Map<string, { code: string; name: string | null; groups: Set<string>; teachers: Set<string>; weekly: number }>();
   entries.forEach(e => {
-    const code = e.courseCode || e.courseName || '—';
-    const course = byCourse.get(code) || { code, name: e.courseName, types: new Set<string>(), teachers: new Set<string>(), weekly: 0 };
-    if (e.lessonType) course.types.add(e.lessonType);
+    const code = courseKey(e);
+    const course = byCourse.get(code) || { code, name: courseTitle(e.courseName), groups: new Set<string>(), teachers: new Set<string>(), weekly: 0 };
+    const group = lessonLabel(e);
+    if (group) course.groups.add(group);
     if (e.teacher) course.teachers.add(e.teacher);
     course.weekly += 1;
     byCourse.set(code, course);
   });
   return [...byCourse.values()]
-    .map(c => ({ ...c, types: [...c.types], teachers: [...c.teachers] }))
+    .map(c => ({ ...c, groups: [...c.groups].sort(byLessonOrder), teachers: [...c.teachers] }))
     .sort((a, b) => a.code.localeCompare(b.code));
 }
 
