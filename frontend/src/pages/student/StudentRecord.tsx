@@ -212,8 +212,8 @@ export function StudentRecord() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'plan' ? 'Study plan' : 'Transcript';
   const setTab = (next: string) => setParams(next === 'Study plan' ? { tab: 'plan' } : {}, { replace: true });
-  const transcript = useLoad(() => studentService.getTranscript());
-  const curriculum = useLoad(() => studentService.getCurriculum());
+  const transcript = useLoad(() => studentService.getTranscript(), [], { cacheAs: 'student-transcript' });
+  const curriculum = useLoad(() => studentService.getCurriculum(), [], { cacheAs: 'student-curriculum' });
   const isTranscript = tab === 'Transcript';
   const active = isTranscript ? transcript : curriculum;
 

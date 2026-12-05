@@ -402,3 +402,11 @@ IBM Plex Sans, IBM Plex Mono; OFL), so Google Fonts leaves the CSP. The look of 
 The role comes from the token, so it is not repeated in the path: `/`, `/courses`, `/students/:id`, `/follow-ups`, `/staff`, ...
 (table in DESIGN_SYSTEM.md §9). Every old path redirects to the new one with its query, so bookmarks and links in alerts keep working.
 `/students` shows the advisor's caseload to an advisor and the management list to an admin.
+
+## D34. Remembered answers in memory, always refreshed. Accepted (owner, 05.12.26)
+
+The owner found pages slow to open. The server answers in milliseconds; the wait was every page asking for all its data again
+behind skeletons. `useLoad` with `cacheAs` keeps the last answer of a request in this tab's memory: a page opened again shows it
+at once and asks the server straight away, so old data never stays. Nothing goes to localStorage or IndexedDB (the owner did not
+want old data shown, and personal data stays off the disk); sign-in and sign-out empty it. After sign-in the role's page chunks
+are fetched while the browser is idle, so the first visit to a page does not wait for its code either.
