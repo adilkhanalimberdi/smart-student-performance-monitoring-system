@@ -164,7 +164,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'nav-link relative flex items-center justify-between py-[7px] no-underline text-[15px] rounded-[2px] transition-colors',
-                  isActive ? 'text-fg font-semibold before:absolute before:-left-3.5 before:top-1/2 before:-mt-[3px] before:w-1.5 before:h-1.5 before:rounded-[1px] before:bg-accent' : 'text-fg-2 hover:text-fg'
+                  isActive ? 'text-fg font-semibold before:absolute before:-left-6 before:inset-y-[3px] before:w-[3px] before:bg-fg' : 'text-fg-2 hover:text-fg'
                 )}
               >
                 {item.label}
@@ -241,7 +241,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
               aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'nav-link relative flex-1 flex flex-col items-center gap-1 pt-2 pb-2 text-[11px] no-underline transition-colors',
-                isActive ? 'text-fg font-semibold after:absolute after:top-0 after:inset-x-4 after:h-0.5 after:bg-accent' : 'text-fg-3'
+                isActive ? 'text-fg font-semibold after:absolute after:top-0 after:inset-x-4 after:h-0.5 after:bg-fg' : 'text-fg-3'
               )}
             >
               <Icon size={20} aria-hidden />

@@ -38,23 +38,25 @@ against `--bg`, WCAG AA (4.5:1) for all text tokens.
 
 | Token | Light | Dark | Use | Contrast L / D |
 |---|---|---|---|---|
-| `--bg` | `#f6f4ef` | `#0d121c` | page: warm paper / night blue | |
-| `--fg` | `#18191e` | `#eceef3` | text, rules, primary button | 16.0 / 16.1 |
-| `--fg-2` | `#50525a` | `#a5abba` | secondary text | 7.1 / 8.2 |
-| `--fg-3` | `#62646c` | `#8a91a3` | labels, captions, axis ticks | 5.4 / 5.9 |
+| `--bg` | `#faf9f5` | `#0d121c` | page: warm paper (lightened 05.12.26) / night blue | |
+| `--fg` | `#18191e` | `#eceef3` | text, rules, primary button | 16.7 / 16.1 |
+| `--fg-2` | `#50525a` | `#a5abba` | secondary text | 7.4 / 8.2 |
+| `--fg-3` | `#62646c` | `#8a91a3` | labels, captions, axis ticks | 5.6 / 5.9 |
 | `--line` | `#e0ddd4` | `#222a3a` | row lines, track background | |
 | `--rule` | `#263848` | `#dfe3ec` | 2 px section rules, the risk line (steel blue in light) | |
 | `--soft` | `#ece9e1` | `#161d2b` | hover, notices | |
-| `--accent` | `#2a3cf4` | `#8f9bff` | position dot, active, links | 6.3 / 7.4 |
+| `--accent` | `#2a3cf4` | `#8f9bff` | position dot, links | 6.5 / 7.4 |
 | `--accent-soft` | `#e6e8f8` | `#1c2246` | AI insight block (use `--fg-2` there, not `--fg-3`) | |
-| `--low` | `#14744b` | `#5fd19d` | Low | 5.3 / 9.9 |
-| `--med` | `#985200` | `#f2ae4f` | Medium, warning | 5.4 / 9.8 |
-| `--high` | `#bf2f1a` | `#ff7d66` | High, over the limit, errors | 5.3 / 7.5 |
+| `--low` | `#14744b` | `#5fd19d` | Low | 5.5 / 9.9 |
+| `--med` | `#985200` | `#f2ae4f` | Medium, warning | 5.6 / 9.8 |
+| `--high` | `#bf2f1a` | `#ff7d66` | High, over the limit, errors | 5.5 / 7.5 |
 
 **The frame.** The sidebar and the phone's top and tab bars sit on a dark panel in both themes (`.ink-panel`): steel blue
 `#2f4558` in the light theme, `#0a0e17` in the dark one, with their own text colours (all at least 4.6:1 on the panel and its hover colour). The
 owner chose it on 05.12.26: first graphite from five variants, then a muted blue from four, because a saturated navy did not
-suit the warm paper. The favicon and the phone browser bar (`theme-color`) use the same colour.
+suit the warm paper. The favicon and the phone browser bar (`theme-color`) use the same colour. The current page is marked by a
+3 px `--fg` bar on the sidebar's left edge (a 2 px bar across the top of a phone tab), not by an accent square: on 05.12.26 the owner
+found the blue square looked like an AI badge. The Assistant's conversation list marks the open one the same way.
 
 Text colours keep at least 4.6:1 on `--bg`, `--soft` and `--accent-soft` in both themes (Lighthouse, 04.12.26).
 

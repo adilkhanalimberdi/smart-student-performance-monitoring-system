@@ -14,7 +14,8 @@ The full system is `docs/plan/DESIGN_SYSTEM.md`; the product rules are `docs/pla
 - Rules, not cards: section heading in Bricolage 24 above a 2 px `--rule` line; rows separated by 1 px `--line`. A filled block
   only for the AI insight or one notice.
 - Numbers are display type: Bricolage, `tabular-nums`. Text is IBM Plex Sans 15. IBM Plex Mono only for codes, ids and dates.
-- One accent (`--accent`, ultramarine) for the user's position, the active item and links. Nothing else is blue.
+- One accent (`--accent`, ultramarine) for the user's position and links. Nothing else is blue. The current page or item is
+  marked by a thin `--fg` bar at its edge, never by an accent dot or square.
 - Fonts are self-hosted through `@fontsource`; never link a font, image or script from another host (CSP).
 - Radius 4 px, tags 2 px; no shadows; focus ring 2 px accent with 2 px offset.
 
