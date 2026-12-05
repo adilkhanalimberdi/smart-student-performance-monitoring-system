@@ -324,7 +324,7 @@ function Conversations({ studentId, initialQuestion, serviceName }: AssistantCha
                   aria-current={selected === item.id ? 'true' : undefined}
                   className={cn(
                     'relative flex-1 min-w-0 text-left py-2.5 pr-2 border-0 bg-transparent cursor-pointer font-inherit text-sm rounded-[2px]',
-                    selected === item.id ? 'text-fg font-semibold before:absolute before:-left-3.5 before:top-[17px] before:w-1.5 before:h-1.5 before:rounded-[1px] before:bg-accent' : 'text-fg-2 hover:text-fg'
+                    selected === item.id ? 'text-fg font-semibold before:absolute before:-left-3.5 before:inset-y-2.5 before:w-[3px] before:bg-fg' : 'text-fg-2 hover:text-fg'
                   )}
                 >
                   <span className="block truncate">{item.title}</span>
