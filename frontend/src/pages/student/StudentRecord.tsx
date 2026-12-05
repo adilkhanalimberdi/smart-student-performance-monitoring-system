@@ -15,7 +15,7 @@ import { cn } from '../../utils/cn';
 
 const TRANSCRIPT_HEADERS = ['Code', 'Course', 'Credits', 'ECTS', 'Grade', 'Letter', 'Points'];
 const PLAN_HEADERS = ['Code', 'Course', 'ECTS', 'Type', 'Status'];
-const HEAD = 'py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line';
+const HEAD = 'py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line';
 // Fixed widths, so the columns of every semester line up
 // Tables start at md (about 700px of content), where the course column keeps at least 180px
 const TRANSCRIPT_WIDTHS = ['w-[110px]', '', 'w-[80px]', 'w-[70px]', 'w-[75px]', 'w-[70px]', 'w-[70px]'];

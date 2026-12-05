@@ -25,7 +25,7 @@ What makes it ours, not a template:
 1. **Answer first.** One sentence, then the numbers that prove it, then the details.
 2. **Rules, not cards.** Sections are separated by a 2 px rule under the heading and 1 px lines between rows. A filled block is used
    only for one thing per page that is different in kind (the AI insight, a notice).
-3. **Numbers are display type.** Scores, GPA, credits, times and grades are set in Bricolage Grotesque with tabular figures.
+3. **Numbers are display type.** Scores, GPA, credits and times are set large and light (Onest 300), never bold.
 4. **Every scale shows its thresholds.** No bar without the marks that give it meaning.
 5. **Risk is never color alone:** word plus shape (Low ● circle, Medium ◆ diamond, High ▲ triangle) plus color.
 6. **Half empty must look intended.** During a term most courses have no grade; "—" with "in progress" is a normal state.
@@ -66,22 +66,24 @@ shadows, cards and accent light behind them, so they read as windows placed on t
 
 ## 4. Type
 
-Self-hosted (CSP: fonts from the site only), from `@fontsource`: Bricolage Grotesque variable, IBM Plex Sans 400/500/600,
-IBM Plex Mono 400/500. All OFL. Google Fonts and Inter are removed.
+Self-hosted (CSP: fonts from the site only), from `@fontsource`: Onest variable (full Cyrillic, Kazakh included), IBM Plex
+Mono 400/500, and Bricolage Grotesque variable for the landing only. All OFL. Google Fonts, Inter and IBM Plex Sans are removed.
 
 | Role | Font | Size / line | Weight | Where |
 |---|---|---|---|---|
-| Headline | Bricolage | 36/1.05 (phone 28), the same on every page | 600, -0.03em | the answer sentence, a person's name |
-| Total | Bricolage | 120/0.9 (phone 80) | 500, -0.04em | the score in the equation |
-| Figure | Bricolage | 64 (parts), 40 (stats) | 500 | equation parts, GPA, credits, next class |
-| Section | Bricolage | 24/1.2 | 600, -0.02em | section headings above a 2 px rule |
-| Grade | Bricolage | 22 | 500 | grades in tables |
-| Body | Plex Sans | 15/1.55 | 400 | text |
-| Small | Plex Sans | 13-14 | 400 | sub lines, notes |
-| Kicker | Plex Sans | 12-13, caps, 0.08em | 500 | labels over figures, table heads |
+| Headline | Onest | 34/1.15 (phone 28), the same on every page | 500, -0.02em | the answer sentence, a person's name |
+| Total | Onest | 76/0.9 (phone 60) | 300, -0.03em | the score in the equation |
+| Figure | Onest | 44 (parts), 32 (stats) | 300 | equation parts, GPA, credits, next class |
+| Section | Onest | 24/1.2 | 600, -0.02em | section headings above a 2 px rule |
+| Grade | Onest | 17 | 400 | grades in tables |
+| Body | Onest | 15/1.55 | 400 | text |
+| Small | Onest | 13-14 | 400 | sub lines, notes |
+| Label | Onest | 13, sentence case | 500 | labels over figures, table heads (no small caps: they read as noise) |
 | Code | Plex Mono | 12 | 400 | course codes, SDU id, dates in lists and chart axes |
 
-All numbers use `font-variant-numeric: tabular-nums`. Plex Mono is never used for values, only for identifiers and dates.
+Tables use `tabular-nums` so columns line up; elsewhere Onest's proportional digits read better ("11", not "1 1"). Plex
+Mono is never used for values, only for identifiers and dates. The landing under sign-in keeps Bricolage Grotesque for its
+headlines (`--font-brand`, D36); the app itself uses Onest only (D37).
 
 ## 5. Space and layout
 

@@ -81,24 +81,28 @@ export function SduConnectionBanner({ status }: { status: SduStatus | null | und
     return null;
   }
 
-  const message = sduUsable(status) && status.expiresSoon
-    ? `Your SDU access expires on ${fmtDateTime(status.expiresAt)}. Sign in again to keep data updating.`
+  const [title, message] = sduUsable(status) && status.expiresSoon
+    ? ['SDU access ends soon', `It expires on ${fmtDateTime(status.expiresAt)}. Sign in again to keep your data updating.`]
     : !status.status
-    ? 'Your account is not connected to SDU yet. Sign in with SDU to load your data.'
+    ? ['SDU is not connected', 'Sign in with SDU to load your grades, absences and schedule.']
     : status.status === 'REVOKED'
-    ? 'You disconnected SDU. Your data is no longer updated.'
+    ? ['SDU is disconnected', 'You disconnected SDU, so your data is no longer updated.']
     : status.status === 'RECONNECT_REQUIRED'
-      ? 'SDU asks you to log in to the portal again before your data can be updated.'
-      : 'Your SDU access has expired. Sign in with SDU again to keep your data up to date.';
+      ? ['SDU asks you to sign in again', 'Log in to the portal again before your data can be updated.']
+      : ['SDU access has expired', 'Sign in with SDU again to keep your data up to date.'];
 
+  // A notice about the account, set apart from the page: its own box, a title, and the one thing to do
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-7 border-l-2 border-risk-medium bg-soft rounded-r-[4px]">
-      <div className="flex items-center gap-2.5 text-sm text-fg">
-        <Link2Off size={16} className="text-risk-medium shrink-0" aria-hidden />
-        {message}
+    <div role="status" className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3 p-4 sm:px-5 mb-8 rounded-[6px] border border-risk-medium/40 bg-risk-medium/[0.07]">
+      <span className="grid place-items-center w-9 h-9 rounded-full bg-risk-medium/15 text-risk-medium shrink-0" aria-hidden>
+        <Link2Off size={17} />
+      </span>
+      <div className="min-w-[200px] flex-1">
+        <p className="m-0 font-semibold text-fg">{title}</p>
+        <p className="m-0 mt-0.5 text-sm text-fg-2">{message}</p>
       </div>
-      <Btn variant="primary" size="sm" onClick={() => window.location.assign(authService.sduAuthorizeUrl())}>
-        Sign in with SDU again
+      <Btn variant="primary" size="sm" onClick={() => window.location.assign(authService.sduAuthorizeUrl())} className="shrink-0">
+        Sign in with SDU
       </Btn>
     </div>
   );

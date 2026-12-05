@@ -9,7 +9,7 @@ import { cn } from '../../utils/cn';
 import { ROLE_FILTERS, ROLE_NAMES, staffHeadline } from './staffText';
 
 const HEADERS = ['Name', 'Username', 'Role', 'Status', ''];
-const HEAD = 'py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line whitespace-nowrap';
+const HEAD = 'py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line whitespace-nowrap';
 
 function DialogActions({ children }: { children: React.ReactNode }) {
   return <div className="flex items-center justify-end gap-2.5 pt-5 mt-1 border-t border-line">{children}</div>;

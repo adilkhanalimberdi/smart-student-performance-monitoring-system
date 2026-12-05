@@ -3,13 +3,13 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import {
   RiskIndicator, Tabs, Btn, EmptyState, FetchedAt, LoadingBox, ErrorBox, SduNotReady, SduUnavailable, InsightPanel,
-  AssistantChat, RiskEquation, RiskScale, Section, Skeleton, TopLine, EquationSkeleton,
+  AssistantChat, RiskEquation, RiskScale, Section, Skeleton, TopLine, EquationSkeleton, AbsenceMarks,
 } from '../components';
 import type { SduStatus, StudentDashboard } from '../types';
 import { advisorService } from '../service';
 import { aiService } from '../service/aiService';
 import { toRiskLevel, useBack, useLoad, fmtNum, fmtDateTime, sduPending, sduFailed, sduDatasetReady, datasetNames, FROM_APP, riskDataAsOf } from '../utils';
-import { fmtGpa, fmtPercent, fmtRelative } from '../utils/format';
+import { fmtGpa, fmtRelative } from '../utils/format';
 import { absenceLimits, riskSentence } from '../utils/riskText';
 import { mergeCourses, sortCourses } from '../utils/courses';
 import { advisorCourseUrl, advisorStudentUrl, paths, toAdvisorStudentTab, type AdvisorStudentTab } from '../routes';
@@ -295,9 +295,7 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
               <div className="mb-3"><FetchedAt value={grades.data[0].fetchedAt} /></div>
               <CoursesTable rows={sortCourses(mergeCourses(grades.data[0].items, grades.data[1].items), false)} warn={warn} crit={crit} isAllTerms
                 courseLink={row => advisorCourseUrl(studentId, { lesson: row.lesson, year: row.year, term: row.term })} />
-              <p className="m-0 mt-3 text-[13px] text-fg-3">
-                Absences are the share of classes missed. Thin mark: warning at {fmtPercent(warn)}. Thick mark: the limit at {fmtPercent(crit)}.
-              </p>
+              <AbsenceMarks warn={warn} crit={crit} />
             </>
           )
       )}

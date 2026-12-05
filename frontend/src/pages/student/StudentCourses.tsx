@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  RiskIndicator, EmptyState, Select, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner,
+  CourseRisk, AbsenceMarks, EmptyState, Select, ErrorBox, FirstSyncNotice, SduUnavailable, SduConnectionBanner,
   SduSyncSummary, SduNotReady, Skeleton, TableSkeleton, LimitTrack, TopLine, SduState,
 } from '../../components';
 import type { ApiRiskLevel, Grade, Period } from '../../types';
@@ -10,16 +10,15 @@ import {
   useLoad, useManualSync, useSduStatus, fmtNum, termLabel, sduPending, sduFailed, sduDatasetReady, sduUsable, FROM_APP,
   needsSduSignIn,
 } from '../../utils';
-import { fmtGrade, fmtPercent } from '../../utils/format';
+import { fmtGrade } from '../../utils/format';
 import { courseUrl } from '../../routes';
 import { courseRiskKey, mergeCourses, sortCourses, type CourseRow } from '../../utils/courses';
-import { toRiskLevel } from '../../utils/role';
 import { ROW_LINK, ROW_LINK_ANCHOR } from '../../utils/rowLink';
 
 const HEADERS = ['Course', 'Grade', 'Absences', 'Credits', 'Course risk'];
 const DEFAULT_WARN = 15;
 const DEFAULT_CRIT = 25;
-const HEAD_CLASS = 'py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line';
+const HEAD_CLASS = 'py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line';
 
 /** Current grade, or the final one once SDU issued it, with the letter. */
 function gradeText(grade: Grade | undefined): { main: string; note?: string } {
@@ -27,7 +26,8 @@ function gradeText(grade: Grade | undefined): { main: string; note?: string } {
   const letter = grade.letterGrade || grade.pfGrade;
   const isInProgress = !letter || letter.toUpperCase() === 'IP';
   if (grade.finGrade != null) return { main: fmtGrade(grade.finGrade), note: letter ? `final · ${letter}` : 'final' };
-  if (grade.grade != null) return { main: fmtGrade(grade.grade), note: isInProgress ? 'in progress' : letter };
+  // During the term the number alone: "in progress" next to every grade said nothing new
+  if (grade.grade != null) return { main: fmtGrade(grade.grade), note: isInProgress ? undefined : letter };
   return { main: '—', note: isInProgress ? 'no grade yet' : letter };
 }
 
@@ -37,8 +37,8 @@ function GradeCell({ grade }: { grade: Grade | undefined }) {
   if (text.main === '—' && text.note === 'no grade yet') return <span className="text-[13px] text-fg-3 whitespace-nowrap">no grade yet</span>;
   return (
     <span className="whitespace-nowrap">
-      <span className="font-display font-medium text-[22px] leading-none">{text.main}</span>
-      {text.note && <span className="ml-1.5 text-xs text-fg-3">{text.note}</span>}
+      <span className="text-[17px] tabular-nums">{text.main}</span>
+      {text.note && <span className="ml-1.5 text-[13px] text-fg-2">{text.note}</span>}
     </span>
   );
 }
@@ -67,7 +67,7 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
                     <span className="block font-medium">{row.lesson}</span>
                     {isAllTerms && <span className="block text-[13px] text-fg-2">{termLabel(row.year, row.term)}</span>}
                   </span>
-                  {risk && <RiskIndicator level={toRiskLevel(risk)} className="text-[13px] shrink-0" />}
+                  {risk && <CourseRisk level={risk} className="text-[13px] shrink-0" />}
                 </div>
                 <div className="mt-2.5 grid grid-cols-[auto_1fr] items-center gap-x-5">
                   <GradeCell grade={row.grade} />
@@ -95,7 +95,7 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
                 <td className="py-4 pr-5"><GradeCell grade={row.grade} /></td>
                 <td className="py-4 pr-5"><LimitTrack value={row.absence?.absencePercent} warn={warn} crit={crit} /></td>
                 <td className="py-4 pr-5 tabular-nums">{fmtNum(row.grade?.credits)}</td>
-                <td className="py-4">{risk ? <RiskIndicator level={toRiskLevel(risk)} /> : <span className="text-fg-3">—</span>}</td>
+                <td className="py-4">{risk ? <CourseRisk level={risk} /> : <span className="text-fg-3">—</span>}</td>
               </tr>
             );
           })}
@@ -212,9 +212,7 @@ export function StudentCourses() {
       {/* The banner above already says what to do when SDU needs a sign-in */}
       {sdu && !needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
       {body}
-      <p className="m-0 mt-3 text-[13px] text-fg-3">
-        Absences are the share of classes missed. Thin mark: warning at {fmtPercent(warn)}. Thick mark: the limit at {fmtPercent(crit)}.
-      </p>
+      <AbsenceMarks warn={warn} crit={crit} />
     </div>
   );
 }

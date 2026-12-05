@@ -193,3 +193,6 @@ the margins, outlined step numbers, rings in the closing panel; FAQ full width b
 
 **05.12.26: slower scrolling, entrances that replay, phone widths (PR #79).** The wheel glides about twice as slowly; the
 landing's blocks come in again each time you scroll back down; the demos grid can no longer outgrow a phone screen (D36).
+
+**05.12.26: a calmer Home (PR #80).** Onest instead of Bricolage and Plex Sans in the app, lighter and smaller figures,
+clearer greys, sentence-case labels, fewer small notes, plain Low, and the SDU warning as a proper notice (D37).

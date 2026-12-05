@@ -451,3 +451,14 @@ Then, on the owner's word: the wheel glides slower still (3.5 % of the way a fra
 entrance can be watched; entrances replay every time a block comes up into view again after the page went back above it
 (blocks scrolled past upwards stay shown); every landing grid has one `minmax(0, 1fr)` column on phones so no block can
 grow past the screen, and the schedule demo scrolls sideways instead of being cut off on very narrow screens.
+
+## D37. A calmer Home: Onest, light figures, fewer small marks. Accepted (owner, 05.12.26)
+
+The owner, as a student, found Home tiring: fonts, contrast and many small details pulling the eye, some of it looking
+AI-made. The app now uses Onest (self-hosted, full Cyrillic including Kazakh, which Bricolage lacked) for text and
+figures; the landing keeps Bricolage for its headlines. Figures are light (300) and smaller: equation parts 44 px, the
+total 76 px, stats 32 px; the headline is 500 instead of 600. The secondary greys gained contrast in both themes. Small caps
+labels became sentence case everywhere; "in progress" beside every grade, "from the transcript", the chart's summary line
+and the two-sentence note on absence marks are gone or one short line; Low course risk is plain text, so only Medium and
+High carry colour. The SDU connection warning is a notice of its own (a box with a title, a line and one button) rather
+than a strip that looked like part of the page.

@@ -1,8 +1,6 @@
 /* Fonts are served by the site itself (CSP); each file carries unicode ranges, so only the scripts in use are downloaded */
 @import '@fontsource-variable/bricolage-grotesque/index.css';
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource-variable/onest/index.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 @import "./input.css";
@@ -17,8 +15,8 @@
   --bg: #f6f4ef;
   --panel: #eeebe3;
   --fg: #18191e;
-  --fg-2: #50525a;
-  --fg-3: #62646c;
+  --fg-2: #45474e;
+  --fg-3: #5a5c64;
   --line: #e0ddd4;
   --rule: #263848;
   --soft: #ece9e1;
@@ -37,8 +35,8 @@
   --bg: #111725;
   --panel: #151c2d;
   --fg: #eceef3;
-  --fg-2: #a5abba;
-  --fg-3: #8a91a3;
+  --fg-2: #b9bfcc;
+  --fg-3: #979eaf;
   --line: #262f43;
   --rule: #dfe3ec;
   --soft: #1a2234;
@@ -94,8 +92,10 @@
 }
 
 @theme {
-  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'IBM Plex Sans', system-ui, sans-serif;
+  /* One calm face for the app, with full Cyrillic (Kazakh too) and light weights for figures; the landing keeps its own */
+  --font-sans: 'Onest Variable', system-ui, -apple-system, sans-serif;
+  --font-display: 'Onest Variable', system-ui, -apple-system, sans-serif;
+  --font-brand: 'Bricolage Grotesque Variable', 'Onest Variable', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   --color-bg: var(--bg);
@@ -124,8 +124,12 @@ body {
   line-height: 1.55;
   background-color: var(--bg);
   color: var(--fg);
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Figures line up in columns; elsewhere Onest's own proportional digits read better ("11", not "1 1") */
+table {
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
@@ -256,6 +260,7 @@ body {
  * accent light behind them, so the demos read as windows of the app placed on the page.
  */
 .landing-page {
+  --font-display: var(--font-brand);
   /* Cards stand a shade lighter than the paper in the light theme, and on the panel color in the dark one */
   --landing-surface: color-mix(in oklab, white 65%, var(--bg));
   position: relative;
