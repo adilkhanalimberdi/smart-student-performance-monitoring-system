@@ -45,6 +45,13 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- API description and Swagger UI (US1); served only in the dev profile (D17). 3.1.x is built on Spring Boot 4.1 -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.1.1</version>
+        </dependency>
+
         <!-- Spring AI -->
         <dependency>
             <groupId>org.springframework.ai</groupId>

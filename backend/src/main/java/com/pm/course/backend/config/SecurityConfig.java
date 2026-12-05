@@ -61,6 +61,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 						.requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
 						.requestMatchers("/actuator/**").denyAll()
+						// Public paths of the API description; served only where springdoc is enabled (the dev profile)
+						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 						.anyRequest().authenticated()
 				)
 				.exceptionHandling(exception -> exception
