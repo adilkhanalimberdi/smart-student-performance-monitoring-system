@@ -203,3 +203,6 @@ shape (D38).
 
 **05.12.26: Golos Text, a column sum, folding semesters (PR #82).** The app font is Golos Text with looser headline
 spacing, the risk score is written as a column sum, and semesters on Record fold from their heading (D39).
+
+**05.12.26: a compact equation (PR #83).** "How the score is made" is one line again, numbers with short notes beside
+them, instead of the tall column sum (D39 revision).

@@ -49,14 +49,14 @@ export function RiskSummary({ level, headline, headingAs = 'h1', asOf, score, dr
         </Heading>
         {children}
         {hasScore && (
-          <div className="mt-7 pt-6 border-t border-line">
+          <div className="mt-6 pt-5 border-t border-line">
             {drivers.length > 0 && (
               <>
-                <Kicker className="mb-4">How the score is made</Kicker>
+                <Kicker className="mb-3">How the score is made</Kicker>
                 <RiskEquation drivers={drivers} score={score} level={level} isLevelShown={false} />
               </>
             )}
-            <RiskScale score={score} levels={levels} className={drivers.length > 0 ? 'mt-8' : undefined} />
+            <RiskScale score={score} levels={levels} className={drivers.length > 0 ? 'mt-6' : undefined} />
           </div>
         )}
         {actions && <div className="flex flex-wrap gap-2.5 mt-7">{actions}</div>}
@@ -73,7 +73,7 @@ export function RiskSummarySkeleton({ className }: { className?: string }) {
       <div className="px-5 sm:px-7 pt-6 pb-7">
         <Skeleton className="h-8 w-full max-w-[760px] mb-3" />
         <Skeleton className="h-8 w-3/5" />
-        <div className="mt-7 pt-6 border-t border-line"><EquationSkeleton /></div>
+        <div className="mt-6 pt-5 border-t border-line"><EquationSkeleton /></div>
       </div>
     </div>
   );

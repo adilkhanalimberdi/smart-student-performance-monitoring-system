@@ -102,9 +102,7 @@ export function equationParts(drivers: RiskDriver[], score: number): EquationPar
 }
 
 function partDetail(driver: RiskDriver): string {
-  if (driver.metric === 'ABSENCE') {
-    return `${driver.course ? `${driver.course}, ` : ''}${fmtPercent(driver.course ? driver.courseValue : driver.value)} of classes missed`;
-  }
-  if (driver.metric === 'CURRENT_GRADE') return driver.course ? `${driver.course}, grade ${fmtNum(driver.courseValue)}` : `average grade ${fmtNum(driver.value)}`;
+  if (driver.metric === 'ABSENCE') return driver.course ? `${driver.course} · ${fmtPercent(driver.courseValue)} missed` : `${fmtPercent(driver.value)} missed`;
+  if (driver.metric === 'CURRENT_GRADE') return driver.course ? `${driver.course} · ${fmtNum(driver.courseValue)}` : `average ${fmtNum(driver.value)}`;
   return `cumulative ${fmtGpa(driver.value)}`;
 }
