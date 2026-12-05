@@ -211,13 +211,23 @@ reading every file of a skill before installing it. The built-in skills already 
 the implementing agent finds a concrete gap, it audits the specific skill first and reports what it found
 before using it.
 
-## D19. Delete my data (US4 deferred). Accepted, low priority
+## D19. Delete my data (US4 deferred). Accepted, low priority; built 05.12.26
 
 A student can delete their SSPMS account data: synced rows, risk history, alerts, AI conversations and
 insights, and the SDU token (revoked first). Interventions written by an advisor reference `users(id)`, so the
 user row is kept, deactivated and anonymised ("Deleted student", no email, no SDU ID) instead of deleted, and
 the interventions stay for the advisor's record. A later SDU sign-in creates a fresh account. WP-6, only if
 time remains.
+
+**Changed when built (05.12.26):** the account row and the advisor's follow-ups are deleted too. Follow-ups are
+read through the student's profile (Follow-ups list, student page), so with the profile gone nobody could open
+them again; kept, they would only be notes about a person who asked to be forgotten. Also deleted: the advisor's
+alerts and assistant conversations about the student. `DELETE /api/v1/student/account` answers 204; the
+student's tokens then get 401, also after a new SDU sign-in under the same username (tokens carry the account
+id). It waits for a running sync (409 `sync_in_progress`) and blocks new ones while it runs; the user row is
+locked first, so a background AI write cannot slip in between the deletes. The SDU token is revoked after the
+commit, in the background: a slow SDU must not hold the request, and a failed deletion must not leave SDU
+disconnected. The shared demo account (no SDU ID) is refused with 409, so one reviewer cannot empty it for everyone.
 
 ## D20. Dependencies, schema and build/config files may change when it is safe. Accepted (owner, 19.11.26)
 

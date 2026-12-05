@@ -34,4 +34,10 @@ public interface SduAuthService {
 	 */
 	void disconnect(UUID studentId);
 
+	/**
+	 * Revokes an SDU access token (as stored, encrypted) on a background thread, for an account that is already
+	 * deleted; a failure is only logged, SDU drops the token when it expires.
+	 */
+	void revokeInBackground(String accessTokenEnc);
+
 }

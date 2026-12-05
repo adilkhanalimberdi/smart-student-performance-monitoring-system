@@ -4,6 +4,7 @@ import com.pm.course.backend.model.entity.Intervention;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -37,5 +38,9 @@ public interface InterventionRepository extends JpaRepository<Intervention, UUID
 			group by i.studentId
 			""")
 	List<Object[]> countOpenByStudentIdIn(@Param("studentIds") Collection<UUID> studentIds);
+
+	@Modifying
+	@Query("delete from Intervention i where i.studentId = :studentId")
+	void deleteAllByStudentId(@Param("studentId") UUID studentId);
 
 }
