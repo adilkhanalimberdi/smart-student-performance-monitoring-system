@@ -446,3 +446,8 @@ The backdrop is now the product's own: calm chart lines like Risk over time with
 the text, each with a pulse of accent light travelling along it now and then (`TrendField`). Figures from the app
 (35, 20 %, ≥ 30, /start…) drift in the page margins at different depths, the step numbers stand huge and outlined behind
 their text, and the closing panel has rings spreading from below. FAQ sits beside its heading and takes the full width.
+
+Then, on the owner's word: the wheel glides slower still (3.5 % of the way a frame, 70 % of a notch), so each block's
+entrance can be watched; entrances replay every time a block comes up into view again after the page went back above it
+(blocks scrolled past upwards stay shown); every landing grid has one `minmax(0, 1fr)` column on phones so no block can
+grow past the screen, and the schedule demo scrolls sideways instead of being cut off on very narrow screens.
