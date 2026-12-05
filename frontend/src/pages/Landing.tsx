@@ -154,7 +154,7 @@ function Steps() {
       <span aria-hidden className="absolute left-[19px] top-2 bottom-2 w-px bg-line hidden md:block" />
       <span aria-hidden className="landing-steps-fill absolute left-[19px] top-2 bottom-2 w-px bg-accent origin-top hidden md:block" />
       {STEPS.map((step, i) => (
-        <li key={step.title} className="relative grid md:grid-cols-[40px_minmax(0,1fr)] md:items-center gap-x-8 pb-20 last:pb-0">
+        <li key={step.title} className="relative grid grid-cols-1 md:grid-cols-[40px_minmax(0,1fr)] md:items-center gap-x-8 pb-20 last:pb-0">
           <Reveal from="scale" className="hidden md:block">
             <span className="relative z-10 grid place-items-center w-10 h-10 rounded-full border border-accent bg-bg font-mono text-xs text-accent">
               0{i + 1}
@@ -162,7 +162,7 @@ function Steps() {
           </Reveal>
           <div
             className={cn(
-              'grid gap-8 lg:gap-12 items-center',
+              'grid grid-cols-1 gap-8 lg:gap-12 items-center',
               // Every other step puts its demo on the left; the demo keeps the wider column either way
               i % 2 === 1 ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:[&>*:first-child]:order-2' : 'lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]'
             )}
@@ -185,7 +185,7 @@ function Steps() {
 
 function Roles() {
   return (
-    <div className="grid md:grid-cols-3 gap-5 mt-12">
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-12">
       {ROLES.map((role, i) => (
         <Reveal key={role.name} from="scale" delay={i * 110}>
           <div className="landing-card h-full p-6 sm:p-7 rounded-2xl border border-line bg-[var(--landing-surface)]">
@@ -207,7 +207,7 @@ function Roles() {
 
 function Promises() {
   return (
-    <div className="grid sm:grid-cols-2 gap-5 mt-12">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-12">
       {PROMISES.map((promise, i) => (
         <Reveal key={promise.title} from="below" delay={(i % 2) * 110}>
           <div className="landing-card h-full flex gap-4 p-6 rounded-2xl border border-line bg-[var(--landing-surface)]">
@@ -294,7 +294,7 @@ export function Landing() {
             id="inside"
             text="The week, the trend, a message in Telegram and an assistant that explains your own numbers. Point at them: they work."
           />
-          <div className="grid lg:grid-cols-6 gap-5 mt-12">
+          <div className="grid grid-cols-1 lg:grid-cols-6 gap-5 mt-12">
             <Reveal from="blur" className="lg:col-span-4"><ScheduleDemo /></Reveal>
             <Reveal from="blur" delay={120} className="lg:col-span-2"><TelegramDemo /></Reveal>
             <Reveal from="blur" className="lg:col-span-3"><TrendDemo /></Reveal>
@@ -312,7 +312,7 @@ export function Landing() {
           <Promises />
         </section>
 
-        <section aria-labelledby="questions" className="pt-32 grid lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] gap-x-14 gap-y-12">
+        <section aria-labelledby="questions" className="pt-32 grid grid-cols-1 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)] gap-x-14 gap-y-12">
           <div className="lg:sticky lg:top-28 self-start">
             <SectionHeading
               kicker="FAQ"

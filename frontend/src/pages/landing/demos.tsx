@@ -91,7 +91,7 @@ export function AbsenceDemo() {
     <Frame title="Courses" note="an example student" icon={CalendarDays} label="An example: absences per course against the limit, and an alert for Law">
       <WhenSeen minHeight={250}>
         {SAMPLE_COURSES.map(course => (
-          <div key={course.name} className="grid grid-cols-[96px_1fr] items-center gap-4 py-3 border-b border-line">
+          <div key={course.name} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 py-3 border-b border-line">
             <span className="font-medium">{course.name}</span>
             <LimitTrack value={course.absences} warn={15} crit={25} />
           </div>
@@ -139,36 +139,39 @@ export function ScheduleDemo() {
 
   return (
     <Frame title="Schedule" note="this week" icon={CalendarDays} label="An example week: classes of the same course light up together" isFloating={false}>
-      <div ref={ref} className="grid grid-cols-[30px_repeat(5,minmax(0,1fr))] sm:grid-cols-[38px_repeat(5,minmax(0,1fr))] gap-1 sm:gap-2 text-[11px] sm:text-xs">
-        <span />
-        {DAYS.map(day => <span key={day} className="pb-1 text-center font-medium text-fg-3">{day}</span>)}
-        {TIMES.map((time, timeIndex) => (
-          <React.Fragment key={time}>
-            <span className="pt-2 font-mono text-[9px] sm:text-[10px] text-fg-3">{time}</span>
-            {DAYS.map((day, dayIndex) => {
-              const lesson = CLASSES.find(item => item.day === dayIndex && item.time === timeIndex);
-              if (!lesson) return <span key={day} className="h-[52px] rounded-lg border border-dashed border-line" />;
-              return (
-                <span
-                  key={day}
-                  onPointerEnter={() => setPointedCourse(lesson.course)}
-                  onPointerLeave={() => setPointedCourse(null)}
-                  className={cn(
-                    'h-[52px] min-w-0 flex flex-col justify-center px-1.5 sm:px-2 rounded-lg border border-line bg-bg cursor-default transition-[background-color,box-shadow,transform] duration-300',
-                    lesson.course === litCourse && 'landing-lit'
-                  )}
-                >
-                  <span className="font-medium text-fg truncate">
-                    <span className="sm:hidden">{SHORT_NAMES[lesson.course]}</span><span className="hidden sm:inline">{lesson.course}</span>
+      {/* Five days fit from 320 px; anything narrower, or larger text, scrolls sideways instead of being cut off */}
+      <div className="-mx-5 px-5 sm:mx-0 sm:px-0 overflow-x-auto">
+        <div ref={ref} className="min-w-[290px] grid grid-cols-[30px_repeat(5,minmax(0,1fr))] sm:grid-cols-[38px_repeat(5,minmax(0,1fr))] gap-1 sm:gap-2 text-[11px] sm:text-xs">
+          <span />
+          {DAYS.map(day => <span key={day} className="pb-1 text-center font-medium text-fg-3">{day}</span>)}
+          {TIMES.map((time, timeIndex) => (
+            <React.Fragment key={time}>
+              <span className="pt-2 font-mono text-[9px] sm:text-[10px] text-fg-3">{time}</span>
+              {DAYS.map((day, dayIndex) => {
+                const lesson = CLASSES.find(item => item.day === dayIndex && item.time === timeIndex);
+                if (!lesson) return <span key={day} className="h-[52px] rounded-lg border border-dashed border-line" />;
+                return (
+                  <span
+                    key={day}
+                    onPointerEnter={() => setPointedCourse(lesson.course)}
+                    onPointerLeave={() => setPointedCourse(null)}
+                    className={cn(
+                      'h-[52px] min-w-0 flex flex-col justify-center px-1.5 sm:px-2 rounded-lg border border-line bg-bg cursor-default transition-[background-color,box-shadow,transform] duration-300',
+                      lesson.course === litCourse && 'landing-lit'
+                    )}
+                  >
+                    <span className="font-medium text-fg truncate">
+                      <span className="sm:hidden">{SHORT_NAMES[lesson.course]}</span><span className="hidden sm:inline">{lesson.course}</span>
+                    </span>
+                    <span className="text-fg-3 truncate">
+                      <span className="sm:hidden">{SHORT_NAMES[lesson.kind]}</span><span className="hidden sm:inline">{lesson.kind}</span>
+                    </span>
                   </span>
-                  <span className="text-fg-3 truncate">
-                    <span className="sm:hidden">{SHORT_NAMES[lesson.kind]}</span><span className="hidden sm:inline">{lesson.kind}</span>
-                  </span>
-                </span>
-              );
-            })}
-          </React.Fragment>
-        ))}
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
       </div>
     </Frame>
   );
@@ -181,7 +184,11 @@ export function TelegramDemo() {
   useEffect(() => {
     if (!isSeen) return;
     const timers = [600, 1500, 3000].map((delay, i) => window.setTimeout(() => setStage(i + 1), delay));
-    return () => timers.forEach(window.clearTimeout);
+    return () => {
+      timers.forEach(window.clearTimeout);
+      // Out of view again: the chat starts over the next time it comes in
+      setStage(0);
+    };
   }, [isSeen]);
 
   return (
@@ -233,6 +240,7 @@ export function AssistantDemo() {
     return () => {
       window.clearTimeout(start);
       window.clearInterval(timer);
+      setTyped(0);
     };
   }, [isSeen]);
 
