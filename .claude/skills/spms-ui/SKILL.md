@@ -10,7 +10,8 @@ The full system is `docs/plan/DESIGN_SYSTEM.md`; the product rules are `docs/pla
 
 ## Look
 
-- Answer first: each page opens with one large sentence (Onest 500, 34, phone 28) that answers its question.
+- Answer first: each page opens with one large sentence (Onest 500, 34, phone 28) that answers its question. The risk
+  answer is the one exception to rules-not-cards: it sits in `RiskSummary`, a box tinted by the level (D38).
 - Rules, not cards: section heading in Onest 600 24 above a 2 px `--rule` line; rows separated by 1 px `--line`. A filled block
   only for the AI insight or one notice.
 - Numbers are large and light (Onest 300), never bold; `tabular-nums` only in tables. Text is Onest 15. IBM Plex Mono only for

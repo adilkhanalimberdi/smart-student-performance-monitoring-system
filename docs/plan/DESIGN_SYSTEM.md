@@ -108,6 +108,7 @@ Built in `frontend/src/components/`, one file per group, each with a skeleton of
 | `PageHead` | kicker, headline or name, actions on the right |
 | `Section` | heading, optional link, 2 px rule, children |
 | `RiskEquation` | parts from `riskDrivers` (points, metric, course) and the total from `riskScore`; never sums anything itself (D5). If the rounded parts do not add up to the rounded score, the parts show one decimal |
+| `RiskSummary` | the risk answer as one box of its own (D38): a strip in the level's colour with its icon and name (and "Based on data from" when stale), the headline, "How the score is made" with `RiskEquation` and `RiskScale`, then actions. Used on the student's Home and the advisor's student page; `level` null when the risk is not known |
 | `RiskScale` | 0-100 line, threshold marks from the formula, labels, the position dot |
 | `RiskLevel` | shape + word + color; `size="sm"` in tables |
 | `LimitTrack` | value, track 0-30%, warning and limit marks; "—" with a sentence when unknown |

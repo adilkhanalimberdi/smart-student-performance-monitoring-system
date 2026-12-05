@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import {
   RiskIndicator, Tabs, Btn, EmptyState, FetchedAt, LoadingBox, ErrorBox, SduNotReady, SduUnavailable, InsightPanel,
-  AssistantChat, RiskEquation, RiskScale, Section, Skeleton, TopLine, EquationSkeleton, AbsenceMarks,
+  AssistantChat, RiskSummary, Section, Skeleton, TopLine, RiskSummarySkeleton, AbsenceMarks,
 } from '../components';
 import type { SduStatus, StudentDashboard } from '../types';
 import { advisorService } from '../service';
@@ -132,25 +132,23 @@ function AdvisorRiskAnswer({ data }: { data: StudentDashboard }) {
   const level = toRiskLevel(student.riskLevel);
   if (student.riskScore == null || student.riskComputedAt == null) {
     return (
-      <section aria-label="Risk">
-        <p className="m-0 font-display font-semibold text-2xl sm:text-[32px] leading-[1.15] tracking-[-0.02em]">Risk not calculated yet.</p>
+      <RiskSummary level={null} headingAs="h2" headline="Risk not calculated yet.">
         <p className="m-0 mt-2 text-fg-2">SDU has not returned enough grades and absences for this student.</p>
-      </section>
+      </RiskSummary>
     );
   }
   const score = Number(student.riskScore);
   const dataDate = riskDataAsOf(sdu) || sdu.lastSuccessAt || student.riskComputedAt;
   return (
-    <section aria-label="Risk">
-      <p className="m-0 font-display font-semibold text-2xl sm:text-[32px] leading-[1.15] tracking-[-0.02em] max-w-[900px] text-balance">
-        Risk is <span className="text-accent">{Math.round(score)}</span>. {riskSentence(student.riskLevel, drivers, true)}
-      </p>
-      {!sdu.riskUpToDate && dataDate && <p className="m-0 mt-2 text-sm text-fg-2">Based on data from {fmtDateTime(dataDate)}.</p>}
-      {drivers.length > 0
-        ? <RiskEquation drivers={drivers} score={score} level={level} className="mt-9" />
-        : <div className="mt-6"><RiskIndicator level={level} suffix=" risk" /></div>}
-      <RiskScale score={score} levels={data.riskLevels} className="mt-8" />
-    </section>
+    <RiskSummary
+      level={level}
+      headingAs="h2"
+      score={score}
+      drivers={drivers}
+      levels={data.riskLevels}
+      asOf={!sdu.riskUpToDate && dataDate ? `Based on data from ${fmtDateTime(dataDate)}` : undefined}
+      headline={<>Risk is {Math.round(score)}. {riskSentence(student.riskLevel, drivers, true)}</>}
+    />
   );
 }
 
@@ -180,8 +178,7 @@ function StudentPageSkeleton() {
       <Skeleton className="h-3 w-24 mb-10" />
       <Skeleton className="h-11 w-80 max-w-full mb-3" />
       <Skeleton className="h-4 w-96 max-w-full mb-12" />
-      <Skeleton className="h-8 w-full max-w-[640px] mb-8" />
-      <EquationSkeleton />
+      <RiskSummarySkeleton />
     </div>
   );
 }
