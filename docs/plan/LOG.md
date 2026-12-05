@@ -162,3 +162,8 @@ inherit them.
 **05.12.26: OpenAPI (US1).** The last deferred test script of US1: springdoc 3.1.1 (built on Spring Boot 4.1)
 serves Swagger UI and the OpenAPI JSON (56 paths, bearer Authorize) only with `API_DOCS_ENABLED=true`. The review
 caught that tying it to the dev profile was unsafe: dev is also the default profile. Tests check both cases.
+
+**05.12.26: regression checklist and story statuses (WP-6.2 checklist, WP-6.3 statuses).** `docs/qa/REGRESSION.md`
+lists every QA scenario of the xlsx per role with the test that covers it (names checked against the code) or
+the check by hand. The xlsx: US1, US4 and US23 Done, the scenario results of US1-US10 filled, three Change Log
+rows; sprint docs and the defence document follow. Left for US21: the run with a real SDU account and the rehearsal.
