@@ -181,7 +181,7 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr>{SCHEDULE_HEADERS.map((head, i) => <th key={head} className={cn('py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line', i >= 3 && 'hidden sm:table-cell')}>{head}</th>)}</tr>
+              <tr>{SCHEDULE_HEADERS.map((head, i) => <th key={head} className={cn('py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line', i >= 3 && 'hidden sm:table-cell')}>{head}</th>)}</tr>
             </thead>
             <tbody>
               {data.schedule.map((slot, i) => (

@@ -15,7 +15,7 @@ import { ToggleActiveButton } from './Staff';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIST_REFRESH_MS = 5000;
 const HEADERS = ['Student', 'Risk', 'Advisor', 'SDU', ''];
-const HEAD = 'py-3 pr-5 last:pr-0 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line whitespace-nowrap';
+const HEAD = 'py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line whitespace-nowrap';
 
 const SDU_STATUS_FILTERS: { value: string; label: string }[] = [
   { value: '', label: 'Any SDU status' },
