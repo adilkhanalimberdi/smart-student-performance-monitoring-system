@@ -432,3 +432,11 @@ SDU button. The demos are the app's own components (equation, risk scale, absenc
 as an example, so they follow the theme and never show anyone's data. The landing is a lazy chunk, so the form does not
 wait for it on a slow connection; sections rise in once as they scroll into view, and not at all under reduced motion.
 The three-step strip on the first screen was removed, since the landing now says it in full.
+
+Revised the same day at the owner's request for more motion and visuals: the demos sit in rounded app-window frames
+that float slightly against the scroll, with a faint grid and drifting accent light behind; headings rise word by word,
+blocks rise, sharpen or slide in; a counting strip of figures; the three steps along a line that fills as you read; a
+"look inside" grid with a schedule whose courses light up in turn, a Telegram chat where the bot types, the assistant
+typing an answer and the real risk chart; a reading-progress line on top. The mouse wheel glides slowly and softly
+(`utils/smoothScroll.ts`, no dependency); touch, keyboard and the scrollbar keep the browser's scrolling, and all motion
+is off under reduced motion. No cursor effects: it is a university platform, not entertainment.

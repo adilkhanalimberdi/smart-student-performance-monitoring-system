@@ -3,6 +3,7 @@ import type { RiskLevels, RiskPoint } from '../types';
 import { fmtDateTime, fmtShortDate } from '../utils/format';
 import { toRiskLevel } from '../utils/role';
 import { RiskIndicator } from './ui';
+import { cn } from '../utils/cn';
 import { changeText, nearestIndex } from '../utils/trendChart';
 
 const HEIGHT = 170;
@@ -11,6 +12,9 @@ const BOTTOM = 26;
 const MAX_TICKS = 6;
 const DEFAULT_LEVELS: RiskLevels = { medium: 30, high: 60 };
 const TOOLTIP_WIDTH = 188;
+// On a phone the chart is narrow and the finger covers part of it, so the tooltip keeps to the essentials
+const COMPACT_TOOLTIP_WIDTH = 128;
+const COMPACT_BELOW = 480;
 const TOOLTIP_GAP = 14;
 
 /** Width of an element, followed as it resizes. */
@@ -68,9 +72,11 @@ export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: R
   };
 
   const point = active != null ? points[active] : null;
+  const isCompact = width < COMPACT_BELOW;
+  const tooltipWidth = isCompact ? COMPACT_TOOLTIP_WIDTH : TOOLTIP_WIDTH;
   // The tooltip goes where the chart is empty: beside the point, on the side with more room, and away from it vertically
   const tooltipLeft = point && active != null
-    ? (x(active) > width / 2 ? Math.max(0, x(active) - TOOLTIP_GAP - TOOLTIP_WIDTH) : Math.min(width - TOOLTIP_WIDTH, x(active) + TOOLTIP_GAP))
+    ? (x(active) > width / 2 ? Math.max(0, x(active) - TOOLTIP_GAP - tooltipWidth) : Math.min(width - tooltipWidth, x(active) + TOOLTIP_GAP))
     : 0;
   const isPointHigh = point ? y(point.score) < HEIGHT / 2 : false;
 
@@ -166,15 +172,26 @@ export function TrendChart({ points, levels }: { points: RiskPoint[]; levels?: R
       {point && active != null && (
         <div
           role="status"
-          className="absolute z-10 px-3 py-2.5 bg-panel border border-line rounded-[4px] shadow-[0_6px_20px_-8px_rgb(0_0_0/0.35)] pointer-events-none"
-          style={{ left: tooltipLeft, width: TOOLTIP_WIDTH, ...(isPointHigh ? { bottom: BOTTOM + 4 } : { top: 0 }) }}
+          className={cn(
+            'absolute z-10 bg-panel border border-line rounded-[4px] shadow-[0_6px_20px_-8px_rgb(0_0_0/0.35)] pointer-events-none',
+            isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2.5'
+          )}
+          style={{ left: tooltipLeft, width: tooltipWidth, ...(isPointHigh ? { bottom: BOTTOM + 4 } : { top: 0 }) }}
         >
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="font-display font-semibold text-2xl leading-none tabular-nums text-fg">{Math.round(point.score)}</span>
-            <RiskIndicator level={toRiskLevel(point.level)} className="text-[13px]" />
+          <div className="flex items-baseline justify-between gap-2">
+            <span className={cn('font-display font-semibold leading-none tabular-nums text-fg', isCompact ? 'text-lg' : 'text-2xl')}>
+              {Math.round(point.score)}
+            </span>
+            <RiskIndicator level={toRiskLevel(point.level)} className={isCompact ? 'text-[11px] gap-1.5' : 'text-[13px]'} />
           </div>
-          <div className="mt-1.5 font-mono text-[11px] text-fg-3">{fmtDateTime(point.computedAt)}</div>
-          {changeText(points, active) && <div className="mt-0.5 text-[13px] text-fg-2">{changeText(points, active)}</div>}
+          <div className={cn('font-mono text-fg-3', isCompact ? 'mt-1 text-[10px]' : 'mt-1.5 text-[11px]')}>
+            {isCompact ? fmtShortDate(point.computedAt) : fmtDateTime(point.computedAt)}
+          </div>
+          {changeText(points, active) && (
+            <div className={cn('text-fg-2', isCompact ? 'text-[11px]' : 'mt-0.5 text-[13px]')}>
+              {isCompact ? changeText(points, active)?.replace(/ since .*/, '') : changeText(points, active)}
+            </div>
+          )}
         </div>
       )}
     </div>
