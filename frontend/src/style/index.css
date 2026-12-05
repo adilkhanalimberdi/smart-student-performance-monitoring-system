@@ -14,7 +14,7 @@
  * panel and its hover colour.
  */
 :root {
-  --bg: #faf9f5;
+  --bg: #f6f4ef;
   --panel: #eeebe3;
   --fg: #18191e;
   --fg-2: #50525a;
@@ -34,22 +34,22 @@
 }
 
 .dark {
-  --bg: #0d121c;
-  --panel: #111724;
+  --bg: #111725;
+  --panel: #151c2d;
   --fg: #eceef3;
   --fg-2: #a5abba;
   --fg-3: #8a91a3;
-  --line: #222a3a;
+  --line: #262f43;
   --rule: #dfe3ec;
-  --soft: #161d2b;
+  --soft: #1a2234;
   --accent: #8f9bff;
-  --accent-soft: #1c2246;
+  --accent-soft: #1e2549;
   --accent-fg: #0d121c;
   --risk-low: #5fd19d;
   --risk-medium: #f2ae4f;
   --risk-high: #ff7d66;
-  --skeleton: #161d2b;
-  --skeleton-shine: #212a3b;
+  --skeleton: #1a2234;
+  --skeleton-shine: #252f44;
 }
 
 /*
