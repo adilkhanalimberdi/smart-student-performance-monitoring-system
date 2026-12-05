@@ -23,7 +23,7 @@ export function TableSkeleton({ headers, columns, rows = 5, label = 'Loading...'
         <thead>
           <tr>
             {Array.from({ length: count }, (_, i) => (
-              <th key={i} className="py-3 pr-5 text-left text-xs font-medium uppercase tracking-[0.07em] text-fg-3 border-b border-line whitespace-nowrap">
+              <th key={i} className="py-3 pr-5 text-left text-[13px] font-medium text-fg-3 border-b border-line whitespace-nowrap">
                 {headers ? headers[i] : <Skeleton className="h-2.5 w-14" />}
               </th>
             ))}

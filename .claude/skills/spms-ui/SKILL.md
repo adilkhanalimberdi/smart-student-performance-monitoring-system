@@ -10,10 +10,11 @@ The full system is `docs/plan/DESIGN_SYSTEM.md`; the product rules are `docs/pla
 
 ## Look
 
-- Answer first: each page opens with one large sentence (Bricolage Grotesque 44, phone 30) that answers its question.
-- Rules, not cards: section heading in Bricolage 24 above a 2 px `--rule` line; rows separated by 1 px `--line`. A filled block
+- Answer first: each page opens with one large sentence (Onest 500, 34, phone 28) that answers its question.
+- Rules, not cards: section heading in Onest 600 24 above a 2 px `--rule` line; rows separated by 1 px `--line`. A filled block
   only for the AI insight or one notice.
-- Numbers are display type: Bricolage, `tabular-nums`. Text is IBM Plex Sans 15. IBM Plex Mono only for codes, ids and dates.
+- Numbers are large and light (Onest 300), never bold; `tabular-nums` only in tables. Text is Onest 15. IBM Plex Mono only for
+  codes, ids and dates. Labels in sentence case, no small caps. Bricolage Grotesque is for the landing only.
 - One accent (`--accent`, ultramarine) for the user's position and links. Nothing else is blue. The current page or item is
   marked by a thin `--fg` bar at its edge (in the sidebar on a faint band), never by an accent dot or square.
 - Fonts are self-hosted through `@fontsource`; never link a font, image or script from another host (CSP).

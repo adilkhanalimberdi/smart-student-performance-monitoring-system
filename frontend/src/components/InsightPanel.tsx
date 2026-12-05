@@ -89,7 +89,7 @@ export function InsightPanel({ studentId }: { studentId: string }) {
   return (
     <section className="bg-accent-soft rounded-[4px] px-6 py-5" aria-label="AI insight">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="m-0 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.08em] text-fg-2">
+        <h2 className="m-0 flex items-center gap-2 text-[13px] font-medium text-fg-2">
           <Sparkles size={14} aria-hidden className="text-accent" /> AI insight
         </h2>
         {action}
