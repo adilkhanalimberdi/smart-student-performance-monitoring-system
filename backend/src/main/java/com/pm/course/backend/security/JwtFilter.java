@@ -1,6 +1,7 @@
 package com.pm.course.backend.security;
 
 import com.pm.course.backend.dto.response.ErrorResponse;
+import com.pm.course.backend.model.entity.CustomUserDetails;
 import com.pm.course.backend.service.impl.CustomUserDetailsService;
 import com.pm.course.backend.service.impl.JwtService;
 import jakarta.servlet.FilterChain;
@@ -15,7 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -58,7 +58,7 @@ public class JwtFilter extends OncePerRequestFilter {
 		}
 
 		if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-			UserDetails userDetails;
+			CustomUserDetails userDetails;
 			try {
 				userDetails = userDetailsService.loadUserByUsername(username);
 			} catch (UsernameNotFoundException ex) {
@@ -67,7 +67,7 @@ public class JwtFilter extends OncePerRequestFilter {
 				return;
 			}
 
-			if (jwtService.isTokenValid(token, userDetails.getUsername())) {
+			if (jwtService.isTokenValid(token, userDetails.getUsername(), userDetails.getId())) {
 				if (!userDetails.isEnabled()) {
 					writeUnauthorized(response, "Account deactivated. Please contact support.");
 					return;

@@ -35,6 +35,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -148,7 +149,7 @@ class StudentDataDeletionIntegrationTest {
 	}
 
 	@Test
-	void everyRowAboutTheStudentGoes_andTheTokenIsRevokedFirst() {
+	void everyRowAboutTheStudentGoes_thenTheSduTokenIsRevoked() {
 		assertThat(STUDENT_COLUMNS).allSatisfy(table -> assertThat(rowsIn(table, student.getId())).as(table[0]).isPositive());
 		int otherRowsBefore = rowsOf(otherStudent.getId());
 
@@ -157,7 +158,7 @@ class StudentDataDeletionIntegrationTest {
 		assertThat(rowsOf(student.getId())).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from ai_messages m left join ai_conversations c"
 				+ " on c.id = m.conversation_id where c.id is null", Integer.class)).isZero();
-		verify(sduApiClient).revoke("sdu-token-leaving");
+		verify(sduApiClient, timeout(5000)).revoke("sdu-token-leaving");
 		assertThat(rowsOf(otherStudent.getId())).isEqualTo(otherRowsBefore);
 		assertThat(users.findById(advisor.getId())).isPresent();
 	}
@@ -170,6 +171,19 @@ class StudentDataDeletionIntegrationTest {
 		assertThat(send("GET", "/student/dashboard", deletedToken)).isEqualTo(401);
 		assertThat(send("GET", "/student/dashboard", jwtService.generateToken(otherStudent))).isEqualTo(200);
 		assertThat(send("DELETE", "/student/account", jwtService.generateToken(advisor))).isEqualTo(403);
+	}
+
+	@Test
+	void signingInAgainUnderTheSameUsernameDoesNotReviveTheOldToken() throws Exception {
+		String oldToken = jwtService.generateToken(student);
+		deletionService.deleteAccount(student.getId());
+		User again = users.save(User.builder().username(student.getUsername()).fullName("leaving")
+				.sduStudentId(student.getSduStudentId()).role(UserRole.STUDENT).isActive(true).build());
+		profiles.save(StudentProfile.builder().user(again).cumulativeGpa(BigDecimal.ZERO)
+				.currentRiskScore(BigDecimal.ZERO).riskLevel(RiskLevel.LOW).build());
+
+		assertThat(send("GET", "/student/dashboard", oldToken)).isEqualTo(401);
+		assertThat(send("GET", "/student/dashboard", jwtService.generateToken(again))).isEqualTo(200);
 	}
 
 	private int send(String method, String path, String token) throws Exception {

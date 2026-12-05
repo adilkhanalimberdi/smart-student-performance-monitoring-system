@@ -28,6 +28,9 @@ describe('DeleteMyData', () => {
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Type DELETE to confirm'), { target: { value: 'DELETE' } });
     fireEvent.click(confirm);
+    // While it runs the dialog cannot be closed, so its outcome is never lost
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
 
     await waitFor(() => expect(logout).toHaveBeenCalled());
     expect(deleteAccount).toHaveBeenCalledTimes(1);

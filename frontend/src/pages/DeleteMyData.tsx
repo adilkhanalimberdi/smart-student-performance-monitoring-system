@@ -52,7 +52,8 @@ function ConfirmDeletion({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog title="Delete your account and data?" description="This cannot be undone." onClose={onClose} isDismissible={!isDeleting}>
+    // While the deletion runs the dialog stays, so its outcome (signed out, or the error) is never missed
+    <Dialog title="Delete your account and data?" description="This cannot be undone." onClose={isDeleting ? () => {} : onClose} isDismissible={!isDeleting}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Input label={`Type ${CONFIRM_WORD} to confirm`} value={typed} onChange={setTyped} autoComplete="off" />
         {error && <p role="alert" className="m-0 text-sm text-risk-high">{error}</p>}

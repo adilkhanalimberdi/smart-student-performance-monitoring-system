@@ -223,8 +223,11 @@ time remains.
 read through the student's profile (Follow-ups list, student page), so with the profile gone nobody could open
 them again; kept, they would only be notes about a person who asked to be forgotten. Also deleted: the advisor's
 alerts and assistant conversations about the student. `DELETE /api/v1/student/account` answers 204; the
-student's tokens then get 401. It waits for a running sync (409 `sync_in_progress`) and blocks new ones while it
-runs. The shared demo account (no SDU ID) is refused with 409, so one reviewer cannot empty it for everyone.
+student's tokens then get 401, also after a new SDU sign-in under the same username (tokens carry the account
+id). It waits for a running sync (409 `sync_in_progress`) and blocks new ones while it runs; the user row is
+locked first, so a background AI write cannot slip in between the deletes. The SDU token is revoked after the
+commit, in the background: a slow SDU must not hold the request, and a failed deletion must not leave SDU
+disconnected. The shared demo account (no SDU ID) is refused with 409, so one reviewer cannot empty it for everyone.
 
 ## D20. Dependencies, schema and build/config files may change when it is safe. Accepted (owner, 19.11.26)
 
