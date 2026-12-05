@@ -12,9 +12,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
+
+	// The account a token was issued to: a new account under the same username does not inherit older tokens
+	private static final String USER_ID_CLAIM = "userId";
 
 	@Value("${app.jwt.secret-key}")
 	private String secretKey;
@@ -38,12 +42,24 @@ public class JwtService {
 				.expiration(Date.from(expiration))
 				.claim("role", user.getRole().name())
 				.claim("fullName", user.getFullName())
+				.claim(USER_ID_CLAIM, user.getId().toString())
 				.compact();
 	}
 
 	public boolean isTokenValid(String token, String subject) {
 		Claims claims = extractClaims(token);
 		return !isTokenExpired(claims) && claims.getSubject().equals(subject);
+	}
+
+	/**
+	 * Valid for this username and this account. A student who deleted their account and signed in with SDU again
+	 * gets a new account under the same username; tokens of the old one must not work for it. Tokens issued before
+	 * the claim existed carry no account and are judged by the username alone until they expire.
+	 */
+	public boolean isTokenValid(String token, String subject, UUID userId) {
+		Claims claims = extractClaims(token);
+		String tokenUserId = claims.get(USER_ID_CLAIM, String.class);
+		return isTokenValid(token, subject) && (tokenUserId == null || tokenUserId.equals(userId.toString()));
 	}
 
 	public String extractSubject(String token) {

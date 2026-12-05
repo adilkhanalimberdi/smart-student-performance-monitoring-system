@@ -10,6 +10,7 @@ import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { useLoad, fmtDate, fmtDateTime, sduUsable, needsSduSignIn } from '../utils';
 import { cn } from '../utils/cn';
+import { DeleteMyData } from './DeleteMyData';
 
 const roleLabels: Record<Role, string> = {
   student: 'Student',
@@ -302,6 +303,8 @@ export function SettingsPage({ role }: { role: Role }) {
       )}
 
       <Appearance />
+      {/* Last, away from everyday settings; the shared demo account is refused by the server with a message */}
+      {role === 'student' && <DeleteMyData />}
     </div>
   );
 }

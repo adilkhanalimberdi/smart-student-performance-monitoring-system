@@ -7,6 +7,7 @@ import com.pm.course.backend.model.enums.SyncStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public interface SduSyncService {
 
@@ -31,6 +32,12 @@ public interface SduSyncService {
 	 * Whether a sync of this student is running right now.
 	 */
 	boolean isSyncing(UUID studentId);
+
+	/**
+	 * Runs the action while no sync of this student can start, so nothing is written back while it runs, and
+	 * returns its result. Fails with {@code sync_in_progress} when a sync (or another such action) is running.
+	 */
+	<T> T runWithoutSync(UUID studentId, Supplier<T> action);
 
 	/**
 	 * Assembles the connection and per-dataset state into the one response shape served to the student and,
