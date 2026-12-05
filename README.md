@@ -146,7 +146,7 @@ Lists are paged: `?page` (from 0) and `?size` (default 20, max 100) return `{ "c
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/login` (staff), `POST /auth/refresh`, `GET /auth/sdu/authorize`, `GET /auth/sdu/callback`, `POST /auth/sdu/exchange` |
-| Student (own data) | `GET /student/dashboard`, `/periods`, `/grades?year&term`, `/absences?year&term`, `/absence-limits`, `/course?lesson&year&term`, `/schedule`, `/transcript`, `/curriculum`, `/alerts`, `/sdu`; `POST /student/sdu/sync`, `POST /student/sdu/disconnect` |
+| Student (own data) | `GET /student/dashboard`, `/periods`, `/grades?year&term`, `/absences?year&term`, `/absence-limits`, `/course?lesson&year&term`, `/schedule`, `/transcript`, `/curriculum`, `/alerts`, `/sdu`; `POST /student/sdu/sync`, `POST /student/sdu/disconnect`, `DELETE /student/account` (deletes the account and all its data) |
 | Advisor (assigned students only) | `GET /advisor/students`, `/advisor/alerts`, `/advisor/students/{id}`, `.../grades`, `.../absences`, `.../transcript`, `.../curriculum`, `.../schedule`, `.../course?lesson&year&term`, `.../absence-limits`, `GET/POST .../insight` (AI risk insight, US18), `GET/POST .../interventions`; `GET /advisor/interventions`, `PATCH /advisor/interventions/{id}/resolve` |
 | Assistant (student, advisor; own conversations only) | `GET/POST /assistant/consent`, `GET/POST/DELETE /assistant/conversations`, `DELETE /assistant/conversations/{id}`, `GET/POST .../messages` (202, answer in the background), `POST .../messages/{messageId}/retry`, `GET /assistant/suggestions` |
 | AI | `GET /ai/status` (which AI features are on, any signed-in user) |

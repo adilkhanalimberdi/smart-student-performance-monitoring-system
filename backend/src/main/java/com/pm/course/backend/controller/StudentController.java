@@ -4,6 +4,7 @@ import com.pm.course.backend.dto.response.*;
 import com.pm.course.backend.model.entity.CustomUserDetails;
 import com.pm.course.backend.service.SduAuthService;
 import com.pm.course.backend.service.SduSyncService;
+import com.pm.course.backend.service.StudentDataDeletionService;
 import com.pm.course.backend.service.StudentDataService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.web.PagedModel;
@@ -27,6 +28,7 @@ public class StudentController {
 	private final StudentDataService studentDataService;
 	private final SduSyncService sduSyncService;
 	private final SduAuthService sduAuthService;
+	private final StudentDataDeletionService studentDataDeletionService;
 
 	@GetMapping("/dashboard")
 	public ResponseEntity<ApiResponse<StudentDashboardResponse>> getDashboard(@AuthenticationPrincipal CustomUserDetails me) {
@@ -111,6 +113,13 @@ public class StudentController {
 	public ResponseEntity<ApiResponse<SduStatusResponse>> disconnect(@AuthenticationPrincipal CustomUserDetails me) {
 		sduAuthService.disconnect(me.getId());
 		return ResponseEntity.ok(ApiResponse.success(studentDataService.getSduStatus(me.getId())));
+	}
+
+	/** Deletes the student's account and all their data (US4); the tokens they hold stop working. */
+	@DeleteMapping("/account")
+	public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal CustomUserDetails me) {
+		studentDataDeletionService.deleteAccount(me.getId());
+		return ResponseEntity.noContent().build();
 	}
 
 }

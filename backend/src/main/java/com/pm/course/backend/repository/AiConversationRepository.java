@@ -34,4 +34,9 @@ public interface AiConversationRepository extends JpaRepository<AiConversation, 
 	@Query("delete from AiConversation c where c.ownerId = :ownerId")
 	int deleteAllByOwnerId(@Param("ownerId") UUID ownerId);
 
+	/** The student's own conversations and their advisors' conversations about them; messages go with them (ON DELETE CASCADE). */
+	@Modifying
+	@Query("delete from AiConversation c where c.ownerId = :studentId or c.studentId = :studentId")
+	void deleteAllAboutStudent(@Param("studentId") UUID studentId);
+
 }

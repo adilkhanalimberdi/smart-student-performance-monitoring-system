@@ -49,4 +49,9 @@ export const studentService = {
     const response = await apiClient.post<ApiResponse<SduStatus>>('/student/sdu/disconnect');
     return response.data.data;
   },
+
+  /** Deletes the account and all its data (US4); the tokens stop working. */
+  async deleteAccount(): Promise<void> {
+    await apiClient.delete('/student/account');
+  },
 };

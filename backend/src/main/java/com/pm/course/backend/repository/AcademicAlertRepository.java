@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -33,5 +34,10 @@ public interface AcademicAlertRepository extends JpaRepository<AcademicAlert, UU
 	@Modifying
 	@Query("update AcademicAlert a set a.isRead = true where a.userId = :userId and a.isRead = false")
 	int markAllRead(UUID userId);
+
+	/** The alerts the student received and those their advisors received about them. */
+	@Modifying
+	@Query("delete from AcademicAlert a where a.userId = :studentId or a.relatedStudentId = :studentId")
+	void deleteAllAboutStudent(@Param("studentId") UUID studentId);
 
 }

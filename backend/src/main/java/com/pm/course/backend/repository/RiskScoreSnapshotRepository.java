@@ -2,6 +2,7 @@ package com.pm.course.backend.repository;
 
 import com.pm.course.backend.model.entity.RiskScoreSnapshot;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -26,5 +27,9 @@ public interface RiskScoreSnapshotRepository extends JpaRepository<RiskScoreSnap
 			) newest where newest.position <= 2
 			""", nativeQuery = true)
 	List<RiskScoreSnapshot> findLatestTwoByUserIdIn(@Param("userIds") Collection<UUID> userIds);
+
+	@Modifying
+	@Query("delete from RiskScoreSnapshot s where s.userId = :userId")
+	void deleteAllByUserId(@Param("userId") UUID userId);
 
 }

@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -57,17 +58,18 @@ public class JwtFilter extends OncePerRequestFilter {
 		}
 
 		if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-			UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+			UserDetails userDetails;
+			try {
+				userDetails = userDetailsService.loadUserByUsername(username);
+			} catch (UsernameNotFoundException ex) {
+				// A student who deleted their account may still hold a token that has not expired yet
+				writeUnauthorized(response, "This account no longer exists.");
+				return;
+			}
 
 			if (jwtService.isTokenValid(token, userDetails.getUsername())) {
 				if (!userDetails.isEnabled()) {
-					ErrorResponse errorResponse = new ErrorResponse(
-							HttpStatus.UNAUTHORIZED.value(),
-							"Account deactivated. Please contact support."
-					);
-					response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-					response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-					response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
+					writeUnauthorized(response, "Account deactivated. Please contact support.");
 					return;
 				}
 
@@ -83,6 +85,12 @@ public class JwtFilter extends OncePerRequestFilter {
  		}
 
 		filterChain.doFilter(request, response);
+	}
+
+	private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
+		response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+		response.getWriter().write(objectMapper.writeValueAsString(new ErrorResponse(HttpStatus.UNAUTHORIZED.value(), message)));
 	}
 
 }

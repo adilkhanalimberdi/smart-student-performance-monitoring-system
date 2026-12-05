@@ -41,7 +41,7 @@ The implementing agent updates this table in every PR (status, PR number, date).
 | 5.1 | Notification stream | `feat/notification-stream` | Todo | |
 | 5.2 | Notifications UI | `feat/notifications-ui` | Todo | |
 | 5.3 | Web Push (stretch) | `feat/web-push` | Todo | |
-| 6.1 | Delete my data, OpenAPI (optional) | `feat/us4-delete-my-data` | Todo | |
+| 6.1 | Delete my data, OpenAPI (optional) | `feat/us4-delete-my-data` | In review | |
 | 6.2 | Regression suite | `test/regression` | Todo | |
 | 6.3 | Final documentation, xlsx | `docs/final-docs` | In review (repeated after the visual rework) | |
 | 6.4 | E2E on production with the owner | - | Todo | |

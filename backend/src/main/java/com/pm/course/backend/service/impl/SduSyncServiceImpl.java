@@ -141,6 +141,18 @@ public class SduSyncServiceImpl implements SduSyncService {
 	}
 
 	@Override
+	public void runWithoutSync(UUID studentId, Runnable action) {
+		if (!inProgress.add(studentId)) {
+			throw new SduConnectionException(HttpStatus.CONFLICT, "sync_in_progress", "A sync is running; try again in a minute");
+		}
+		try {
+			action.run();
+		} finally {
+			inProgress.remove(studentId);
+		}
+	}
+
+	@Override
 	public SduStatusResponse getStatus(UUID studentId) {
 		Instant now = Instant.now();
 		Map<String, SduSyncDataset> rows = sduSyncDatasetRepository.findByIdStudentId(studentId).stream()
