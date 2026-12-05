@@ -109,6 +109,12 @@ app:
     manual-sync-cooldown: 2m
     sync-concurrency: ${SDU_SYNC_CONCURRENCY:4}
     sync-deadline: 8m
+  telegram:
+    # Notifications in Telegram (D35); off while any of the three is empty
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
+    webhook-url: ${TELEGRAM_WEBHOOK_URL:}
+    link-ttl: 10m
   bootstrap-admin:
     # Creates the first administrator on startup when no ADMIN account exists yet; leave empty to skip
     username: ${APP_ADMIN_USERNAME:}
