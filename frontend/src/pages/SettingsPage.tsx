@@ -91,7 +91,7 @@ function Appearance() {
 }
 
 function StudentSettings() {
-  const { data, error, loading, reload } = useLoad(() => studentService.getDashboard());
+  const { data, error, loading, reload } = useLoad(() => studentService.getDashboard(), [], { cacheAs: 'student-dashboard' });
   const [syncing, setSyncing] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
 

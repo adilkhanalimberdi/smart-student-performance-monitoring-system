@@ -107,8 +107,8 @@ export function CoursesTable({ rows, warn, crit, isAllTerms, courseLink, riskByC
 
 /** Courses (UX_REDESIGN §3.2): grades and absences with the limit in one place; replaces Absence limits. */
 export function StudentCourses() {
-  const periods = useLoad(() => studentService.getPeriods());
-  const limits = useLoad(() => studentService.getAbsenceLimits());
+  const periods = useLoad(() => studentService.getPeriods(), [], { cacheAs: 'student-periods' });
+  const limits = useLoad(() => studentService.getAbsenceLimits(), [], { cacheAs: 'student-absence-limits' });
   const [selected, setSelected] = useState<string>('');
 
   const latest = periods.data?.[0];
@@ -125,10 +125,10 @@ export function StudentCourses() {
   const data = useLoad(
     () => Promise.all([studentService.getGrades(period), studentService.getAbsences(period)]),
     [period?.year, period?.term],
-    Boolean(periods.data || periods.error)
+    { isEnabled: Boolean(periods.data || periods.error), cacheAs: 'student-courses' }
   );
   // This term's course risk is calculated on the server from grades and absences; Home reads it from here too
-  const dashboard = useLoad(() => studentService.getDashboard());
+  const dashboard = useLoad(() => studentService.getDashboard(), [], { cacheAs: 'student-dashboard' });
   const riskByCourse = useMemo(
     () => new Map((dashboard.data?.courses ?? []).map(course => [courseRiskKey(course.lesson), course.riskLevel] as const)),
     [dashboard.data]

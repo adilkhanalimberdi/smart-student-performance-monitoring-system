@@ -192,13 +192,14 @@ function StudentDetailBody({ studentId, tab, onTab, onBack }: {
   onTab: (t: string) => void;
   onBack: () => void;
 }) {
-  const dashboard = useLoad(() => advisorService.getStudent(studentId), [studentId]);
+  const dashboard = useLoad(() => advisorService.getStudent(studentId), [studentId], { cacheAs: 'advisor-student' });
   const grades = useLoad(
     () => Promise.all([advisorService.getGrades(studentId), advisorService.getAbsences(studentId)]),
-    [studentId]
+    [studentId],
+    { cacheAs: 'advisor-grades' }
   );
-  const transcript = useLoad(() => advisorService.getTranscript(studentId), [studentId]);
-  const ai = useLoad(() => aiService.getStatus());
+  const transcript = useLoad(() => advisorService.getTranscript(studentId), [studentId], { cacheAs: 'advisor-transcript' });
+  const ai = useLoad(() => aiService.getStatus(), [], { cacheAs: 'ai-status' });
   const reloadDashboard = dashboard.reload;
   const reloadGrades = grades.reload;
   const reloadTranscript = transcript.reload;

@@ -169,7 +169,8 @@ export function AdvisorDashboard() {
   const sort = params.get('sort') === 'name' ? 'name' : 'risk';
   const { data, error, loading, reload } = useLoad(
     () => advisorService.getStudents({ search: search || undefined, level: level || undefined, isDataStale: isDataStale || undefined, sort, page: params.page }),
-    [search, level, isDataStale, sort, params.page]
+    [search, level, isDataStale, sort, params.page],
+    { cacheAs: 'advisor-students' }
   );
   const counts = useCaseloadCounts(data);
   usePageInRange(data?.page, params.setPage);
