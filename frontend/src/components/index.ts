@@ -14,3 +14,4 @@ export * from './ledger';
 export * from './TrendChart';
 export * from './Dialog';
 export * from './courseCells';
+export * from './RiskSummary';

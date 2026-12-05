@@ -81,10 +81,10 @@ export function FigureRow({ children, className }: { children: React.ReactNode; 
 
 /**
  * The score as the sum of its parts (D32): "34 + 21 + 7 = 62". Parts and total both come from the server; nothing is
- * summed here.
+ * summed here. `isLevelShown`: false when the level is already named around it, as in RiskSummary.
  */
-export function RiskEquation({ drivers, score, level, className }: {
-  drivers: RiskDriver[]; score: number; level: RiskLevel; className?: string;
+export function RiskEquation({ drivers, score, level, isLevelShown = true, className }: {
+  drivers: RiskDriver[]; score: number; level: RiskLevel; isLevelShown?: boolean; className?: string;
 }) {
   const parts = equationParts(drivers, score);
   const total = Math.round(Number(score));
@@ -106,9 +106,13 @@ export function RiskEquation({ drivers, score, level, className }: {
         <div className="font-display font-light text-[60px] sm:text-[76px] leading-[0.9] tracking-[-0.03em] text-fg">
           <CountUp text={String(total)} /><span className="sr-only"> out of 100</span>
         </div>
-        <div className="mt-2.5 flex items-center gap-2 text-[13px] text-fg-2">
-          <RiskIndicator level={level} suffix=" risk" className="text-[13px]" /> <span aria-hidden>· of 100</span>
-        </div>
+        {isLevelShown
+          ? (
+            <div className="mt-2.5 flex items-center gap-2 text-[13px] text-fg-2">
+              <RiskIndicator level={level} suffix=" risk" className="text-[13px]" /> <span aria-hidden>· of 100</span>
+            </div>
+          )
+          : <div aria-hidden className="mt-2.5 text-[13px] text-fg-2">of 100</div>}
       </div>
     </div>
   );
@@ -143,7 +147,7 @@ export function RiskScale({ score, levels, className }: { score: number; levels?
       ))}
       {/* The dot's layer spans the whole line, so moving the layer by minus the position starts the dot at 0 */}
       <div className="slide-in absolute inset-x-0 top-[9px] h-5" style={{ '--slide-from': `-${position}%` } as React.CSSProperties}>
-        <span className="absolute top-0 -ml-2.5 w-5 h-5 rounded-full bg-accent shadow-[0_0_0_5px_var(--bg)]" style={{ left: `${position}%` }} />
+        <span className="absolute top-0 -ml-2.5 w-5 h-5 rounded-full bg-accent shadow-[0_0_0_5px_var(--surface,var(--bg))]" style={{ left: `${position}%` }} />
       </div>
     </div>
   );
