@@ -14,7 +14,7 @@
  * panel and its hover colour.
  */
 :root {
-  --bg: #f6f4ef;
+  --bg: #faf9f5;
   --panel: #eeebe3;
   --fg: #18191e;
   --fg-2: #50525a;
@@ -228,14 +228,21 @@ body {
   from { opacity: 0; transform: translateY(-6px); }
 }
 
-/* The mark of the current page grows in where it lands */
-.nav-link[aria-current='page']::before,
-.nav-link[aria-current='page']::after {
-  animation: mark-in 0.25s var(--ease-out) backwards;
+/* The bar of the current page grows in where it lands: down the sidebar's edge, across the top of a phone tab */
+.nav-link[aria-current='page']::before {
+  animation: mark-in-down 0.25s var(--ease-out) backwards;
 }
 
-@keyframes mark-in {
-  from { transform: scale(0); }
+.nav-link[aria-current='page']::after {
+  animation: mark-in-across 0.25s var(--ease-out) backwards;
+}
+
+@keyframes mark-in-down {
+  from { transform: scaleY(0); }
+}
+
+@keyframes mark-in-across {
+  from { transform: scaleX(0); }
 }
 
 /* Switching the theme cross-fades the whole page instead of flashing */
