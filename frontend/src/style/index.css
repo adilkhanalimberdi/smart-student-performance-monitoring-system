@@ -1,6 +1,6 @@
 /* Fonts are served by the site itself (CSP); each file carries unicode ranges, so only the scripts in use are downloaded */
 @import '@fontsource-variable/bricolage-grotesque/index.css';
-@import '@fontsource-variable/onest/index.css';
+@import '@fontsource-variable/golos-text/index.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 @import "./input.css";
@@ -92,10 +92,13 @@
 }
 
 @theme {
-  /* One calm face for the app, with full Cyrillic (Kazakh too) and light weights for figures; the landing keeps its own */
-  --font-sans: 'Onest Variable', system-ui, -apple-system, sans-serif;
-  --font-display: 'Onest Variable', system-ui, -apple-system, sans-serif;
-  --font-brand: 'Bricolage Grotesque Variable', 'Onest Variable', system-ui, sans-serif;
+  /*
+   * One calm face for the app: Golos Text, drawn for reading on screens, with even spacing at small sizes and full
+   * Cyrillic (Kazakh too). Onest, before it, left uneven gaps between letters on Windows. The landing keeps its own face.
+   */
+  --font-sans: 'Golos Text Variable', system-ui, -apple-system, sans-serif;
+  --font-display: 'Golos Text Variable', system-ui, -apple-system, sans-serif;
+  --font-brand: 'Bricolage Grotesque Variable', 'Golos Text Variable', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   --color-bg: var(--bg);
@@ -127,7 +130,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Figures line up in columns; elsewhere Onest's own proportional digits read better ("11", not "1 1") */
+/* Figures line up in columns; elsewhere the face's own proportional digits read better ("11", not "1 1") */
 table {
   font-variant-numeric: tabular-nums;
 }

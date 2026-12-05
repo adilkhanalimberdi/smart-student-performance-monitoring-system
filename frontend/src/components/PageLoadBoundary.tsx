@@ -20,7 +20,7 @@ export class PageLoadBoundary extends React.Component<{ children: React.ReactNod
     if (!this.state.hasFailed) return this.props.children;
     return (
       <div role="alert" className="py-8 border-b border-line">
-        <p className="m-0 font-display font-semibold text-2xl tracking-[-0.02em]">This page could not load.</p>
+        <p className="m-0 font-display font-semibold text-2xl tracking-[-0.01em]">This page could not load.</p>
         <p className="m-0 mt-2 text-fg-2 max-w-[560px]">SPMS may have been updated while this tab was open. Reloading gets the current version.</p>
         <Btn className="mt-5" onClick={() => window.location.reload()}>Reload</Btn>
       </div>

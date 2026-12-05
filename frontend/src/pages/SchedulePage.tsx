@@ -90,8 +90,8 @@ export function ScheduleAnswer({ entries, isHeading = false }: { entries: Schedu
   return (
     <>
       {isHeading
-        ? <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em] max-w-[900px] text-balance">{sentence}</h1>
-        : <p className="m-0 font-display font-semibold text-2xl tracking-[-0.02em] text-balance">{sentence}</p>}
+        ? <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em] max-w-[900px] text-balance">{sentence}</h1>
+        : <p className="m-0 font-display font-semibold text-2xl tracking-[-0.01em] text-balance">{sentence}</p>}
       <p className="m-0 mt-3 text-[17px] text-fg-2">{weekSummary(entries)}</p>
     </>
   );
@@ -268,7 +268,7 @@ export function StudentSchedule() {
       <SduConnectionBanner status={sdu} />
       {sdu && !needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
       {sdu?.connected && !sdu.lastSyncAt && <FirstSyncNotice />}
-      {!hasEntries && <h1 className="m-0 mb-10 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.05] tracking-[-0.03em]">Schedule</h1>}
+      {!hasEntries && <h1 className="m-0 mb-10 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em]">Schedule</h1>}
       {body}
     </div>
   );

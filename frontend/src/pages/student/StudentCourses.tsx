@@ -194,7 +194,7 @@ export function StudentCourses() {
 
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 mb-8">
         <div className="min-w-0">
-          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.08] tracking-[-0.03em] text-balance">{headline}</h1>
+          <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em] text-balance">{headline}</h1>
           <p className="m-0 mt-2 text-fg-2 max-w-[640px]">Grades and absences from SDU, with how close each course is to the absence limit.</p>
         </div>
         <div className="w-full sm:w-[240px]">
