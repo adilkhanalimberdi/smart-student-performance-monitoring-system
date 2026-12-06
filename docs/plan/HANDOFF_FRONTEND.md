@@ -129,7 +129,7 @@ every file first (global rule), report, and wait for a yes.
    (a) tokens, fonts, shell, building blocks, route-level code splitting; (b) login, Student Home, Courses, course page;
    (c) Schedule, Record, Notifications, Assistant, Settings; (d) advisor; (e) admin; (f) polish: motion, empty states, phone, Lighthouse.
    A half-new product is on production between steps, so (a) must already look right on old pages, or collect (a) and (b) in one PR.
-7. After it: screenshots for the defence, `sprints/defence-final.md`, README, `docs/SSPMS_user_stories.xlsx` (US23 and its QA results), LOG, status table.
+7. After it: screenshots for the defence, README, `docs/SSPMS_user_stories.xlsx` (US23 and its QA results), LOG, status table.
 
 Suggested dates: direction and system by 05.12, student side by 07.12, advisor and admin by 08.12, polish and checks 09.12, rehearsal 10.12.
 If time runs short, cut in this order: admin restyle beyond the new tokens, motion, course page extras. Never cut: login, Student Home, Assistant, advisor's student page, both themes.

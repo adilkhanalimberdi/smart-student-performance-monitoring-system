@@ -312,7 +312,7 @@ bell count matches the inbox; with the stream blocked the badge still updates by
   privacy section, how to run locally (US21 QA 3: a reviewer follows it on a clean machine).
 - `docs/USER_GUIDE.md`: short guide per role with screenshots.
 - `sprints/ROADMAP.md` and `sprints/README.md`: final statuses; a Sprint 6-7 defence document like
-  `sprints/defence.md` (demo script, QA → test mapping, expected questions incl. "how is AI kept honest").
+  the defence notes (demo script, QA → test mapping, expected questions incl. "how is AI kept honest").
 - `docs/SSPMS_user_stories.xlsx`: update the Status column (date of the update in the header), test-script
   marks (New → Pass), owners consistent with the Change Log. Edit with openpyxl keeping formatting; close Excel
   first (a `~$` lock file means it is open).

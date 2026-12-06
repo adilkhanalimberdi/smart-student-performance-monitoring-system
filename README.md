@@ -125,7 +125,7 @@ backend/                Spring Boot API (context path /api/v1)
   .../integration/sdu   SDU Platform client, PKCE, token encryption, response mapping
   .../ai                Claude and Gemini gateways, insight, assistant chat, context sent to the model
   .../service/impl      sign-in, sync, risk, student/advisor/admin services, nightly scheduler
-  .../resources/db/migration   Flyway migrations V1-V13
+  .../resources/db/migration   Flyway migrations V1-V14
 frontend/               React single-page app
 docs/                   ERD, user stories workbook, QA notes
 sprints/                sprint plans and status

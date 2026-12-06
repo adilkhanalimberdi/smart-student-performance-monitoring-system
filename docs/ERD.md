@@ -1,10 +1,10 @@
 # Database schema
 
-PostgreSQL, managed by Flyway (`backend/src/main/resources/db/migration`, V1–V13). This diagram matches the
-schema after V13. `V4` replaced the manual teacher gradebook with data synced from SDU Platform, `V5` removed Moodle
+PostgreSQL, managed by Flyway (`backend/src/main/resources/db/migration`, V1–V14). This diagram matches the
+schema after V14. `V4` replaced the manual teacher gradebook with data synced from SDU Platform, `V5` removed Moodle
 deadlines, `V6` and `V7` record the sync state of every SDU dataset, `V8` makes one-time alerts unique, `V9` keeps when
 the risk was last computed, `V10` the source of an AI insight, `V11` the assistant's conversations, `V12` completes
-the interventions, `V13` stores token use and which AI services a user accepted.
+the interventions, `V13` stores token use and which AI services a user accepted, `V14` links a user to a Telegram chat for alerts.
 
 ```mermaid
 erDiagram
@@ -28,6 +28,7 @@ erDiagram
     ai_conversations ||--o{ ai_messages : ""
     users ||--o| ai_consents : "AI notice"
     users ||--o{ ai_daily_usage : "questions per day"
+    users ||--o| telegram_links : "Telegram alerts"
 
     users {
         uuid id PK
@@ -223,6 +224,13 @@ erDiagram
         uuid user_id FK
         timestamptz expiration
     }
+    telegram_links {
+        uuid user_id PK, FK
+        bigint chat_id UK
+        varchar link_code_hash UK "SHA-256, 10 minutes"
+        timestamptz link_code_expires_at
+        timestamptz connected_at
+    }
 ```
 
 ## Notes
@@ -236,3 +244,4 @@ erDiagram
   summary kept for the admin roster.
 - An insight keeps the score and level it explains, so it can be shown as outdated when they change.
 - Conversations belong to their owner; deleting them does not reset `ai_daily_usage`.
+- `telegram_links` keeps only the hash of the one-time link code; deleting the user deletes the link.
