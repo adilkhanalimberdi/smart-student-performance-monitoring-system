@@ -103,7 +103,7 @@ Test names below are `Class.method` (backend) or `file: test name` (frontend, `*
 | Story | Scenario | Covered by | By hand |
 |---|---|---|---|
 | US21 | CI runs the backend tests and frontend lint and build | GitHub Actions | - |
-| US21 | The demo script runs without errors | - | `sprints/defence-final.md` demo script on production |
+| US21 | The demo script runs without errors | - | The demo of every role on production: sign in, Home, Courses, Schedule, Record, Assistant, Settings; advisor Students, student page, follow-ups; admin Overview, Students, Staff, Risk formula |
 | US21 | Documentation matches the system | - | README (features, configuration, API), `docs/DEMO_STUDENT.md`, this checklist |
 | US23 | No page scrolls sideways at 375 px | - | Every page at 375 px, light and dark |
 | US23 | Old addresses lead to the new pages | `routes: sends a user back to the page they wanted, moved to its current address`, `routes: keeps a course name through the move` | Open `/student/courses`: lands on `/courses` |

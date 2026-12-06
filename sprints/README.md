@@ -8,8 +8,6 @@ QA scenarios live in `docs/SSPMS_user_stories.xlsx`; these files record what the
 | [SPRINT_1.md](SPRINT_1.md) | Sprint 1: authentication, roles, staff accounts (closed) |
 | [SPRINT_2.md](SPRINT_2.md) | Sprint 2: Connect SDU, data sync, advisor assignment, and why the plan changed |
 | [ROADMAP.md](ROADMAP.md) | Sprints 3-7: stories, status, remaining work, dependencies |
-| [defence-final.md](defence-final.md) | Final defence (11.12.26): story, demo script, expected questions |
-| [defence.md](defence.md) | Sprint 2 defence: story, demo script, QA-to-test mapping, expected questions |
 
 ## The October 2026 change of direction
 
@@ -27,7 +25,7 @@ What that changed:
 - Risk uses SDU data: worst course absence %, current-term grade, transcript GPA.
 - No demo or mock data: what the UI shows comes from SDU, labelled with when it was fetched.
 
-## Status at a glance (03.12.26)
+## Status at a glance (06.12.26)
 
 | Sprint | Deadline | Theme | Status |
 |---|---|---|---|
@@ -37,4 +35,4 @@ What that changed:
 | 4 | 30.10.26 | Transcript, course detail & absence limits | Done (absence-limit alerts added 30.10.26) |
 | 5 | 13.11.26 | Risk engine | Done: rescoring on settings change, "what affects the risk" panel, grade semantics checked on real data |
 | 6 | 27.11.26 | Advisor dashboard, alerts & AI insights | Done: search and paging, alerts with read state, AI insight |
-| 7 | 11.12.26 | Interventions, sync monitoring, integration & defense | US19, US20, US22 (AI assistant) and US23 (redesign) done; US21 (real-account run, rehearsal) in progress |
+| 7 | 11.12.26 | Interventions, sync monitoring, integration & defense | Done: US19, US20, US21, US22 (AI assistant) and US23 (redesign); Telegram alerts added to US17 (05.12.26) |
