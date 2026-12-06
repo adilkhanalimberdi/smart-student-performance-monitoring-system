@@ -3,7 +3,7 @@
 - **Deadline:** 18-20.09.26 (closed)
 - **Stories:** US1, US2, US3 (16 points)
 - **Source:** `docs/SSPMS_user_stories.xlsx` (sheets "User Story 1-3", "US1-3QATest")
-- **Status updated:** 09.10.26, after the switch to SDU Platform data (see [README.md](README.md))
+- **Status updated:** 06.12.26 (all Sprint 1 stories and originally deferred items completed; see [README.md](README.md))
 
 ## Summary
 
@@ -15,8 +15,8 @@ accounts (advisors and administrators) only.
 | Story | Owner | Points | Status |
 |---|---|---|---|
 | US1 Core database schema & API skeleton | Adilkhan Kerimshe | 8 | Done |
-| US2 Login & role-based access | Nartay Zhaksybay | 3 | Done (lockout deferred) |
-| US3 Admin manages staff accounts | Asset Kozhan | 5 | Done (edit deferred) |
+| US2 Login & role-based access | Nartay Zhaksybay | 3 | Done |
+| US3 Admin manages staff accounts | Asset Kozhan | 5 | Done |
 
 ## What exists
 
@@ -38,11 +38,11 @@ accounts (advisors and administrators) only.
   data, no hard-coded passwords).
 - **CI/CD:** GitHub Actions runs `mvn test`, builds images, pushes to GHCR and deploys on `master`.
 
-## Deferred items
+## Originally deferred items (completed in later sprints)
 
-| Item | Story | Why deferred |
+| Item | Story | Current status |
 |---|---|---|
-| Lock an account for 15 minutes after 3 wrong passwords | US2 | Applies only to the few staff accounts now; students authenticate at SDU, which handles lockout and 2FA. |
-| Edit a staff account's name/email | US3 | Low value with a handful of staff; deactivate + recreate covers it. |
-| OpenAPI / Swagger UI | US1 | Would add a new dependency; endpoints are listed in the README and sprint docs. |
-| Unique constraint on `users.email` | US1 | Enforced in the service; SDU students may have no email. |
+| Lock an account after repeated wrong passwords | US2 | **Done** (Sprint 6 — username lockout after 5 consecutive failed sign-ins, keeping other staff open) |
+| Edit a staff account's name/email | US3 | **Done** (Sprint 7 — admin edits staff display name and email in place) |
+| OpenAPI / Swagger UI | US1 | **Done** (Sprint 7 — springdoc OpenAPI & Swagger UI gated behind `API_DOCS_ENABLED=true` for local runs) |
+| Unique constraint on `users.email` | US1 | **By design** — enforced in the service where relevant; SDU students may have no email. |

@@ -49,7 +49,7 @@ Test names below are `Class.method` (backend) or `file: test name` (frontend, `*
 | US15 | Risk status and explanation | `ledger: shows the parts and the total the server sent, without summing them itself`, `riskText: names the main reason and the limit` | Home: the sentence, the equation and the scale agree |
 | US15 | Current courses sorted by risk | `courses: shows the current term riskiest first and other terms by term and name` | - |
 | US15 | Trend after several syncs | `ListQueriesIntegrationTest.rowsCarryTheMainFactorTrendFreshnessAndLastSuccess` | Home → Risk over time |
-| US17 | Alerts, read state, unread badge | `RiskServiceTest.worseningCreatesStudentAndAdvisorAlertsOnce`, `AlertServiceTest.markRead_marksTheUsersOwnUnreadAlert`, `Notifications: counts the unread alerts in the heading and follows an alert being opened` | Notifications: open one, the badge goes down |
+| US17 | Alerts, read state, unread badge, Telegram bot | `RiskServiceTest.worseningCreatesStudentAndAdvisorAlertsOnce`, `AlertServiceTest.markRead_marksTheUsersOwnUnreadAlert`, `TelegramIntegrationTest`, `TelegramServiceDisabledTest`, `Notifications: counts the unread alerts in the heading and follows an alert being opened` | Notifications: open one, badge goes down; optional Telegram link in Settings |
 | US22 | A question is answered in the background | `AssistantServiceTest.aQuestionIsStoredAndAnsweredInTheBackground`, `AssistantChat: shows the answer once a poll finds it written` | Ask the assistant "What can I do this week?" |
 | US22 | Nothing is sent before the notice is accepted | `AssistantServiceTest.theNoticeMustBeAcceptedFirst`, `.aChangedNoticeIsAcceptedAgain` | - |
 | US22 | Another user cannot open a conversation | `AssistantServiceTest.anotherUsersConversationDoesNotExist` | - |
@@ -107,4 +107,4 @@ Test names below are `Class.method` (backend) or `file: test name` (frontend, `*
 | US21 | Documentation matches the system | - | README (features, configuration, API), `docs/DEMO_STUDENT.md`, this checklist |
 | US23 | No page scrolls sideways at 375 px | - | Every page at 375 px, light and dark |
 | US23 | Old addresses lead to the new pages | `routes: sends a user back to the page they wanted, moved to its current address`, `routes: keeps a course name through the move` | Open `/student/courses`: lands on `/courses` |
-| US23 | Every field has a label; contrast and both themes | `ui: names the level in words, not only by color`, Lighthouse accessibility 100 on every page (05.12.26) | Keyboard through the login, Settings and a dialog |
+| US23 | Every field has a label; contrast and both themes | `ui: names the level in words, not only by color`, Lighthouse 100/100/100/100 on checked pages (05.12.26) | Keyboard through the login, Settings and a dialog; landing page interactive demos on `/login` |

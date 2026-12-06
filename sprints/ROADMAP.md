@@ -1,7 +1,7 @@
 # Roadmap - Sprints 3 to 7
 
-Source: `docs/SSPMS_user_stories.xlsx` (re-planned 09.10.26 for SDU Platform data). Owners and estimates
-follow the workbook. Status reflects the code on `master` on 03.12.26.
+Source: `docs/SSPMS_user_stories.xlsx` (re-planned 09.10.26 for SDU Platform data; team workload rebalanced 06.12.26). Owners and estimates
+follow the workbook. Status reflects the code on `master` on 06.12.26.
 
 ## Schedule and load
 
@@ -24,16 +24,16 @@ tests and the remaining gaps listed below.
 
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
-| US7 Grades & absences by term | Asset Kozhan | 5 | Done | QA pass against real SDU data (letter grades, P/F courses) |
-| US8 Background sync & token lifecycle | Adilkhan Kerimshe | 8 | Done | Nightly job hardened, 5xx retried with backoff, sync duration logged; per-dataset sync state with retry of only what failed |
-| US9 Weekly timetable | Nurkanat Bagdatuly | 3 | Done | Check weekday/time formats SDU actually sends |
+| US7 Grades & absences by term | Asset Kozhan | 5 | Done | - (grades, letter grades, pass/fail courses and absences by term) |
+| US8 Background sync & token lifecycle | Nurkanat Bagdatuly | 8 | Done | - (nightly job hardened, 5xx retried with backoff, sync duration logged; per-dataset sync state with retry of only what failed) |
+| US9 Weekly timetable | Nurkanat Bagdatuly | 3 | Done | - (weekly timetable grid and phone list, Russian/Kazakh/numeric weekday parsing, next class highlight) |
 
 ## Sprint 4 - Transcript, Course Detail & Absence Limits (30.10.26)
 
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
 | US10 Transcript & study plan | Nartay Zhaksybay | 3 | Done | - (GPA per semester) |
-| US11 Course detail view | Adilkhan Kerimshe | 5 | Done | - (students and their advisors open the same course page) |
+| US11 Course detail view | Asset Kozhan | 5 | Done | - (students and their advisors open the same course page) |
 | US12 Absence limit tracker | Nurkanat Bagdatuly | 3 | Done | - (crossing the warning or critical absence cutoff in a course sends the student and advisor one alert per course and term) |
 
 ## Sprint 5 - Risk Engine (13.11.26)
@@ -49,7 +49,7 @@ tests and the remaining gaps listed below.
 | Story | Owner | Pts | Status | Remaining |
 |---|---|---|---|---|
 | US16 Advisor risk-sorted dashboard | Nartay Zhaksybay | 8 | Done | - (search by name or student ID, level and out-of-date filters, risk or name order, pages of 20; each row shows the main risk factor, trend and data freshness) |
-| US17 Automated risk alerts | Nursat Manarbekuly | 5 | Done | - (alerts on a rising level and on absence cutoffs; mark as read, mark all as read, unread badge in the menu; every alert reachable through pages, unread filter) |
+| US17 Automated risk alerts | Nursat Manarbekuly | 5 | Done | - (alerts on a rising level and on absence cutoffs; mark as read, mark all as read, unread badge in the menu; paged alerts with unread filter; optional Telegram bot notifications) |
 | US18 AI-generated risk insight | Adilkhan Kerimshe | 8 | Done | - (Claude, with Gemini as the fallback; generated after a sync changes the level or on request, explains the stored score with its largest part first plus one next step, never changes it; app runs without an AI key; students see which AI service gets their data) |
 
 ## Sprint 7 - Interventions, Sync Monitoring, Integration & Defense (11.12.26)
@@ -58,9 +58,9 @@ tests and the remaining gaps listed below.
 |---|---|---|---|---|
 | US19 Advisor intervention log | Nartay Zhaksybay | 3 | Done | - (log per student, resolve with an outcome, list of open follow-ups; only the current advisor) |
 | US20 SDU sync monitoring for admins | Nurkanat Bagdatuly | 5 | Done | - (overview counters and lists: access ending within 7 days, failed syncs with the reason in words; per-student status, per-dataset detail with Sync now) |
-| US21 Integration, regression, docs & demo | Asset Kozhan | 8 | In progress | End-to-end run with a real SDU account, defense rehearsal (regression checklist per role: `docs/qa/REGRESSION.md`) |
-| US22 AI study assistant | Adilkhan Kerimshe | 8 | Done | Compare quality, speed and cost of the models on a fixed set of questions |
-| US23 Interface redesign | Adilkhan Kerimshe | 8 | Done | - (Ledger design on every page, both themes, 375 px; Lighthouse 100 on accessibility) |
+| US21 Integration, regression, docs & demo | Asset Kozhan | 8 | Done | - (322+ backend tests, 174+ frontend tests, regression checklist per role in `docs/qa/REGRESSION.md`, final docs and defense demo ready) |
+| US22 AI study assistant | Adilkhan Kerimshe | 8 | Done | - (Claude Sonnet 5.5 with Gemini fallback; evaluated on 22 benchmark questions; consent notice, polling chat, daily rate limit) |
+| US23 Interface redesign | Nursat Manarbekuly | 8 | Done | - (Ledger design on every page, both themes, 375 px, interactive landing page under sign-in, Golos Text, RiskSummary card, folding semesters; Lighthouse 100/100/100/100) |
 
 ## Dependencies
 
