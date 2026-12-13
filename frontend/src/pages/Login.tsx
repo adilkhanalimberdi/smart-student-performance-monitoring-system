@@ -105,7 +105,6 @@ export function Login({ dark, onToggleDark, initialError }: LoginProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(initialError || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [staffOpen, setStaffOpen] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const { login } = useAuth();
 
@@ -159,26 +158,16 @@ export function Login({ dark, onToggleDark, initialError }: LoginProps) {
       )}
 
       <div className="mt-8 border-t border-line pt-4">
-        <button
-          type="button"
-          onClick={() => setStaffOpen(o => !o)}
-          aria-expanded={staffOpen}
-          aria-controls="staff-sign-in"
-          className="flex items-center justify-between w-full bg-transparent border-0 p-0 py-1 cursor-pointer text-sm font-medium text-fg-2 hover:text-fg font-inherit rounded-[2px]"
-        >
-          Advisors and staff: username and password
-          <ChevronDown size={16} aria-hidden className={cn('transition-transform motion-reduce:transition-none', staffOpen && 'rotate-180')} />
-        </button>
+        <h3 id="password-sign-in" className="m-0 text-[15px] font-semibold">Sign in with a username and password</h3>
+        <p className="m-0 mt-1 text-sm text-fg-2">For advisors, administrators and demo accounts, including the demo student.</p>
 
-        {staffOpen && (
-          <form id="staff-sign-in" onSubmit={handleSubmit} className="flex flex-col gap-4 mt-5 fade-in">
-            <Input label="Username" value={username} onChange={setUsername} autoComplete="username" required />
-            <Input label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
-            <Btn type="submit" variant="secondary" disabled={isSubmitting} className="w-full mt-1">
-              {isSubmitting ? 'Signing in...' : 'Sign in'}
-            </Btn>
-          </form>
-        )}
+        <form aria-labelledby="password-sign-in" onSubmit={handleSubmit} className="flex flex-col gap-4 mt-4">
+          <Input label="Username" value={username} onChange={setUsername} autoComplete="username" required />
+          <Input label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
+          <Btn type="submit" variant="secondary" disabled={isSubmitting} className="w-full mt-1">
+            {isSubmitting ? 'Signing in...' : 'Sign in'}
+          </Btn>
+        </form>
       </div>
     </LoginLayout>
   );
