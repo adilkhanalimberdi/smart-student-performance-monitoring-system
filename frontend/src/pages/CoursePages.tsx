@@ -13,6 +13,7 @@ import { cn } from '../utils/cn';
 import { buttonClass } from '../utils/buttonClass';
 import { fmtGrade, fmtPercent } from '../utils/format';
 import { absenceMargin } from '../utils/riskText';
+import { DAYS, dayNumber, inWeekOrder, lessonLabel, normalizeTime, placeOf } from '../utils/schedule';
 import { advisorStudentUrl, courseRefFromLocation, paths } from '../routes';
 
 const SCHEDULE_HEADERS = ['Day', 'Time', 'Type', 'Room', 'Teacher'];
@@ -184,15 +185,15 @@ function CourseView({ course, coursesUrl, loadCourse, loadLimits, assistantUrl, 
               <tr>{SCHEDULE_HEADERS.map((head, i) => <th key={head} className={cn('py-3 pr-5 last:pr-0 text-left text-[13px] font-medium text-fg-3 border-b border-line', i >= 3 && 'hidden sm:table-cell')}>{head}</th>)}</tr>
             </thead>
             <tbody>
-              {data.schedule.map((slot, i) => (
+              {inWeekOrder(data.schedule).map((slot, i) => (
                 <tr key={`${slot.section}-${slot.dayOfWeek}-${slot.startTime}-${i}`} className="border-b border-line align-top">
-                  <td className="py-3.5 pr-5 font-medium">{slot.dayOfWeek || '—'}</td>
-                  <td className="py-3.5 pr-5 font-mono text-[13px] whitespace-nowrap">{slot.startTime && slot.endTime ? `${slot.startTime}–${slot.endTime}` : '—'}</td>
+                  <td className="py-3.5 pr-5 font-medium">{DAYS[dayNumber(slot.dayOfWeek) - 1] ?? '—'}</td>
+                  <td className="py-3.5 pr-5 font-mono text-[13px] whitespace-nowrap">{[slot.startTime, slot.endTime].map(normalizeTime).filter(Boolean).join('–') || '—'}</td>
                   <td className="py-3.5 pr-5 text-fg-2">
-                    {[slot.lessonType, slot.section].filter(Boolean).join(' · ') || '—'}
-                    <span className="sm:hidden block text-[13px]">{[slot.isOnline ? 'Online' : [slot.building, slot.room].filter(Boolean).join(' '), slot.teacher].filter(Boolean).join(' · ')}</span>
+                    {lessonLabel(slot) || '—'}
+                    <span className="sm:hidden block text-[13px]">{[placeOf(slot), slot.teacher].filter(Boolean).join(' · ')}</span>
                   </td>
-                  <td className="hidden sm:table-cell py-3.5 pr-5 text-fg-2">{slot.isOnline ? 'Online' : [slot.building, slot.room].filter(Boolean).join(' ') || '—'}</td>
+                  <td className="hidden sm:table-cell py-3.5 pr-5 text-fg-2">{placeOf(slot)}</td>
                   <td className="hidden sm:table-cell py-3.5 text-fg-2">{slot.teacher || '—'}</td>
                 </tr>
               ))}

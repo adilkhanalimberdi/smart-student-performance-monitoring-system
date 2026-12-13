@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleEntry } from '../types';
-import { byDay, courseTitle, coursesOf, dayNumber, lessonLabel, nextClass, nextClassSentence, placeOf, weekSummary } from './schedule';
+import { byDay, courseTitle, coursesOf, dayNumber, inWeekOrder, lessonLabel, nextClass, nextClassSentence, placeOf, weekSummary } from './schedule';
 
 const entry = (dayOfWeek: string, startTime: string, courseName: string): ScheduleEntry => ({
   courseCode: null, courseName, section: null, lessonType: 'Lecture', dayOfWeek, startTime, endTime: null,
@@ -54,6 +54,13 @@ describe('byDay', () => {
     const days = byDay([entry('Friday', '9:00', 'A'), entry('Monday', '14:00', 'B'), entry('Monday', '9:30', 'C'), entry('Tuesday', '', 'D')]);
     expect(days.map(d => d.day)).toEqual([1, 5]);
     expect(days[0].entries.map(e => e.courseName)).toEqual(['C', 'B']);
+  });
+});
+
+describe('inWeekOrder', () => {
+  it('sorts by weekday and time and keeps classes without a day at the end', () => {
+    const sorted = inWeekOrder([entry('', '', 'A'), entry('4', '14:30:00', 'B'), entry('2', '10:30:00', 'C'), entry('2', '9:30', 'D')]);
+    expect(sorted.map(e => e.courseName)).toEqual(['D', 'C', 'B', 'A']);
   });
 });
 
