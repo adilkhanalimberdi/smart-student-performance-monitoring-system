@@ -80,7 +80,7 @@ const QUESTIONS = [
   },
   {
     question: 'I am an advisor or administrator. How do I sign in?',
-    answer: 'Open "Advisors and staff" under the SDU button and use the username and password your administrator gave you.',
+    answer: 'Use the username and password form under the SDU button, with the details your administrator gave you.',
   },
 ];
 
