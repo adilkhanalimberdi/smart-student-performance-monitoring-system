@@ -121,6 +121,12 @@ export function byDay(entries: ScheduleEntry[]): ScheduleDay[] {
     .map(([day, list]) => ({ day, entries: list.sort((a, b) => normalizeTime(a.startTime).localeCompare(normalizeTime(b.startTime))) }));
 }
 
+/** Classes by weekday and start time; those without a day come last. */
+export function inWeekOrder(entries: ScheduleEntry[]): ScheduleEntry[] {
+  const dayOf = (entry: ScheduleEntry) => dayNumber(entry.dayOfWeek) || 8;
+  return [...entries].sort((a, b) => dayOf(a) - dayOf(b) || normalizeTime(a.startTime).localeCompare(normalizeTime(b.startTime)));
+}
+
 /** "1 class", "3 classes". */
 export function countOf(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
