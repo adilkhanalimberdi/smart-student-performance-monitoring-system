@@ -12,6 +12,7 @@ import { useTheme } from './context/useTheme';
 import { AppToaster } from './components/AppToaster';
 import { Intro } from './components/Intro';
 import { afterLoginPath, legacyPath, paths } from './routes';
+import { StudentTour } from './components/StudentTour';
 import { RoleGuard, type LoginState } from './components/RoleGuard';
 import { PageSkeleton } from './components/skeleton';
 import { HomeSkeleton } from './components/HomeSkeleton';
@@ -110,7 +111,7 @@ function LegacyRedirect() {
 }
 
 /** Every signed-in page, inside the app shell. */
-function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps & { role: Role | null; previousUser?: string }) {
+function SignedInLayout({ role, username, previousUser, dark, onToggleDark }: ThemeProps & { role: Role | null; username?: string; previousUser?: string }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   usePrefetchPages(role);
@@ -127,6 +128,7 @@ function SignedInLayout({ role, previousUser, dark, onToggleDark }: ThemeProps &
             </Suspense>
             </div>
           </PageLoadBoundary>
+          {role === 'student' && username && <StudentTour key={username} username={username} />}
         </Shell>
       )}
     </RoleGuard>
@@ -179,7 +181,7 @@ function AppRoutes() {
       <Route path={paths.sduComplete} element={<SduComplete dark={dark} onToggleDark={toggleTheme} onDone={handleSduDone} />} />
       <Route path={paths.login} element={<LoginRoute role={role} username={user?.username} dark={dark} onToggleDark={toggleTheme} />} />
 
-      <Route element={<SignedInLayout role={role} previousUser={lastUsername} dark={dark} onToggleDark={toggleTheme} />}>
+      <Route element={<SignedInLayout role={role} username={user?.username} previousUser={lastUsername} dark={dark} onToggleDark={toggleTheme} />}>
         <Route index element={role ? byRole(role, { student: <StudentHome />, advisor: <AdvisorDashboard />, admin: <AdminOverview /> }) : null} />
 
         <Route path={paths.courses} element={<StudentCourses />} />

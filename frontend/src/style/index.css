@@ -235,6 +235,19 @@ table {
   from { opacity: 0; transform: translateY(-6px); }
 }
 
+/* The guide (StudentTour): its lit area and card glide from one step to the next; the area's shadow is the dimming */
+.tour-move {
+  transition: left 0.28s var(--ease-out), top 0.28s var(--ease-out), width 0.28s var(--ease-out), height 0.28s var(--ease-out), opacity 0.15s ease-out;
+}
+
+.tour-hole {
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.62);
+}
+
+.tour-hole-lit {
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax rgb(0 0 0 / 0.62);
+}
+
 /* The bar of the current page grows in where it lands: down the sidebar's edge, across the top of a phone tab */
 .nav-link[aria-current='page']::before {
   animation: mark-in-down 0.25s var(--ease-out) backwards;
@@ -546,6 +559,9 @@ table {
     opacity: 1;
     transform: none;
     filter: none;
+    transition: none;
+  }
+  .tour-move {
     transition: none;
   }
   .landing-card:hover, .landing-lit {

@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   House, BookOpen, CalendarDays, FileText, Sparkles, Users, ListChecks, Bell, Settings, BarChart2, GraduationCap,
-  Sliders, Sun, Moon, LogOut, Menu, X,
+  Sliders, Sun, Moon, LogOut, Menu, X, CircleHelp,
 } from 'lucide-react';
 import type { Role } from '../types';
 import { useAuth } from '../context/useAuth';
 import { cn } from '../utils/cn';
 import { alertService, ALERTS_CHANGED } from '../service/alertService';
 import { isNavItemActive, paths } from '../routes';
+import { requestTour } from '../utils/tour';
 
 /** `alsoActiveUnder`: pages below another address that belong to this item. */
 type NavItem = { label: string; to: string; icon: React.ElementType; alsoActiveUnder?: string; isUnreadCount?: boolean; isPhoneTab?: boolean };
@@ -136,6 +137,11 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
       <Link to={paths.settings} className="flex items-center gap-2.5 py-1.5 text-fg-2 no-underline hover:text-fg rounded-[2px]">
         <Settings size={15} aria-hidden /> Settings
       </Link>
+      {role === 'student' && (
+        <button type="button" onClick={() => { setIsMenuOpen(false); requestTour(); }} className="flex items-center gap-2.5 py-1.5 bg-transparent border-0 p-0 text-left text-fg-2 cursor-pointer font-inherit text-sm hover:text-fg rounded-[2px]">
+          <CircleHelp size={15} aria-hidden /> Show guide
+        </button>
+      )}
       <button type="button" onClick={onToggleDark} className="flex items-center gap-2.5 py-1.5 bg-transparent border-0 p-0 text-left text-fg-2 cursor-pointer font-inherit text-sm hover:text-fg rounded-[2px]">
         {dark ? <Sun size={15} aria-hidden /> : <Moon size={15} aria-hidden />} {dark ? 'Light theme' : 'Dark theme'}
       </button>
@@ -161,6 +167,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
               <Link
                 key={item.to}
                 to={item.to}
+                data-tour={item.isUnreadCount ? 'notifications' : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'nav-link relative flex items-center justify-between py-[7px] no-underline text-[15px] rounded-[2px] transition-colors',
@@ -173,7 +180,7 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
             );
           })}
         </nav>
-        <div className="mt-auto pt-4 border-t border-line">
+        <div data-tour="account" className="mt-auto pt-4 border-t border-line">
           <div className="mb-3">
             <div className="text-sm font-medium text-fg truncate">{userName}</div>
             <div className="text-[13px] text-fg-2">{roleLabels[role]}</div>
@@ -187,13 +194,14 @@ export function Shell({ role, onLogout, dark, onToggleDark, children }: ShellPro
         <Wordmark />
         <div className="flex items-center gap-1">
           {role !== 'admin' && (
-            <Link to={paths.notifications} aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'} className="relative p-2 text-fg-2 hover:text-fg rounded-[2px]">
+            <Link to={paths.notifications} data-tour="notifications" aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'} className="relative p-2 text-fg-2 hover:text-fg rounded-[2px]">
               <Bell size={20} aria-hidden />
               {unread > 0 && <span aria-hidden className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-accent text-accent-fg text-[10px] font-semibold leading-4 text-center">{unread > 99 ? '99+' : unread}</span>}
             </Link>
           )}
           <button
             ref={menuButtonRef}
+            data-tour="account"
             type="button"
             onClick={() => setIsMenuOpen(open => !open)}
             aria-expanded={isMenuOpen}
