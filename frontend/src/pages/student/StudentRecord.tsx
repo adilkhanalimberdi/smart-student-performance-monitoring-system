@@ -214,7 +214,7 @@ function RecordAnswer({ transcript, plan }: { transcript: TranscriptRecord[]; pl
     progress.total > 0 ? `${fmtNum(progress.passed)} of ${fmtNum(progress.total)} ECTS of the study plan passed` : null,
   ].filter(Boolean);
   return (
-    <div className="mb-10">
+    <div data-tour="record" className="mb-10">
       <h1 className="m-0 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em] text-balance">
         {gpa != null ? <>Your GPA is <span className="text-accent">{fmtGpa(gpa)}</span>.</> : 'Your record from SDU.'}
       </h1>

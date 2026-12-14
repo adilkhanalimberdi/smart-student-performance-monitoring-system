@@ -11,7 +11,7 @@ export function StudentAssistantPage() {
       <h1 className="m-0 mb-10 font-display font-semibold text-[28px] sm:text-[36px] leading-[1.15] tracking-[-0.01em] max-w-[860px] text-balance">
         Ask about your grades, absences, risk and study plan.
       </h1>
-      <AssistantChat initialQuestion={params.get('ask') || undefined} />
+      <div data-tour="assistant"><AssistantChat initialQuestion={params.get('ask') || undefined} /></div>
     </div>
   );
 }

@@ -256,7 +256,7 @@ export function StudentSchedule() {
   } else {
     body = (
       <>
-        <ScheduleAnswer entries={entries} isHeading />
+        <div data-tour="schedule"><ScheduleAnswer entries={entries} isHeading /></div>
         <Timetable entries={entries} />
       </>
     );

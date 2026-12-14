@@ -211,8 +211,10 @@ export function StudentCourses() {
 
       {/* The banner above already says what to do when SDU needs a sign-in */}
       {sdu && !needsSduSignIn(sdu) && <SduSyncSummary status={sdu} />}
-      {body}
-      <AbsenceMarks warn={warn} crit={crit} />
+      <div data-tour="courses">
+        {body}
+        <AbsenceMarks warn={warn} crit={crit} />
+      </div>
     </div>
   );
 }
